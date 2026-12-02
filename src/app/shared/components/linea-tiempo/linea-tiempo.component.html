@@ -1,0 +1,22 @@
+@if (eventos().length === 0) {
+  <p class="text-muted mb-0">Todavia no hay eventos registrados.</p>
+} @else {
+  <ol class="linea-timeline">
+    @for (evento of eventos(); track evento.idEvento) {
+      <li class="evento" [class]="'evento-' + variante(evento)">
+        <span class="evento-icono"><i class="bi" [class]="icono(evento)"></i></span>
+        <div class="evento-cuerpo">
+          <div class="evento-titulo">
+            {{ evento.descripcion || evento.tipoEvento }}
+          </div>
+          @if (evento.accionATomar) {
+            <div class="evento-accion">
+              <i class="bi bi-list-task me-1"></i>{{ evento.accionATomar }}
+            </div>
+          }
+          <div class="evento-fecha">{{ fecha(evento) }}</div>
+        </div>
+      </li>
+    }
+  </ol>
+}

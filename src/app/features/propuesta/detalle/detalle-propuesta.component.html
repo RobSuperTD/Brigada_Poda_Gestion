@@ -1,0 +1,150 @@
+<section class="detalle">
+  @if (cargando()) {
+    <div class="card placeholder-glow">
+      <div class="card-body">
+        <div class="placeholder col-7 mb-3"></div>
+        <div class="placeholder col-12"></div>
+      </div>
+    </div>
+  } @else if (error()) {
+    <div class="alert alert-warning">{{ error() }}</div>
+    <a routerLink="/propuesta/mias" class="btn btn-outline-secondary">Volver a mis propuestas</a>
+  } @else {
+    @if (detalle(); as data) {
+    <header class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+      <div>
+        <a routerLink="/propuesta/mias" class="small text-decoration-none">
+          <i class="bi bi-arrow-left me-1"></i>Mis propuestas
+        </a>
+        <h1 class="page-title mt-2 mb-1">{{ data.propuesta.actividadProceso }}</h1>
+        <p class="page-subtitle mb-0">
+          Radicada el {{ data.propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}
+          @if (data.propuesta.olaNombre) {
+            · Ola: {{ data.propuesta.olaNombre }}
+          }
+        </p>
+      </div>
+      <div class="d-flex flex-column align-items-end gap-2">
+        <app-badge-estado [valor]="data.propuesta.estadoPropuesta" />
+        @if (data.propuesta.requiereAprobacion) {
+          <span class="badge rounded-pill text-bg-light border">
+            <i class="bi bi-hourglass-split me-1"></i>En revisión del jefe
+          </span>
+        }
+      </div>
+    </header>
+
+    @if (data.propuesta.accionATomar) {
+      <div class="alert alert-warning d-flex align-items-start gap-2">
+        <i class="bi bi-list-task mt-1"></i>
+        <div>
+          <strong>Acción requerida del Comité</strong>
+          <div>{{ data.propuesta.accionATomar }}</div>
+        </div>
+      </div>
+    }
+
+    <div class="row g-4">
+      <div class="col-12 col-lg-7">
+        <div class="card mb-4">
+          <div class="card-header">Detalle de la propuesta</div>
+          <div class="card-body">
+            <dl class="row mb-0 small">
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Tipo de situación</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.tipoSituacion ?? '—' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">¿Qué pasa?</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.quePasa }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Frecuencia</dt>
+              <dd class="col-7 col-sm-8">
+                {{ data.propuesta.frecuencia ?? '—' }}
+                @if (data.propuesta.veces) {
+                  · {{ data.propuesta.veces }} veces
+                }
+              </dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Minutos por vez</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.minutosPorVez ?? '—' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Personas</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.personas ?? '—' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Factor mensual</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.factorMensual ?? '—' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Horas al mes</dt>
+              <dd class="col-7 col-sm-8 fw-semibold">{{ data.propuesta.horasMesTotal | number: '1.0-2' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Horas al año</dt>
+              <dd class="col-7 col-sm-8 fw-semibold">{{ data.propuesta.horasAnoTotal | number: '1.0-2' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Herramientas</dt>
+              <dd class="col-7 col-sm-8">
+                @if (data.propuesta.herramientas.length) {
+                  {{ data.propuesta.herramientas.join(', ') }}
+                } @else {
+                  —
+                }
+              </dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">A quién afecta</dt>
+              <dd class="col-7 col-sm-8">
+                @if (data.propuesta.afectaciones.length) {
+                  {{ data.propuesta.afectaciones.join(', ') }}
+                } @else {
+                  —
+                }
+              </dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Control legal / calidad</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.control ?? '—' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Camino sugerido</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.caminoSugerido ?? '—' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Camino decidido</dt>
+              <dd class="col-7 col-sm-8">
+                @if (data.propuesta.caminoDecidido) {
+                  <app-badge-estado [valor]="data.propuesta.caminoDecidido" />
+                } @else {
+                  Pendiente del Comité
+                }
+              </dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Idea de mejora</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.ideaMejora ?? '—' }}</dd>
+            </dl>
+          </div>
+        </div>
+
+        @if (data.decisiones.length) {
+          <div class="card mb-4">
+            <div class="card-header">Decisión del jefe inmediato</div>
+            <div class="card-body">
+              @for (decision of data.decisiones; track decision.idDecision) {
+                <div class="border rounded p-3 mb-2">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <app-badge-estado [valor]="decision.decision" />
+                    <span class="small text-muted">{{ decision.fechaDecision | date: 'dd/MM/yyyy HH:mm' }}</span>
+                  </div>
+                  <p class="mb-0 small">{{ decision.justificacion }}</p>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="col-12 col-lg-5">
+        <div class="card">
+          <div class="card-header">Línea de tiempo</div>
+          <div class="card-body">
+            <app-linea-tiempo [eventos]="data.lineaTiempo" />
+          </div>
+        </div>
+      </div>
+      </div>
+    }
+  }
+</section>

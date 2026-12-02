@@ -1,8 +1,44 @@
 import { Routes } from '@angular/router';
+
 import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
-  { path: 'login', loadComponent: () => import('./features/login/login.component').then(m => m.LoginComponent) },
-  { path: '', redirectTo: 'inicio', pathMatch: 'full' },
-  { path: 'inicio', loadComponent: () => import('./features/inicio/inicio.component').then(m => m.InicioComponent), canActivate: [authGuard] },
+  {
+    path: 'login',
+    loadComponent: () => import('./features/login/login.component').then(m => m.LoginComponent)
+  },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/redirect/redirect.component').then(m => m.RedirectComponent)
+  },
+  {
+    path: 'propuesta/nueva',
+    loadComponent: () =>
+      import('./features/propuesta/nueva/nueva-propuesta.component').then(m => m.NuevaPropuestaComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'propuesta/mias',
+    loadComponent: () =>
+      import('./features/propuesta/mis-propuestas/mis-propuestas.component').then(m => m.MisPropuestasComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'propuesta/:id',
+    loadComponent: () =>
+      import('./features/propuesta/detalle/detalle-propuesta.component').then(m => m.DetallePropuestaComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'backlog',
+    loadComponent: () => import('./features/backlog/backlog.component').then(m => m.BacklogComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'bi',
+    loadComponent: () => import('./features/bi/bi.component').then(m => m.BiComponent),
+    canActivate: [authGuard]
+  },
+  { path: '**', redirectTo: 'propuesta/mias' }
 ];

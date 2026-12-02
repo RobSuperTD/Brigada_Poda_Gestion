@@ -1,0 +1,42 @@
+<aside class="app-sidebar">
+  <div class="sidebar-marca">
+    <button
+      type="button"
+      class="sidebar-toggle"
+      (click)="alternar()"
+      [attr.aria-expanded]="expandido()"
+      aria-label="Expandir o contraer el menú"
+      title="Expandir o contraer el menú">
+      <i class="bi bi-list"></i>
+    </button>
+    <span class="sidebar-nombre sidebar-texto">Brigada De Poda</span>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="Navegacion principal">
+    @for (item of menu(); track item.ruta) {
+      <a
+        class="sidebar-link"
+        [routerLink]="item.ruta"
+        routerLinkActive="activo"
+        [title]="item.etiqueta"
+        [attr.aria-label]="item.etiqueta">
+        <i class="bi" [class]="item.icono"></i>
+        <span class="sidebar-texto">{{ item.etiqueta }}</span>
+      </a>
+    }
+  </nav>
+
+  <div class="sidebar-usuario">
+    <span class="usuario-iniciales" [title]="usuario().nombre">{{ usuario().iniciales }}</span>
+    <div class="usuario-datos sidebar-texto">
+      <div class="usuario-nombre">{{ usuario().nombre }}</div>
+      @if (usuario().rol) {
+        <div class="usuario-rol">{{ usuario().rol }}</div>
+      }
+    </div>
+    <button type="button" class="btn btn-sm btn-sidebar" (click)="cerrarSesion()" title="Cerrar sesion">
+      <i class="bi bi-box-arrow-right"></i>
+      <span class="visually-hidden">Cerrar sesion</span>
+    </button>
+  </div>
+</aside>

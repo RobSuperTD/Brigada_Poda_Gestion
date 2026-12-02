@@ -1,0 +1,33 @@
+.bi {
+  display: block;
+}
+
+.grafica-item {
+  margin-bottom: 0.9rem;
+}
+
+.grafica-cabecera {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--gray-600);
+  margin-bottom: 0.25rem;
+
+  .grafica-valor {
+    font-weight: 600;
+    color: var(--gray-800);
+  }
+}
+
+.grafica-barra {
+  height: 8px;
+  background: var(--bg-tertiary);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.grafica-relleno {
+  height: 100%;
+  background: var(--primary-600);
+  border-radius: 999px;
+}

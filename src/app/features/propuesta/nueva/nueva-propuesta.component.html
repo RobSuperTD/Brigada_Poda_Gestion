@@ -1,0 +1,208 @@
+<section class="nueva-propuesta">
+  <header class="mb-4">
+    <h1 class="page-title mb-1">Nueva propuesta de poda</h1>
+    <p class="page-subtitle mb-0">
+      Cuéntanos qué te quita tiempo. Si no tienes la solución, no pasa nada: la construimos juntos.
+    </p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-8">
+      <div class="card">
+        <div class="card-body">
+          <ol class="pasos mb-4">
+            @for (item of pasos; track item) {
+              <li
+                class="paso"
+                [class.activo]="paso() === item"
+                [class.completado]="paso() > item"
+                (click)="irAPaso(item)"
+              >
+                <span class="paso-bullet">{{ paso() > item ? '✓' : item }}</span>
+                <span class="paso-label">{{ etiquetaPaso(item) }}</span>
+              </li>
+            }
+          </ol>
+
+          @switch (paso()) {
+            @case (1) {
+              <h2 class="h6 mb-3">¿Cuál es la rama seca?</h2>
+              <div class="mb-3">
+                <label class="form-label" for="actividad">Actividad o proceso</label>
+                <input id="actividad" type="text" class="form-control" formControlName="actividadProceso"
+                       placeholder="Ponle un nombre corto. Ej.: Consolidar ventas de las regionales">
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="situacion">Tipo de situación</label>
+                <select id="situacion" class="form-select" formControlName="tipoSituacionId">
+                  <option [ngValue]="null">Seleccione...</option>
+                  @for (tipo of tiposSituacion(); track tipo.id) {
+                    <option [ngValue]="tipo.id">{{ tipo.valor }}</option>
+                  }
+                </select>
+                <div class="form-text">Elija la que mejor la describa.</div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="quepasa">¿Qué pasa?</label>
+                <textarea id="quepasa" rows="5" class="form-control" formControlName="quePasa"
+                          placeholder="Descríbelo con tus palabras: el problema, la dificultad o lo que se podría hacer mejor."></textarea>
+              </div>
+            }
+
+            @case (2) {
+              <h2 class="h6 mb-3">¿Cuánto pesa esta rama?</h2>
+              <div class="row g-3">
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="frecuencia">Frecuencia</label>
+                  <select id="frecuencia" class="form-select" formControlName="frecuenciaId">
+                    <option [ngValue]="null">Seleccione...</option>
+                    @for (frecuencia of frecuencias(); track frecuencia.id) {
+                      <option [ngValue]="frecuencia.id">{{ frecuencia.valor }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="veces">Veces en esa frecuencia</label>
+                  <input id="veces" type="number" min="1" step="1" class="form-control" formControlName="veces">
+                  <div class="form-text">Ej.: 2 veces a la semana → 2</div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="minutos">Minutos cada vez</label>
+                  <input id="minutos" type="number" min="1" step="1" class="form-control" formControlName="minutosPorVez">
+                  <div class="form-text">Si es 1 hora, escribe 60.</div>
+                </div>
+                @if (esFrecuenciaEventos()) {
+                  <div class="col-12 col-md-6">
+                    <label class="form-label" for="eventos">Eventos al mes</label>
+                    <input id="eventos" type="number" min="0" step="1" class="form-control" formControlName="eventosAlMes">
+                  </div>
+                }
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="personas">Personas que la hacen</label>
+                  <input id="personas" type="number" min="1" step="1" class="form-control" formControlName="personas">
+                  <div class="form-text">Si solo tú, escribe 1.</div>
+                </div>
+              </div>
+
+              <div class="alert alert-light border mt-3 mb-0">
+                <div class="row text-center">
+                  <div class="col-4">
+                    <div class="fw-bold">{{ factorMensual() }}</div>
+                    <div class="small text-muted">Factor mensual</div>
+                  </div>
+                  <div class="col-4">
+                    <div class="fw-bold">{{ horasMes() | number: '1.0-2' }}</div>
+                    <div class="small text-muted">Horas al mes</div>
+                  </div>
+                  <div class="col-4">
+                    <div class="fw-bold">{{ horasAnio() | number: '1.0-2' }}</div>
+                    <div class="small text-muted">Horas al año</div>
+                  </div>
+                </div>
+              </div>
+            }
+
+            @case (3) {
+              <h2 class="h6 mb-3">¿A quién afecta?</h2>
+              <div class="mb-3">
+                <label class="form-label">Seleccione todas las que apliquen</label>
+                <div class="d-flex flex-wrap gap-3">
+                  @for (afectacion of afectaciones(); track afectacion.id) {
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" [value]="afectacion.id" formControlName="afectacionIds"
+                             [id]="'afe-' + afectacion.id">
+                      <label class="form-check-label" [for]="'afe-' + afectacion.id">{{ afectacion.valor }}</label>
+                    </div>
+                  }
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="otrasareas">Otras áreas involucradas</label>
+                <input id="otrasareas" type="text" class="form-control" formControlName="otrasAreasInvolucradas"
+                       placeholder="Ej.: Finanzas, Logística">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Herramientas</label>
+                <div class="d-flex flex-wrap gap-3">
+                  @for (herramienta of herramientas(); track herramienta.id) {
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" [value]="herramienta.id" formControlName="herramientaIds"
+                             [id]="'her-' + herramienta.id">
+                      <label class="form-check-label" [for]="'her-' + herramienta.id">{{ herramienta.valor }}</label>
+                    </div>
+                  }
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="control">Control legal, calidad o seguridad</label>
+                <select id="control" class="form-select" formControlName="controlId">
+                  <option [ngValue]="null">Seleccione...</option>
+                  @for (control of controles(); track control.id) {
+                    <option [ngValue]="control.id">{{ control.valor }}</option>
+                  }
+                </select>
+                <div class="form-text">La Brigada nunca se salta estos controles.</div>
+              </div>
+            }
+
+            @case (4) {
+              <h2 class="h6 mb-3">¿Tienes alguna idea? (opcional)</h2>
+              <div class="mb-3">
+                <label class="form-label" for="camino">Camino sugerido</label>
+                <select id="camino" class="form-select" formControlName="caminoSugeridoId">
+                  <option [ngValue]="null">No sé / sin definir</option>
+                  @for (camino of caminosSugeridos(); track camino.id) {
+                    <option [ngValue]="camino.id">{{ camino.valor }}</option>
+                  }
+                </select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="idea">Idea de mejora</label>
+                <textarea id="idea" rows="4" class="form-control" formControlName="ideaMejora"
+                          placeholder="¿Qué idea tienes para mejorarlo?"></textarea>
+              </div>
+            }
+          }
+
+          <div class="d-flex justify-content-between mt-4">
+            <button type="button" class="btn btn-outline-secondary" (click)="retroceder()" [disabled]="paso() === 1">
+              <i class="bi bi-arrow-left me-1"></i>Atrás
+            </button>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-link text-muted" (click)="guardar(true)" [disabled]="guardando()">
+                Guardar borrador
+              </button>
+              <button type="button" class="btn btn-primary" (click)="avanzar()" [disabled]="guardando()">
+                @if (guardando()) {
+                  <span class="spinner-border spinner-border-sm me-2"></span>Guardando...
+                } @else if (paso() === 4) {
+                  <i class="bi bi-send me-1"></i>Enviar propuesta
+                } @else {
+                  Continuar<i class="bi bi-arrow-right ms-1"></i>
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+      <div class="card">
+        <div class="card-header">Resumen</div>
+        <div class="card-body">
+          <dl class="row mb-0 small">
+            <dt class="col-6 text-muted fw-normal">Actividad</dt>
+            <dd class="col-6">{{ formulario.controls['actividadProceso'].value || '—' }}</dd>
+            <dt class="col-6 text-muted fw-normal">Personas</dt>
+            <dd class="col-6">{{ formulario.controls['personas'].value ?? '—' }}</dd>
+            <dt class="col-6 text-muted fw-normal">Horas/mes</dt>
+            <dd class="col-6 fw-semibold">{{ horasMes() | number: '1.0-2' }}</dd>
+            <dt class="col-6 text-muted fw-normal">Horas/año</dt>
+            <dd class="col-6 fw-semibold">{{ horasAnio() | number: '1.0-2' }}</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

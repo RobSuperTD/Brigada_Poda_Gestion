@@ -9,6 +9,8 @@ export const environment = {
     loginRoute: '/login',
     homeRoute: '/inicio',
     permissionsClaim: 'permisos',
+    simulado: false,
+    documentoSimulado: '',
   },
   apis: {
     backend: `${apiBaseUrl}${apiPrefix}`,

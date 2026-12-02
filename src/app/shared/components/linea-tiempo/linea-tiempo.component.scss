@@ -1,0 +1,73 @@
+.linea-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+
+.evento {
+  display: flex;
+  gap: 0.875rem;
+  padding-bottom: 1.125rem;
+  position: relative;
+
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 32px;
+    bottom: 0;
+    width: 2px;
+    background: var(--border-color);
+  }
+}
+
+.evento-icono {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-tertiary);
+  color: var(--gray-600);
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+.evento-titulo {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--gray-800);
+}
+
+.evento-accion {
+  font-size: 0.82rem;
+  color: var(--gray-600);
+  background: var(--bg-secondary);
+  border-left: 3px solid var(--primary-400);
+  padding: 0.4rem 0.6rem;
+  border-radius: 0 8px 8px 0;
+  margin-top: 0.35rem;
+}
+
+.evento-fecha {
+  font-size: 0.75rem;
+  color: var(--gray-400);
+  margin-top: 0.2rem;
+}
+
+.evento-exito .evento-icono {
+  background: rgba(22, 163, 74, 0.15);
+  color: var(--success-dark);
+}
+
+.evento-error .evento-icono {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--danger-dark);
+}
+
+.evento-aviso .evento-icono {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--warning-dark);
+}

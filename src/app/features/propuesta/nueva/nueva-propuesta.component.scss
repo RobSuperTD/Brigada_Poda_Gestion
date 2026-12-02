@@ -1,0 +1,55 @@
+.pasos {
+  list-style: none;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0;
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.paso {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  color: var(--gray-500);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg-secondary);
+  }
+}
+
+.paso-bullet {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  color: var(--gray-500);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.paso.activo {
+  color: var(--primary-700);
+  font-weight: 600;
+
+  .paso-bullet {
+    background: var(--primary-600);
+    color: #fff;
+  }
+}
+
+.paso.completado {
+  color: var(--success-dark);
+
+  .paso-bullet {
+    background: rgba(22, 163, 74, 0.15);
+    color: var(--success-dark);
+  }
+}

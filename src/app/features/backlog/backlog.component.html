@@ -1,0 +1,114 @@
+<section class="backlog">
+  <header class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    <div>
+      <h1 class="page-title mb-1">Backlog de propuestas</h1>
+      <p class="page-subtitle mb-0">{{ total() }} propuestas registradas por toda la organización</p>
+    </div>
+    <a routerLink="/propuesta/nueva" class="btn btn-primary">
+      <i class="bi bi-plus-lg me-1"></i>Nueva propuesta
+    </a>
+  </header>
+
+  <div class="row g-3 mb-4">
+    @for (indicador of indicadores(); track indicador.titulo) {
+      <div class="col-12 col-sm-6 col-xl">
+        <app-tarjeta-estadistica
+          [titulo]="indicador.titulo"
+          [valor]="indicador.valor"
+          [icono]="indicador.icono"
+          [variante]="indicador.variante" />
+      </div>
+    }
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body py-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label small mb-1" for="busqueda">Buscar</label>
+          <input id="busqueda" type="search" class="form-control" placeholder="Actividad o descripción"
+                 [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" (keyup.enter)="aplicarFiltros()">
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small mb-1" for="estado">Estado</label>
+          <select id="estado" class="form-select" [ngModel]="estado()" (ngModelChange)="estado.set($event)">
+            <option value="">Todos</option>
+            @for (item of estados; track item.valor) {
+              <option [value]="item.valor">{{ item.texto }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-12 col-md-2">
+          <button type="button" class="btn btn-primary btn-sm" (click)="aplicarFiltros()">Filtrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <caption class="visually-hidden">Backlog global de propuestas de poda</caption>
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Actividad o proceso</th>
+            <th scope="col">Autor</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Camino</th>
+            <th scope="col" class="text-end">Horas/mes</th>
+            <th scope="col">Fecha</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando()) {
+            @for (i of [1, 2, 3, 4, 5]; track i) {
+              <tr><td colspan="7"><div class="placeholder col-12"></div></td></tr>
+            }
+          } @else {
+            @for (propuesta of propuestas(); track propuesta.idPropuesta) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold">
+                    {{ propuesta.actividadProceso }}
+                  </a>
+                </td>
+                <td class="small text-muted">{{ propuesta.nombreCreador ?? propuesta.idDocumentoCreador }}</td>
+                <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
+                <td class="small text-muted">{{ propuesta.caminoDecidido ?? propuesta.caminoSugerido ?? '—' }}</td>
+                <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
+                <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
+                <td class="text-end">
+                  <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-sm btn-outline-secondary">
+                    Gestionar
+                  </a>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7">
+                  <app-estado-vacio
+                    titulo="Backlog vacío"
+                    mensaje="No hay propuestas que coincidan con los filtros aplicados."
+                    icono="bi-kanban" />
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (total() > 0) {
+      <div class="card-footer d-flex justify-content-between align-items-center small">
+        <span>Página {{ page() }} de {{ totalPaginas }} · {{ total() }} registros</span>
+        <div class="btn-group">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cambiarPagina(page() - 1)"
+                  [disabled]="page() === 1">Anterior</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cambiarPagina(page() + 1)"
+                  [disabled]="page() === totalPaginas">Siguiente</button>
+        </div>
+      </div>
+    }
+  </div>
+</section>

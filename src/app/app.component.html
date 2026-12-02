@@ -1,6 +1,13 @@
-@if (showHeader) {
-  <app-header></app-header>
+@if (showLayout) {
+  <div class="app-layout">
+    <app-sidebar />
+    <div class="app-main">
+      <main class="app-content">
+        <app-location-bar />
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+} @else {
+  <router-outlet />
 }
-<div class="container-fluid px-4 pb-4">
-  <router-outlet></router-outlet>
-</div>

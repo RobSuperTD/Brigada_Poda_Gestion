@@ -1,54 +1,91 @@
 # Brigada de Poda - Frontend
 
-Frontend Angular 19 de la aplicacion **Brigada de Poda**.
+Frontend Angular 19 de la aplicación **Brigada de Poda**.
 
 ## Stack
 
-- Angular 19 (standalone components, signals, new control flow)
-- Bootstrap 5 + Bootstrap Icons
+- Angular 19 (standalone components, signals, new control flow `@if` / `@for`)
+- Bootstrap 5.3 + Bootstrap Icons
 - SweetAlert2
-- SCSS con sistema de diseno basado en variables CSS (tema claro/oscuro)
+- SCSS con sistema de diseño basado en variables CSS (tema claro/oscuro)
 
 ## Estructura
 
 ```
-src/
-├── app/
-│   ├── core/
-│   │   ├── config/        # api.config.ts / api.config.prod.ts
-│   │   ├── guards/        # auth.guard.ts, admin.guard.ts
-│   │   ├── interceptors/  # auth.interceptor.ts
-│   │   └── services/      # auth.service.ts, theme.service.ts
-│   ├── environments/      # environment.ts / environment.prod.ts
-│   ├── features/
-│   │   ├── inicio/        # pantalla inicial (protegida por authGuard)
-│   │   └── login/         # flujo de login con SuperIdentity
-│   │       └── modal/
-│   │           ├── token-modal/        # verificacion del codigo OTP
-│   │           └── verificacion-modal/ # seleccion de canal
-│   └── shared/
-│       └── header/        # header con menu de usuario y logout
-├── index.html
-├── main.ts
-├── styles.scss            # sistema de diseno (variables, tema claro/oscuro)
-└── web.config             # rewrite de rutas SPA para IIS
+src/app/
+├── app.component.*                 # shell + router-outlet + header
+├── app.config.ts                  # provideRouter, provideHttpClient(withInterceptors)
+├── app.routes.ts                  # rutas lazy por feature
+├── core/
+│   ├── config/                    # api.config.ts / api.config.prod.ts
+│   ├── guards/                    # auth.guard.ts, admin.guard.ts
+│   ├── interceptors/              # auth.interceptor.ts
+│   ├── models/                    # DTOs tipados (propuesta, ola, catalogo, perfil)
+│   └── services/                  # auth, theme, propuesta, ola, catalogo, perfil
+├── environments/                  # environment.ts / environment.prod.ts
+├── features/
+│   ├── login/                     # flujo de login con SuperIdentity (ya implementado)
+│   │   └── modal/{token-modal,verificacion-modal}
+│   ├── redirect/                  # entrada por rol: comité -> backlog, colaborador -> sus propuestas
+│   ├── backlog/                   # backlog global del Comité de Poda
+│   ├── bi/                        # analítica: tarjetas detalladas y gráficas
+│   └── propuesta/                 # módulo del colaborador
+│       ├── nueva/                 # formulario de poda en 4 pasos
+│       ├── mis-propuestas/        # tarjetas de estadísticas + tabla con filtros
+│       └── detalle/               # detalle + línea de tiempo + feedback del jefe
+├── shared/
+│   └── components/
+│       ├── sidebar/               # navegación lateral + usuario
+│       ├── location-bar/          # dónde estamos (migas de navegación)
+│       ├── tarjeta-estadistica/   # KPI card
+│       ├── badge-estado/          # badge por estado/camino
+│       ├── linea-tiempo/          # timeline de eventos
+│       └── estado-vacio/          # empty state
+└── styles.scss                    # tokens + estilos globales (Bootstrap-compatible)
 ```
 
-## Autenticacion (SuperIdentity)
+## Layout
 
-El flujo de login replica el estandar organizacional:
+- **Navegación lateral** a la izquierda (sin barra superior): marca de casa, menú por rol y usuario
+  con cierre de sesión.
+- **Location bar** siempre visible: indica dónde estamos parados.
+- **No hay página de inicio**: la entrada depende del rol (Comité → backlog global; colaborador →
+  sus propuestas). "Nueva propuesta" se accede solo con el botón, no desde el menú.
 
-1. `POST /api/auth/login-directo` - login sin OTP (cookie de sesion + `accessToken`).
-2. Si no aplica, `POST /api/auth/validar-usuario` obtiene los canales del usuario.
-3. `POST /api/auth/enviar-token` envia el codigo OTP al canal seleccionado.
-4. `POST /api/auth/verificar-token` valida el codigo y devuelve el `accessToken`.
-5. `POST /api/auth/refresh` y `POST /api/auth/silent` mantienen/renuevan la sesion.
-6. `POST /api/auth/cerrar-sesion` cierra la sesion.
+## Pantallas (Fase 2)
 
-El `AuthService` manage el token en memoria, la renovacion periodica (buffer de 120 s),
-`restoreSession()` al arrancar, permisos (`permisos`) y rol (`rol`).
+| Ruta | Pantalla | Descripción |
+|---|---|---|
+| `/propuesta/mias` | Mis propuestas | Tarjetas de estadísticas (una línea) + tabla con filtros y paginación |
+| `/propuesta/nueva` | Nueva propuesta | Wizard de 4 pasos (Rama seca, Cuánto pesa, A quién afecta, Tu idea) con cálculo de horas en vivo. Los datos del autor (área, cargo, nivel) se toman de la base corporativa, no se preguntan |
+| `/propuesta/:id` | Detalle | Datos capturados, estado, camino, feedback del jefe y línea de tiempo |
+| `/backlog` | Backlog (Comité) | Tarjetas de estadísticas + tabla global de propuestas |
+| `/bi` | Analítica | Tarjetas detalladas y gráficas por estado, camino y frecuencia |
 
-`environment.auth.enabled` permite desactivar la autenticacion en desarrollo.
+## Integración con la API
+
+Los servicios de `core/services` consumen la API del backend (`environment.apis.backend`):
+
+| Servicio | Endpoints |
+|---|---|
+| `PropuestaService` | `GET/POST /api/propuestas`, `GET/PATCH /api/propuestas/{id}`, `GET /api/propuestas/{id}/eventos` |
+| `OlaService` | `GET /api/olas`, `GET /api/olas/activas` |
+| `CatalogoService` | `GET /api/catalogos/{tipo}` (con cache en memoria) |
+| `PerfilService` | `GET /api/me` (perfil, atributos y permisos) |
+
+### Modo simulado (desarrollo local)
+
+Con `environment.auth.simulado = true` (solo `environment.ts`, nunca en producción) el front
+envía la cabecera `X-Usuario-Simulado`, que el backend local (`Auth:Simular = true`) usa para
+autenticar sin SuperIdentity. Permite probar los roles (colaborador, comité, jefe) cambiando el
+documento desde la consola del navegador:
+
+```js
+localStorage.setItem('brigada-documento-simulado', '1000000304'); // jefe inmediato
+location.reload();
+```
+
+Documentos de prueba del backend local: `1000000301` (colaborador), `1000000304` (comité y jefe).
 
 ## Comandos
 
@@ -59,7 +96,7 @@ npm run build      # build de produccion en dist/Brigada_De_Poda
 npm test
 ```
 
-## Configuracion
+## Configuración
 
 - `src/app/environments/environment.ts`: API local (`http://localhost:5065/api`).
 - `src/app/environments/environment.prod.ts`: API de produccion.

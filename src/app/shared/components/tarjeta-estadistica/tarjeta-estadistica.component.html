@@ -1,0 +1,14 @@
+<div class="card h-100 tarjeta-estadistica" [class]="'variante-' + variante()">
+  <div class="card-body d-flex align-items-center gap-3">
+    <div class="tarjeta-icono">
+      <i class="bi" [class]="icono()"></i>
+    </div>
+    <div class="flex-grow-1">
+      <div class="tarjeta-valor">{{ valor() ?? '—' }}</div>
+      <div class="tarjeta-titulo">{{ titulo() }}</div>
+      @if (detalle()) {
+        <div class="tarjeta-detalle">{{ detalle() }}</div>
+      }
+    </div>
+  </div>
+</div>

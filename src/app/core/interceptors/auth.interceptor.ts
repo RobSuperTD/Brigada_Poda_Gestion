@@ -18,6 +18,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (!environment.auth.enabled) return next(req);
 
+  // Modo simulado (desarrollo local): el backend autentica con el actor simulado.
+  if (environment.auth.simulado) {
+    const documento = auth.getDocumentoSimulado();
+    return next(req.clone({ setHeaders: { 'X-Usuario-Simulado': documento } }));
+  }
+
   const isAuthRoute = req.url.includes('/auth/');
   const isOwnApiRoute = isOwnApi(req.url);
   const token = auth.getAccessToken();

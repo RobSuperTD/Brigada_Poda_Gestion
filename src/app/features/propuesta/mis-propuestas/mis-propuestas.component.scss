@@ -1,0 +1,12 @@
+.mis-propuestas {
+  display: block;
+}
+
+td a {
+  color: var(--primary-700);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

@@ -1,0 +1,15 @@
+<div class="location-bar">
+  <nav class="location-migas" aria-label="Ubicacion actual">
+    @for (miga of migas(); track miga.url; let ultimo = $last) {
+      @if (!ultimo) {
+        <a [routerLink]="miga.url" class="text-decoration-none">{{ miga.etiqueta }}</a>
+        <i class="bi bi-chevron-right"></i>
+      } @else {
+        <span class="miga-actual">{{ miga.etiqueta }}</span>
+      }
+    }
+    @if (migas().length === 0) {
+      <span class="miga-actual">Brigada De Poda</span>
+    }
+  </nav>
+</div>
