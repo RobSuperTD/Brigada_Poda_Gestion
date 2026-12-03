@@ -38,6 +38,8 @@ export class PanelClasificacionComponent {
   readonly caminosDecididos = signal<CatalogoItem[]>([]);
   readonly criticidades = signal<CatalogoItem[]>([]);
   readonly gruposDuplicado = signal<GrupoDuplicado[]>([]);
+  /** Miembros del Comité de Poda (catalogo de responsables). */
+  readonly miembrosComite = signal<CatalogoItem[]>([]);
   /** Datos del grupo de duplicados que se está creando. */
   readonly nuevoGrupoNombre = signal('');
   readonly nuevoGrupoDescripcion = signal('');
@@ -52,11 +54,10 @@ export class PanelClasificacionComponent {
     procesoId: null,
     caminoDecididoId: null,
     criticidadId: null,
-    puntajeCriticidad: null,
     grupoDuplicadoId: null,
     macroproyectoId: null,
     proyectoOrganizacionalId: null,
-    responsable: '',
+    responsableId: null,
     analisisInformacion: ''
   });
 
@@ -100,6 +101,11 @@ export class PanelClasificacionComponent {
 
     this.catalogoService.listar('camino').subscribe(items => {
       this.caminosDecididos.set(items.filter(item => item.tipo === 'decidido'));
+      this.catalogosListos.update(valor => valor + 1);
+    });
+
+    this.catalogoService.listar('miembrocomite').subscribe(items => {
+      this.miembrosComite.set(items);
       this.catalogosListos.update(valor => valor + 1);
     });
 
@@ -216,13 +222,12 @@ export class PanelClasificacionComponent {
         procesoId: this.procesos().find(item => item.valor === propuesta.proceso)?.id ?? null,
         caminoDecididoId: this.caminosDecididos().find(item => item.valor === propuesta.caminoDecidido)?.id ?? null,
         criticidadId: this.criticidades().find(item => item.valor === propuesta.criticidad)?.id ?? null,
-        puntajeCriticidad: propuesta.puntajeCriticidad ?? null,
         grupoDuplicadoId:
           this.gruposDuplicado().find(item => item.codigo === propuesta.grupoDuplicado)?.idGrupoDuplicado ?? null,
         macroproyectoId: this.macroproyectos().find(item => categorias.includes(item.valor))?.id ?? null,
         proyectoOrganizacionalId:
           this.proyectosOrganizacionales().find(item => categorias.includes(item.valor))?.id ?? null,
-        responsable: propuesta.responsable ?? '',
+        responsableId: propuesta.responsableId ?? null,
         analisisInformacion: propuesta.analisisInformacion ?? ''
       });
     });
@@ -233,15 +238,6 @@ export class PanelClasificacionComponent {
     valor: ClasificarPropuestaPayload[K]
   ): void {
     this.formulario.update(actual => ({ ...actual, [campo]: valor }));
-  }
-
-  /** Al elegir una criticidad se limpia el puntaje manual: el backend lo recalcula. */
-  protected cambiarCriticidad(valor: number | null): void {
-    this.formulario.update(actual => ({
-      ...actual,
-      criticidadId: valor,
-      puntajeCriticidad: null
-    }));
   }
 
   protected guardar(): void {
@@ -255,11 +251,10 @@ export class PanelClasificacionComponent {
       procesoId: formulario.procesoId,
       caminoDecididoId: formulario.caminoDecididoId,
       criticidadId: formulario.criticidadId,
-      puntajeCriticidad: formulario.puntajeCriticidad,
       grupoDuplicadoId: formulario.grupoDuplicadoId,
       macroproyectoId: formulario.macroproyectoId,
       proyectoOrganizacionalId: formulario.proyectoOrganizacionalId,
-      responsable: formulario.responsable,
+      responsableId: formulario.responsableId,
       analisisInformacion: formulario.analisisInformacion
     };
 
@@ -281,6 +276,7 @@ export class PanelClasificacionComponent {
     const camino = this.caminosDecididos().find(item => item.id === payload.caminoDecididoId);
     const criticidad = this.criticidades().find(item => item.id === payload.criticidadId);
     const grupo = this.gruposDuplicado().find(item => item.idGrupoDuplicado === payload.grupoDuplicadoId);
+    const responsable = this.miembrosComite().find(item => item.id === payload.responsableId);
     const macro = this.macroproyectos().find(item => item.id === payload.macroproyectoId);
     const proyecto = this.proyectosOrganizacionales().find(item => item.id === payload.proyectoOrganizacionalId);
 
@@ -306,7 +302,8 @@ export class PanelClasificacionComponent {
       criticidadLabel: criticidad?.label ?? propuesta.criticidadLabel,
       grupoDuplicado: grupo?.codigo ?? propuesta.grupoDuplicado,
       grupoDuplicadoLabel: grupo?.nombre ?? propuesta.grupoDuplicadoLabel,
-      responsable: payload.responsable ?? propuesta.responsable,
+      responsableId: payload.responsableId ?? propuesta.responsableId,
+      responsable: responsable?.label ?? propuesta.responsable,
       analisisInformacion: payload.analisisInformacion ?? propuesta.analisisInformacion,
       categorias
     };

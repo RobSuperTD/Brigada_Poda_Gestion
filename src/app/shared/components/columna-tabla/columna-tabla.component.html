@@ -1,11 +1,13 @@
 <div class="columna-cabecera">
-  <button type="button" class="columna-titulo"
+  <button type="button" class="columna-orden"
           [disabled]="!columna()"
+          [class.columna-orden-activo]="orden() === columna()"
           [attr.aria-label]="etiquetaOrden()"
           (click)="alternarOrden()">
-    <span>{{ titulo() }}</span>
     <i class="bi {{ iconoOrden() }}" aria-hidden="true"></i>
   </button>
+
+  <span class="columna-titulo">{{ titulo() }}</span>
 
   @if (opciones().length > 0 || tipoRango()) {
     <button type="button" class="columna-filtro"
@@ -31,15 +33,18 @@
         @for (opcion of grupo.opciones; track opcion.label + '|' + opcion.valor) {
           <button type="button"
                   class="columna-panel-opcion"
-                  [class.opcion-activa]="opcion.valor === valorFiltro()"
+                  [class.opcion-activa]="esOpcionActiva(opcion)"
                   (click)="seleccionar(opcion)">
+            @if (multiple()) {
+              <i class="bi"
+                 [class.bi-check-square]="esOpcionActiva(opcion)"
+                 [class.bi-square]="!esOpcionActiva(opcion)"
+                 aria-hidden="true"></i>
+            }
             @if (opcion.badge) {
               <span class="estado-badge estado-{{ opcion.badge }}">{{ opcion.label }}</span>
             } @else {
               <span>{{ opcion.label }}</span>
-            }
-            @if (opcion.valor === valorFiltro()) {
-              <i class="bi bi-check-lg ms-auto" aria-hidden="true"></i>
             }
           </button>
         }

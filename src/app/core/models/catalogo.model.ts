@@ -42,4 +42,5 @@ export type TipoCatalogo =
   | 'estadosolicitudaprobacion'
   | 'estadopropuesta'
   | 'estadoola'
-  | 'tipoproceso';
+  | 'tipoproceso'
+  | 'miembrocomite';

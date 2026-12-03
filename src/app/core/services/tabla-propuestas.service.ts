@@ -1,4 +1,4 @@
-import { inject, Injectable, computed, signal } from '@angular/core';
+import { computed, inject, Injectable, signal, WritableSignal } from '@angular/core';
 
 import { AreaOrganizacion, CatalogoItem } from '../models/catalogo.model';
 import { FiltroPropuestas } from '../models/propuesta.model';
@@ -7,11 +7,23 @@ import { CatalogoService } from './catalogo.service';
 import { OlaService } from './ola.service';
 
 /**
+ * Campos por los que se puede agrupar el backlog. Cada tabla declara los suyos.
+ */
+export type CampoAgrupacion =
+  | 'autor'
+  | 'estado'
+  | 'ola'
+  | 'caminosugerido'
+  | 'caminodecidido'
+  | 'criticidad'
+  | 'proceso';
+
+/**
  * Estado de las tablas de propuestas (backlog global, mis propuestas y aprobaciones).
  *
- * Concentra los filtros por columna, el orden y la búsqueda para que las tres pantallas
- * se comporten igual: el filtro se aplica sobre la tabla (icono junto al nombre de la
- * columna), el orden es del servidor y la búsqueda es libre sobre varios campos.
+ * Concentra los filtros por columna (los de catálogo aceptan varias opciones a la vez),
+ * el orden, la búsqueda, la agrupación y la paginación para que las tres pantallas
+ * se comporten igual.
  */
 @Injectable({ providedIn: 'root' })
 export class TablaPropuestasService {
@@ -20,8 +32,17 @@ export class TablaPropuestasService {
 
   // ---------------------------------------------------------------- Filtros
 
-  readonly estado = signal('');
-  readonly caminoDecidido = signal('');
+  /** Estados seleccionados (filtro de catálogo múltiple). */
+  readonly estadosSel = signal<string[]>([]);
+  /** Caminos sugeridos seleccionados (filtro de catálogo múltiple). */
+  readonly caminosSugeridosSel = signal<string[]>([]);
+  /** Caminos decididos seleccionados (filtro de catálogo múltiple). */
+  readonly caminosDecididosSel = signal<string[]>([]);
+  /** Procesos seleccionados (filtro de catálogo múltiple). */
+  readonly procesosSel = signal<string[]>([]);
+  /** Olas seleccionadas (filtro de catálogo múltiple). */
+  readonly olasSel = signal<number[]>([]);
+
   readonly criticidad = signal('');
   readonly proceso = signal('');
   readonly area = signal('');
@@ -31,14 +52,15 @@ export class TablaPropuestasService {
   readonly horasMesMax = signal<number | null>(null);
   readonly desde = signal('');
   readonly hasta = signal('');
-  readonly olaId = signal<number | null>(null);
   readonly grupoDuplicadoId = signal<number | null>(null);
 
-  // ---------------------------------------------------------------- Orden y búsqueda
+  // ---------------------------------------------------------------- Orden, búsqueda y agrupación
 
   readonly orden = signal<string>('fecha');
   readonly direccion = signal<'asc' | 'desc' | null>(null);
   readonly busqueda = signal('');
+  /** Campo por el que se agrupan las filas (vacío = sin agrupar). */
+  readonly agruparPor = signal<CampoAgrupacion | ''>('');
 
   // ---------------------------------------------------------------- Catálogos
 
@@ -48,6 +70,8 @@ export class TablaPropuestasService {
   readonly estados = signal<CatalogoItem[]>([]);
   readonly areas = signal<AreaOrganizacion[]>([]);
   readonly olas = signal<Ola[]>([]);
+  /** Miembros del Comité de Poda (catálogo de responsables). */
+  readonly miembrosComite = signal<CatalogoItem[]>([]);
 
   /** Catálogos cargados: solo se piden una vez. */
   private cargados = false;
@@ -77,6 +101,7 @@ export class TablaPropuestasService {
     );
     this.catalogoService.listar('criticidad').subscribe(items => this.criticidades.set(items));
     this.catalogoService.listar('estadopropuesta').subscribe(items => this.estados.set(items));
+    this.catalogoService.listar('miembrocomite').subscribe(items => this.miembrosComite.set(items));
     this.catalogoService.areas().subscribe(items => this.areas.set(items));
     this.olaService.listar().subscribe(items => this.olas.set(items));
   }
@@ -95,20 +120,29 @@ export class TablaPropuestasService {
     this.direccion.set(direccion);
   }
 
-  /** Aplica (o quita) el filtro de una columna. */
+  /**
+   * Aplica (o quita) el filtro de una columna. Los filtros de catálogo son múltiples:
+   * se accumulates la opción escolhida y se quita si ya estaba activa.
+   */
   aplicarFiltro(clave: string, valor: string | number | boolean | null): void {
     switch (clave) {
       case 'estado':
-        this.estado.set(valor === null ? '' : String(valor));
+        this.alternar(this.estadosSel, valor === null ? null : String(valor));
+        break;
+      case 'caminoSugerido':
+        this.alternar(this.caminosSugeridosSel, valor === null ? null : String(valor));
         break;
       case 'caminoDecidido':
-        this.caminoDecidido.set(valor === null ? '' : String(valor));
+        this.alternar(this.caminosDecididosSel, valor === null ? null : String(valor));
+        break;
+      case 'proceso':
+        this.alternar(this.procesosSel, valor === null ? null : String(valor));
+        break;
+      case 'olaId':
+        this.alternar(this.olasSel, valor === null ? null : Number(valor));
         break;
       case 'criticidad':
         this.criticidad.set(valor === null ? '' : String(valor));
-        break;
-      case 'proceso':
-        this.proceso.set(valor === null ? '' : String(valor));
         break;
       case 'area':
         this.area.set(valor === null ? '' : String(valor));
@@ -125,15 +159,23 @@ export class TablaPropuestasService {
         this.area.set('');
         this.subarea.set('');
         break;
-      case 'olaId':
-        this.olaId.set(valor === null ? null : Number(valor));
-        break;
       case 'grupoDuplicadoId':
         this.grupoDuplicadoId.set(valor === null ? null : Number(valor));
         break;
       default:
         break;
     }
+  }
+
+  /** Agrega o quita un valor de una lista de selección múltiple. */
+  private alternar<T>(lista: WritableSignal<T[]>, valor: T | null): void {
+    if (valor === null) {
+      lista.set([]);
+      return;
+    }
+
+    const actual = lista();
+    lista.set(actual.includes(valor) ? actual.filter(item => item !== valor) : [...actual, valor]);
   }
 
   /** Aplica el rango de horas al mes. */
@@ -148,10 +190,13 @@ export class TablaPropuestasService {
     this.hasta.set(rango.hasta);
   }
 
-  /** Limpia todos los filtros, el orden y la búsqueda. */
+  /** Limpia todos los filtros, el orden, la agrupación y la búsqueda. */
   limpiarTodo(): void {
-    this.estado.set('');
-    this.caminoDecidido.set('');
+    this.estadosSel.set([]);
+    this.caminosSugeridosSel.set([]);
+    this.caminosDecididosSel.set([]);
+    this.procesosSel.set([]);
+    this.olasSel.set([]);
     this.criticidad.set('');
     this.proceso.set('');
     this.area.set('');
@@ -161,30 +206,36 @@ export class TablaPropuestasService {
     this.horasMesMax.set(null);
     this.desde.set('');
     this.hasta.set('');
-    this.olaId.set(null);
     this.grupoDuplicadoId.set(null);
     this.orden.set('fecha');
     this.direccion.set(null);
+    this.agruparPor.set('');
     this.busqueda.set('');
   }
 
   /** Construye el filtro que viaja al backend. */
-  construirFiltro(alcance: 'mio' | 'equipo' | 'backlog', page: number, pageSize: number): FiltroPropuestas {
+  construirFiltro(
+    alcance: 'mio' | 'equipo' | 'backlog',
+    page: number,
+    pageSize: number
+  ): FiltroPropuestas {
     return {
       alcance,
-      estado: this.estado() || null,
+      estado: this.estadosSel().length ? this.estadosSel() : null,
       busqueda: this.busqueda() || null,
-      caminoDecidido: this.caminoDecidido() || null,
+      caminoSugerido: this.caminosSugeridosSel().length ? this.caminosSugeridosSel() : null,
+      caminoDecidido: this.caminosDecididosSel().length ? this.caminosDecididosSel() : null,
       criticidad: this.criticidad() || null,
-      proceso: this.proceso() || null,
+      proceso: this.procesosSel().length ? this.procesosSel() : null,
       area: this.area() || null,
       subarea: this.subarea() || null,
-      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
+      requiereAprobacion:
+        this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
       horasMesMin: this.horasMesMin(),
       horasMesMax: this.horasMesMax(),
       desde: this.desde() || null,
       hasta: this.hasta() || null,
-      olaId: this.olaId(),
+      olaIds: this.olasSel().length ? this.olasSel() : null,
       grupoDuplicadoId: this.grupoDuplicadoId(),
       orden: this.orden() as FiltroPropuestas['orden'],
       direccion: this.direccion(),

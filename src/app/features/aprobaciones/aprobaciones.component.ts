@@ -1,19 +1,19 @@
-import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
 
-import {
-  PropuestaJefe,
-  SolicitudAprobacionPendiente
-} from '../../core/models/propuesta.model';
+import { PropuestaJefe, SolicitudAprobacionPendiente } from '../../core/models/propuesta.model';
 import { PropuestaService } from '../../core/services/propuesta.service';
 import { TablaPropuestasService } from '../../core/services/tabla-propuestas.service';
+import { CampoAgrupacion, ETIQUETAS_AGRUPACION, agruparFilas } from '../../core/utils/agrupacion-tabla.util';
 import { extraerErrorApi } from '../../core/utils/error-api.util';
 import { BadgeValorComponent } from '../../shared/components/badge-valor/badge-valor.component';
 import { ColumnaTablaComponent, DireccionOrden, OpcionFiltro } from '../../shared/components/columna-tabla/columna-tabla.component';
-import { OlaChipComponent } from '../../shared/components/ola-chip/ola-chip.component';
 import { EstadoVacioComponent } from '../../shared/components/estado-vacio/estado-vacio.component';
+import { LoaderComponent } from '../../shared/components/loader/loader.component';
+import { OlaChipComponent } from '../../shared/components/ola-chip/ola-chip.component';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
 /**
@@ -25,12 +25,15 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
   providers: [TablaPropuestasService],
   imports: [
     FormsModule,
+    DatePipe,
     DecimalPipe,
     NgTemplateOutlet,
+    RouterLink,
     BadgeValorComponent,
     ColumnaTablaComponent,
-    OlaChipComponent,
     EstadoVacioComponent,
+    LoaderComponent,
+    OlaChipComponent,
     TarjetaEstadisticaComponent
   ],
   templateUrl: './aprobaciones.component.html',
@@ -44,6 +47,9 @@ export class AprobacionesComponent implements OnInit {
 
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(15);
+  protected readonly total = signal(0);
 
   /** Propuestas del equipo (anonimizadas). */
   readonly equipo = signal<PropuestaJefe[]>([]);
@@ -52,13 +58,23 @@ export class AprobacionesComponent implements OnInit {
 
   /** Texto del buscador (se aplica con retardo). */
   readonly busquedaTabla = signal('');
-  /** Agrupa las filas de la tabla por ola. */
-  readonly agruparPorOla = signal(false);
 
   protected readonly orden = this.tabla.orden;
   protected readonly direccion = this.tabla.direccion;
 
-  /** Opciones del filtro de la columna «Estado». */
+  /** Campos por los que se pueden agrupar las filas. */
+  protected readonly camposAgrupacion: CampoAgrupacion[] = [
+    'ola',
+    'estado',
+    'caminosugerido',
+    'caminodecidido',
+    'proceso'
+  ];
+
+  /** Etiquetas legibles de los campos de agrupación. */
+  protected readonly etiquetasAgrupacion = ETIQUETAS_AGRUPACION;
+
+  /** Opciones del filtro de la columna «Estado» (filtro múltiple). */
   protected readonly opcionesEstado = computed<OpcionFiltro[]>(() =>
     this.tabla.estados().map(item => ({
       valor: item.valor,
@@ -68,17 +84,7 @@ export class AprobacionesComponent implements OnInit {
     }))
   );
 
-  /** Opciones del filtro de la columna «Criticidad». */
-  protected readonly opcionesCriticidad = computed<OpcionFiltro[]>(() =>
-    this.tabla.criticidades().map(item => ({
-      valor: item.valor,
-      label: item.label,
-      badge: `criticidad-${item.valor}`,
-      clave: 'criticidad'
-    }))
-  );
-
-  /** Opciones del filtro de la columna «Ola». */
+  /** Opciones del filtro de la columna «Ola» (filtro múltiple). */
   protected readonly opcionesOla = computed<OpcionFiltro[]>(() =>
     this.tabla.olas().map(ola => ({
       valor: ola.idOla,
@@ -87,43 +93,62 @@ export class AprobacionesComponent implements OnInit {
     }))
   );
 
-  protected readonly estadoFiltro = computed(() => this.tabla.estado() || null);
-  protected readonly criticidadFiltro = computed(() => this.tabla.criticidad() || null);
-  protected readonly olaFiltro = computed(() => this.tabla.olaId());
+  /** Opciones del filtro de la columna «Camino sugerido» (filtro múltiple). */
+  protected readonly opcionesCaminoSugerido = computed<OpcionFiltro[]>(() =>
+    this.tabla.caminos().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `camino-${item.valor}`,
+      clave: 'caminoSugerido'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Camino decidido» (filtro múltiple). */
+  protected readonly opcionesCaminoDecidido = computed<OpcionFiltro[]>(() =>
+    this.tabla.caminos().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `camino-${item.valor}`,
+      clave: 'caminoDecidido'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Proceso» (filtro múltiple). */
+  protected readonly opcionesProceso = computed<OpcionFiltro[]>(() =>
+    this.tabla.procesos().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      clave: 'proceso'
+    }))
+  );
+
+  protected readonly estadoFiltro = computed(() => this.tabla.estadosSel());
+  protected readonly caminoSugeridoFiltro = computed(() => this.tabla.caminosSugeridosSel());
+  protected readonly caminoDecididoFiltro = computed(() => this.tabla.caminosDecididosSel());
+  protected readonly procesoFiltro = computed(() => this.tabla.procesosSel());
+  protected readonly olaFiltro = computed(() => this.tabla.olasSel());
+  protected readonly rangoHoras = computed(() => ({
+    min: this.tabla.horasMesMin(),
+    max: this.tabla.horasMesMax()
+  }));
+  protected readonly rangoFechas = computed(() => ({
+    desde: this.tabla.desde(),
+    hasta: this.tabla.hasta()
+  }));
+
+  /** Campo de agrupación elegido. */
+  protected readonly agruparPor = this.tabla.agruparPor;
+
+  /** Filas agrupadas por el campo elegido (sobre la página actual). */
+  protected readonly grupos = computed(() =>
+    agruparFilas(this.equipo(), this.tabla.agruparPor() as CampoAgrupacion | '')
+  );
 
   /** Propuesta seleccionada para decidir. */
   readonly enDecision = signal<PropuestaJefe | null>(null);
   readonly justificacion = signal('');
   readonly errorDecision = signal<string | null>(null);
   readonly decidiendo = signal(false);
-
-  /** Filas agrupadas por ola (cuando el usuario activa la agrupación). */
-  readonly gruposPorOla = computed(() => {
-    const items = this.equipo();
-
-    if (!this.agruparPorOla()) {
-      return [];
-    }
-
-    const mapa = new Map<number | null, { id: number | null; nombre: string; propuestas: PropuestaJefe[] }>();
-
-    for (const propuesta of items) {
-      const clave = propuesta.olaId ?? null;
-      const existente = mapa.get(clave);
-
-      if (existente) {
-        existente.propuestas.push(propuesta);
-      } else {
-        mapa.set(clave, {
-          id: clave,
-          nombre: propuesta.olaNombre ?? 'Sin ola asignada',
-          propuestas: [propuesta]
-        });
-      }
-    }
-
-    return Array.from(mapa.values());
-  });
 
   readonly indicadores = computed(() => {
     const equipo = this.equipo();
@@ -177,11 +202,12 @@ export class AprobacionesComponent implements OnInit {
     this.cargando.set(true);
     this.error.set(null);
 
-    const filtro = this.tabla.construirFiltro('equipo', 1, 100);
+    const filtro = this.tabla.construirFiltro('equipo', this.page(), this.pageSize());
 
     this.propuestaService.listarEquipo(filtro).subscribe({
       next: respuesta => {
         this.equipo.set(respuesta.items);
+        this.total.set(respuesta.total);
         this.cargando.set(false);
       },
       error: error => {
@@ -197,19 +223,37 @@ export class AprobacionesComponent implements OnInit {
   }
 
   protected aplicarFiltros(): void {
+    this.page.set(1);
     this.cargar();
   }
 
-  /** Cambia el orden de la tabla (clic en el encabezado). */
+  /** Cambia el orden de la tabla (clic en el icono de orden). */
   protected ordenar(evento: { columna: string; direccion: DireccionOrden }): void {
     this.tabla.aplicarOrden(evento.columna, evento.direccion);
-    this.cargar();
+    this.aplicarFiltros();
   }
 
   /** Aplica el filtro elegido en el desplegable de una columna. */
   protected filtrar(evento: { clave: string; valor: string | number | boolean | null }): void {
     this.tabla.aplicarFiltro(evento.clave, evento.valor);
-    this.cargar();
+    this.aplicarFiltros();
+  }
+
+  /** Aplica el rango de horas al mes. */
+  protected aplicarRangoHoras(rango: { min: number | null; max: number | null }): void {
+    this.tabla.aplicarRangoHoras(rango);
+    this.aplicarFiltros();
+  }
+
+  /** Aplica el rango de fechas. */
+  protected aplicarRangoFechas(rango: { desde: string; hasta: string }): void {
+    this.tabla.aplicarRangoFechas(rango);
+    this.aplicarFiltros();
+  }
+
+  /** Cambia el campo por el que se agrupan las filas. */
+  protected cambiarAgrupacion(campo: string): void {
+    this.tabla.agruparPor.set(campo as CampoAgrupacion | '');
   }
 
   /** Búsqueda con retardo para no disparar una petición por cada tecla. */
@@ -222,7 +266,7 @@ export class AprobacionesComponent implements OnInit {
 
     this.temporizadorBusqueda = setTimeout(() => {
       this.tabla.busqueda.set(texto.trim());
-      this.cargar();
+      this.aplicarFiltros();
     }, 350);
   }
 
@@ -235,14 +279,25 @@ export class AprobacionesComponent implements OnInit {
 
     this.busquedaTabla.set('');
     this.tabla.busqueda.set('');
-    this.cargar();
+    this.aplicarFiltros();
   }
 
   /** Quita todos los filtros y el orden aplicados. */
   protected limpiarFiltros(): void {
     this.tabla.limpiarTodo();
     this.busquedaTabla.set('');
+    this.aplicarFiltros();
+  }
+
+  protected cambiarPagina(pagina: number): void {
+    const totalPaginas = Math.max(1, Math.ceil(this.total() / this.pageSize()));
+    if (pagina < 1 || pagina > totalPaginas) return;
+    this.page.set(pagina);
     this.cargar();
+  }
+
+  protected get totalPaginas(): number {
+    return Math.max(1, Math.ceil(this.total() / this.pageSize()));
   }
 
   // ---------------------------------------------------------------- Decisión

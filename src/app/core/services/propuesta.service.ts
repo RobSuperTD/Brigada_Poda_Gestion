@@ -3,9 +3,9 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
+import { AnaliticaPropuestas } from '../models/analitica.model';
 import {
   AccionMasivaPayload,
-  AccionPropuestaPayload,
   CambiarEstadoPayload,
   ClasificarPropuestaPayload,
   CrearPropuestaPayload,
@@ -42,6 +42,13 @@ export class PropuestaService {
     return this.http.get<RespuestaPaginada<PropuestaJefe>>(`${this.baseUrl}/propuestas`, { params });
   }
 
+  /** Analítica consolidada del alcance: series para las gráficas de la analítica. */
+  analitica(filtro: FiltroPropuestas): Observable<AnaliticaPropuestas> {
+    const params = this.construirParams(filtro, false);
+
+    return this.http.get<AnaliticaPropuestas>(`${this.baseUrl}/propuestas/analitica`, { params });
+  }
+
   resumen(filtro: FiltroPropuestas): Observable<ResumenPropuestas> {
     const params = this.construirParams(filtro, false);
 
@@ -69,18 +76,13 @@ export class PropuestaService {
     return this.http.patch<void>(`${this.baseUrl}/propuestas/${id}/clasificacion`, payload);
   }
 
-  asignarAccion(id: number, payload: AccionPropuestaPayload): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/propuestas/${id}/acciones`, payload);
-  }
-
   cambiarEstado(id: number, payload: CambiarEstadoPayload): Observable<void> {
     return this.http.patch<void>(`${this.baseUrl}/propuestas/${id}/estado`, payload);
   }
 
-  solicitarAprobacion(id: number, comentario?: string | null): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/propuestas/${id}/solicitud-aprobacion`, {
-      comentario: comentario ?? null
-    });
+  /** Asigna un miembro del Comité como responsable de la propuesta. */
+  asignarResponsable(id: number, responsableId: number): Observable<void> {
+    return this.http.patch<void>(`${this.baseUrl}/propuestas/${id}/responsable`, { responsableId });
   }
 
   /** Decisión del jefe inmediato: la justificación es obligatoria. */
@@ -146,15 +148,28 @@ export class PropuestaService {
     }
 
     if (filtro.alcance) params = params.set('alcance', filtro.alcance);
-    if (filtro.estado) params = params.set('estado', filtro.estado);
     if (filtro.busqueda) params = params.set('busqueda', filtro.busqueda);
-    if (filtro.caminoDecidido) params = params.set('caminoDecidido', filtro.caminoDecidido);
-    if (filtro.caminoSugerido) params = params.set('caminoSugerido', filtro.caminoSugerido);
     if (filtro.criticidad) params = params.set('criticidad', filtro.criticidad);
-    if (filtro.proceso) params = params.set('proceso', filtro.proceso);
     if (filtro.area) params = params.set('area', filtro.area);
     if (filtro.subarea) params = params.set('subarea', filtro.subarea);
     if (filtro.grupoDuplicadoId) params = params.set('grupoDuplicadoId', filtro.grupoDuplicadoId);
+
+    // Los filtros de catálogo múltiple viajan como parámetros repetidos.
+    for (const estado of filtro.estado ?? []) {
+      params = params.append('estado', estado);
+    }
+    for (const camino of filtro.caminoDecidido ?? []) {
+      params = params.append('caminoDecidido', camino);
+    }
+    for (const camino of filtro.caminoSugerido ?? []) {
+      params = params.append('caminoSugerido', camino);
+    }
+    for (const proceso of filtro.proceso ?? []) {
+      params = params.append('proceso', proceso);
+    }
+    for (const ola of filtro.olaIds ?? []) {
+      params = params.append('olaId', String(ola));
+    }
     if (filtro.olaId) params = params.set('olaId', filtro.olaId);
     if (filtro.requiereAprobacion !== null && filtro.requiereAprobacion !== undefined) {
       params = params.set('requiereAprobacion', filtro.requiereAprobacion);

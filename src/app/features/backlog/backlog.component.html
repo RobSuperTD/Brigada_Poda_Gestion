@@ -1,23 +1,18 @@
 <section class="backlog">
-  <header class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
-    <div>
-      <h1 class="page-title mb-1">Backlog de propuestas</h1>
-      <p class="page-subtitle mb-0">{{ total() }} propuestas registradas por toda la organización</p>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-      <button type="button" class="btn btn-outline-secondary" (click)="exportar()" [disabled]="exportando()">
-        @if (exportando()) {
-          <span class="spinner spinner-sm me-1" aria-hidden="true"></span>
-        } @else {
-          <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
-        }
+  <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mb-3">
+    <button type="button" class="btn btn-outline-secondary" (click)="exportar()" [disabled]="exportando()">
+      @if (exportando()) {
+        <app-loader variante="boton" />
+        Exportando
+      } @else {
+        <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
         Exportar a Excel
-      </button>
-      <a routerLink="/propuesta/nueva" class="btn btn-primary">
-        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva propuesta
-      </a>
-    </div>
-  </header>
+      }
+    </button>
+    <a routerLink="/propuesta/nueva" class="btn btn-primary">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva propuesta
+    </a>
+  </div>
 
   <div class="row g-3 mb-4">
     @for (indicador of indicadores(); track indicador.titulo) {
@@ -38,6 +33,7 @@
   @if (seleccionadas().length > 0) {
     <div class="barra-masiva d-flex flex-wrap align-items-center gap-2 mb-3">
       <span class="small fw-semibold">{{ seleccionadas().length }} seleccionadas</span>
+
       <div class="btn-group btn-group-sm">
         <button type="button" class="btn btn-outline-secondary" (click)="accionMasivaEstado('revisada')">
           Marcar revisada
@@ -48,10 +44,16 @@
         <button type="button" class="btn btn-outline-secondary" (click)="accionMasivaEstado('ejecutada')">
           Marcar ejecutada
         </button>
-        <button type="button" class="btn btn-outline-primary" (click)="accionMasivaAprobacion()">
-          Solicitar aprobación
-        </button>
       </div>
+
+      <button type="button" class="btn btn-sm btn-outline-primary" (click)="abrirResponsableMasivo()">
+        <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Asignar responsable
+      </button>
+
+      <button type="button" class="btn btn-sm btn-outline-primary" (click)="abrirClasificacionMasiva()">
+        <i class="bi bi-tags me-1" aria-hidden="true"></i>Clasificar
+      </button>
+
       <button type="button" class="btn btn-sm btn-link text-muted ms-auto" (click)="seleccionadas.set([])">
         Limpiar selección
       </button>
@@ -60,31 +62,30 @@
 
   <div class="card">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <div class="d-flex align-items-center gap-2">
-        <i class="bi bi-table text-primary" aria-hidden="true"></i>
-        <span class="fw-semibold">Propuestas del backlog</span>
-        <span class="badge rounded-pill text-bg-light border">{{ total() }}</span>
+      <div class="search-box-with-button">
+        <i class="bi bi-search search-icon" aria-hidden="true"></i>
+        <input type="search" class="form-control form-control-sm search-input"
+               placeholder="Actividad, autor, descripción…"
+               aria-label="Buscar en el backlog"
+               [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)">
+        @if (busquedaTabla()) {
+          <button type="button" class="btn btn-outline-secondary" (click)="limpiarBusqueda()"
+                  aria-label="Limpiar la búsqueda">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        }
       </div>
 
       <div class="d-flex flex-wrap align-items-center gap-3">
-        <div class="search-box-with-button">
-          <i class="bi bi-search search-icon" aria-hidden="true"></i>
-          <input type="search" class="form-control form-control-sm search-input"
-                 placeholder="Actividad, autor, descripción…"
-                 aria-label="Buscar en el backlog"
-                 [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)">
-          @if (busquedaTabla()) {
-            <button type="button" class="btn btn-outline-secondary" (click)="limpiarBusqueda()"
-                    aria-label="Limpiar la búsqueda">
-              <i class="bi bi-x-lg" aria-hidden="true"></i>
-            </button>
-          }
-        </div>
-
-        <div class="form-check form-switch mb-0">
-          <input class="form-check-input" type="checkbox" role="switch" id="bk-agrupar"
-                 [checked]="agruparPorOla()" (change)="agruparPorOla.set(!agruparPorOla())">
-          <label class="form-check-label small" for="bk-agrupar">Agrupar por ola</label>
+        <div class="d-flex align-items-center gap-2">
+          <label class="form-label small mb-0 text-muted text-nowrap" for="bk-agrupar">Agrupar por</label>
+          <select id="bk-agrupar" class="form-select form-select-sm agrupacion-select"
+                  [ngModel]="agruparPor()" (ngModelChange)="cambiarAgrupacion($event)">
+            <option value="">Sin agrupar</option>
+            @for (campo of camposAgrupacion; track campo) {
+              <option [value]="campo">{{ etiquetasAgrupacion[campo] }}</option>
+            }
+          </select>
         </div>
 
         <button type="button" class="btn btn-sm btn-link text-muted" (click)="limpiarFiltros()">
@@ -93,7 +94,7 @@
       </div>
     </div>
 
-    <div class="table-responsive">
+    <div class="table-responsive position-relative">
       <table class="table table-hover align-middle mb-0 tabla-backlog">
         <caption class="visually-hidden">Backlog global de propuestas de poda</caption>
         <thead class="table-light">
@@ -105,14 +106,14 @@
             </th>
 
             <th scope="col" appColumna
-                titulo="Actividad o proceso"
-                [columna]="'actividad'"
+                titulo="Fecha"
+                [columna]="'fecha'"
                 [orden]="orden()"
                 [direccion]="direccion()"
-                [opciones]="opcionesDuplicado()"
-                [valorFiltro]="grupoDuplicadoId()"
+                tipoRango="fechas"
+                [rangoFechas]="rangoFechas()"
                 (ordenar)="ordenar($event)"
-                (filtrar)="filtrar($event)">
+                (aplicarRangoFechas)="aplicarRangoFechas($event)">
             </th>
 
             <th scope="col" appColumna
@@ -127,12 +128,12 @@
             </th>
 
             <th scope="col" appColumna
-                titulo="Estado"
-                [columna]="'estado'"
+                titulo="Actividad"
+                [columna]="'actividad'"
                 [orden]="orden()"
                 [direccion]="direccion()"
-                [opciones]="opcionesEstado()"
-                [valorFiltro]="estadoFiltro()"
+                [opciones]="opcionesDuplicado()"
+                [valorFiltro]="grupoDuplicadoId()"
                 (ordenar)="ordenar($event)"
                 (filtrar)="filtrar($event)">
             </th>
@@ -143,18 +144,44 @@
                 [orden]="orden()"
                 [direccion]="direccion()"
                 [opciones]="opcionesOla()"
-                [valorFiltro]="olaFiltro()"
+                [valoresFiltro]="olaFiltro()"
+                [multiple]="true"
                 (ordenar)="ordenar($event)"
                 (filtrar)="filtrar($event)">
             </th>
 
             <th scope="col" appColumna
-                titulo="Camino"
-                [columna]="'camino'"
+                titulo="Estado"
+                [columna]="'estado'"
                 [orden]="orden()"
                 [direccion]="direccion()"
-                [opciones]="opcionesCamino()"
-                [valorFiltro]="caminoFiltro()"
+                [opciones]="opcionesEstado()"
+                [valoresFiltro]="estadoFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Camino sugerido"
+                [columna]="'caminosugerido'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesCaminoSugerido()"
+                [valoresFiltro]="caminoSugeridoFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Camino decidido"
+                [columna]="'caminodecidido'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesCaminoDecidido()"
+                [valoresFiltro]="caminoDecididoFiltro()"
+                [multiple]="true"
                 (ordenar)="ordenar($event)"
                 (filtrar)="filtrar($event)">
             </th>
@@ -165,18 +192,8 @@
                 [orden]="orden()"
                 [direccion]="direccion()"
                 [opciones]="opcionesProceso()"
-                [valorFiltro]="procesoFiltro()"
-                (ordenar)="ordenar($event)"
-                (filtrar)="filtrar($event)">
-            </th>
-
-            <th scope="col" appColumna
-                titulo="Criticidad"
-                [columna]="'criticidad'"
-                [orden]="orden()"
-                [direccion]="direccion()"
-                [opciones]="opcionesCriticidad()"
-                [valorFiltro]="criticidadFiltro()"
+                [valoresFiltro]="procesoFiltro()"
+                [multiple]="true"
                 (ordenar)="ordenar($event)"
                 (filtrar)="filtrar($event)">
             </th>
@@ -193,17 +210,6 @@
                 (aplicarRangoHoras)="aplicarRangoHoras($event)">
             </th>
 
-            <th scope="col" appColumna
-                titulo="Fecha"
-                [columna]="'fecha'"
-                [orden]="orden()"
-                [direccion]="direccion()"
-                tipoRango="fechas"
-                [rangoFechas]="rangoFechas()"
-                (ordenar)="ordenar($event)"
-                (aplicarRangoFechas)="aplicarRangoFechas($event)">
-            </th>
-
             <th scope="col" class="celda-acciones"><span class="visually-hidden">Acciones</span></th>
           </tr>
         </thead>
@@ -213,17 +219,15 @@
               <tr><td colspan="11"><div class="placeholder col-12"></div></td></tr>
             }
           } @else {
-            @if (agruparPorOla()) {
-              @for (grupo of gruposPorOla(); track $index) {
+            @if (grupos().length > 0) {
+              @for (grupo of grupos(); track grupo.clave) {
                 <tr class="table-light">
                   <td colspan="11">
-                    <app-ola-chip [olaId]="grupo.id" [olaNombre]="grupo.nombre" />
-                    <span class="small text-muted ms-2">
-                      {{ grupo.propuestas.length }} propuesta(s)
-                    </span>
+                    <span class="fw-semibold">{{ grupo.etiqueta }}</span>
+                    <span class="small text-muted ms-2">{{ grupo.filas.length }} propuesta(s)</span>
                   </td>
                 </tr>
-                @for (propuesta of grupo.propuestas; track propuesta.idPropuesta) {
+                @for (propuesta of grupo.filas; track propuesta.idPropuesta) {
                   <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
                 }
               }
@@ -233,7 +237,7 @@
               }
             }
 
-            @if (!agruparPorOla() && propuestas().length === 0) {
+            @if (propuestas().length === 0) {
               <tr>
                 <td colspan="11">
                   <app-estado-vacio
@@ -254,26 +258,22 @@
                      (change)="alternarSeleccion(propuesta.idPropuesta)"
                      [attr.aria-label]="'Seleccionar ' + propuesta.actividadProceso">
             </td>
+            <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
+            <td class="small text-muted">{{ propuesta.nombreCreador ?? propuesta.idDocumentoCreador }}</td>
             <td class="celda-texto">
               <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold" [title]="propuesta.actividadProceso">
                 {{ propuesta.actividadProceso }}
               </a>
-              @if (propuesta.accionATomar) {
-                <div class="small text-warning-emphasis">
-                  <i class="bi bi-list-task me-1" aria-hidden="true"></i>{{ propuesta.accionATomar }}
-                </div>
-              }
               @if (propuesta.grupoDuplicadoLabel) {
                 <span class="badge rounded-pill text-bg-light border" title="Grupo de duplicados">
                   <i class="bi bi-files me-1" aria-hidden="true"></i>{{ propuesta.grupoDuplicadoLabel }}
                 </span>
               }
-            </td>
-            <td class="small text-muted">{{ propuesta.nombreCreador ?? propuesta.idDocumentoCreador }}</td>
-            <td>
-              <app-badge-valor [valor]="propuesta.estadoPropuesta"
-                               [label]="propuesta.estadoPropuestaLabel"
-                               tipo="estado" />
+              @if (propuesta.responsable) {
+                <div class="small text-muted">
+                  <i class="bi bi-person-badge me-1" aria-hidden="true"></i>{{ propuesta.responsable }}
+                </div>
+              }
             </td>
             <td>
               @if (propuesta.olaNombre) {
@@ -283,9 +283,23 @@
               }
             </td>
             <td>
-              @if (propuesta.caminoDecididoLabel || propuesta.caminoSugeridoLabel) {
-                <app-badge-valor [valor]="propuesta.caminoDecidido ?? propuesta.caminoSugerido"
-                                 [label]="propuesta.caminoDecididoLabel ?? propuesta.caminoSugeridoLabel"
+              <app-badge-valor [valor]="propuesta.estadoPropuesta"
+                               [label]="propuesta.estadoPropuestaLabel"
+                               tipo="estado" />
+            </td>
+            <td>
+              @if (propuesta.caminoSugeridoLabel) {
+                <app-badge-valor [valor]="propuesta.caminoSugerido"
+                                 [label]="propuesta.caminoSugeridoLabel"
+                                 tipo="camino" />
+              } @else {
+                <span class="text-muted small">—</span>
+              }
+            </td>
+            <td>
+              @if (propuesta.caminoDecididoLabel) {
+                <app-badge-valor [valor]="propuesta.caminoDecidido"
+                                 [label]="propuesta.caminoDecididoLabel"
                                  tipo="camino" />
               } @else {
                 <span class="text-muted small">—</span>
@@ -300,34 +314,13 @@
                 <span class="text-muted small">—</span>
               }
             </td>
-            <td>
-              @if (propuesta.criticidadLabel) {
-                <app-badge-valor [valor]="propuesta.criticidad"
-                                 [label]="propuesta.criticidadLabel"
-                                 tipo="criticidad" />
-              } @else {
-                <span class="text-muted small">—</span>
-              }
-            </td>
             <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
-            <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
             <td class="text-end celda-acciones">
               <div class="acciones-celda">
                 <button type="button" class="btn btn-outline-secondary"
                         (click)="abrirClasificacion(propuesta)"
                         title="Clasificar la propuesta" aria-label="Clasificar la propuesta">
                   <i class="bi bi-tags" aria-hidden="true"></i>
-                </button>
-                <button type="button" class="btn btn-outline-secondary"
-                        (click)="abrirAccion(propuesta)"
-                        title="Asignar acción a tomar" aria-label="Asignar acción a tomar">
-                  <i class="bi bi-list-task" aria-hidden="true"></i>
-                </button>
-                <button type="button" class="btn btn-outline-secondary"
-                        (click)="solicitarAprobacion(propuesta)"
-                        [disabled]="propuesta.requiereAprobacion"
-                        title="Solicitar aprobación del jefe" aria-label="Solicitar aprobación del jefe">
-                  <i class="bi bi-shield-check" aria-hidden="true"></i>
                 </button>
                 <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-outline-secondary"
                    title="Ver el detalle" aria-label="Ver el detalle">
@@ -353,6 +346,10 @@
           </tr>
         </ng-template>
       </table>
+
+      @if (cargando()) {
+        <app-loader variante="tabla" texto="Cargando propuestas…" />
+      }
     </div>
 
     @if (total() > 0) {
@@ -392,38 +389,107 @@
   <div class="modal-backdrop show"></div>
 }
 
-@if (asignandoAccion(); as propuesta) {
-  <div class="modal d-block" tabindex="-1" role="dialog" (click)="cerrarAccion()">
+@if (clasificacionMasivaAbierta()) {
+  <div class="modal d-block" tabindex="-1" role="dialog" (click)="cerrarClasificacionMasiva()">
     <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title h6 mb-0">Acción a tomar</h2>
-          <button type="button" class="btn-close" (click)="cerrarAccion()" aria-label="Cerrar"></button>
+          <h2 class="modal-title h6 mb-0">Clasificar {{ seleccionadas().length }} propuesta(s)</h2>
+          <button type="button" class="btn-close" (click)="cerrarClasificacionMasiva()" aria-label="Cerrar"></button>
         </div>
         <div class="modal-body">
-          @if (errorPanel()) {
-            <div class="alert alert-warning py-2 small">{{ errorPanel() }}</div>
-          }
-          <p class="small text-muted">{{ propuesta.actividadProceso }}</p>
+          <p class="small text-muted">
+            La clasificación se aplicará a <strong>todas</strong> las propuestas seleccionadas.
+          </p>
 
           <div class="row g-3">
-            <div class="col-12">
-              <label class="form-label small" for="acc-texto">Acción</label>
-              <textarea id="acc-texto" rows="3" maxlength="2000" class="form-control form-control-sm"
-                        placeholder="Qué debe hacer el responsable"
-                        [ngModel]="accionTexto()" (ngModelChange)="accionTexto.set($event)"></textarea>
+            <div class="col-12 col-md-6">
+              <label class="form-label small" for="mas-proceso">Proceso</label>
+              <select id="mas-proceso" class="form-select form-select-sm"
+                      [ngModel]="clasificacionMasiva().procesoId"
+                      (ngModelChange)="actualizarClasificacionMasiva('procesoId', $event)">
+                <option [ngValue]="null">Sin clasificar</option>
+                @for (item of procesos(); track item.id) {
+                  <option [ngValue]="item.id">{{ item.label }}</option>
+                }
+              </select>
             </div>
-            <div class="col-12">
-              <label class="form-label small" for="acc-responsable">Responsable</label>
-              <input id="acc-responsable" type="text" maxlength="200" class="form-control form-control-sm"
-                     placeholder="Quién se hace cargo"
-                     [ngModel]="accionResponsable()" (ngModelChange)="accionResponsable.set($event)">
+
+            <div class="col-12 col-md-6">
+              <label class="form-label small" for="mas-camino">Camino decidido</label>
+              <select id="mas-camino" class="form-select form-select-sm"
+                      [ngModel]="clasificacionMasiva().caminoDecididoId"
+                      (ngModelChange)="actualizarClasificacionMasiva('caminoDecididoId', $event)">
+                <option [ngValue]="null">Pendiente del Comité</option>
+                @for (item of caminos(); track item.id) {
+                  <option [ngValue]="item.id">{{ item.label }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label small" for="mas-criticidad">Criticidad</label>
+              <select id="mas-criticidad" class="form-select form-select-sm"
+                      [ngModel]="clasificacionMasiva().criticidadId"
+                      (ngModelChange)="actualizarClasificacionMasiva('criticidadId', $event)">
+                <option [ngValue]="null">Sin clasificar</option>
+                @for (item of criticidades(); track item.id) {
+                  <option [ngValue]="item.id">{{ item.label }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label small" for="mas-responsable">Responsable</label>
+              <select id="mas-responsable" class="form-select form-select-sm"
+                      [ngModel]="clasificacionMasiva().responsableId"
+                      (ngModelChange)="actualizarClasificacionMasiva('responsableId', $event)">
+                <option [ngValue]="null">Sin responsable</option>
+                @for (item of miembrosComite(); track item.id) {
+                  <option [ngValue]="item.id">{{ item.label }}</option>
+                }
+              </select>
             </div>
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarAccion()">Cancelar</button>
-          <button type="button" class="btn btn-sm btn-primary" (click)="guardarAccion()">Guardar acción</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarClasificacionMasiva()">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" (click)="accionMasivaClasificar()">
+            Aplicar a todas
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop show"></div>
+}
+
+@if (responsableMasivoAbierto()) {
+  <div class="modal d-block" tabindex="-1" role="dialog" (click)="cerrarResponsableMasivo()">
+    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 mb-0">Asignar responsable</h2>
+          <button type="button" class="btn-close" (click)="cerrarResponsableMasivo()" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            El responsable se asignará a <strong>todas</strong> las propuestas seleccionadas.
+          </p>
+          <label class="form-label small" for="mas-resp-miembro">Miembro del Comité</label>
+          <select id="mas-resp-miembro" class="form-select form-select-sm"
+                  [ngModel]="responsableMasivo()" (ngModelChange)="responsableMasivo.set($event)">
+            <option [ngValue]="null">Seleccione un miembro</option>
+            @for (item of miembrosComite(); track item.id) {
+              <option [ngValue]="item.id">{{ item.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarResponsableMasivo()">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" (click)="accionMasivaAsignar(responsableMasivo())">
+            Asignar a todas
+          </button>
         </div>
       </div>
     </div>

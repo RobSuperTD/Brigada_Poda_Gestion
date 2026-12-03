@@ -22,9 +22,10 @@ export type DireccionOrden = 'asc' | 'desc' | null;
 /**
  * Encabezado de columna de una tabla de propuestas.
  *
- * - Al pulsar el título se alterna el orden: ascendente, descendente y sin orden.
- * - El icono de filtro abre un desplegable con las opciones del catálogo (pintadas como
- *   badge cuando corresponde) y, si la columna lo necesita, los rangos de horas o de fechas.
+ * - El icono de ordenamiento va a la **izquierda** del rótulo y solo él dispara el orden
+ *   (ascendente → descendente → sin orden).
+ * - El icono de filtro va a la **derecha** y abre un desplegable con las opciones del
+ *   catálogo. Los filtros de catálogo son múltiples: se pueden elegir varias opciones.
  */
 @Component({
   selector: 'th[appColumna]',
@@ -58,8 +59,14 @@ export class ColumnaTablaComponent {
   /** Opciones del filtro de la columna. */
   readonly opciones = input<OpcionFiltro[]>([]);
 
-  /** Valor filtrado actualmente en la columna (para marcar la opción activa). */
+  /** Valores filtrados actualmente en la columna (para marcar las opciones activas). */
   readonly valorFiltro = input<string | number | boolean | null>(null);
+
+  /** Valores filtrados actualmente cuando el filtro admite varias opciones. */
+  readonly valoresFiltro = input<(string | number)[]>([]);
+
+  /** Indica si el filtro de la columna admite varias opciones a la vez. */
+  readonly multiple = input<boolean>(false);
 
   /** Tipo de rango que incluye el desplegable: horas o fechas. */
   readonly tipoRango = input<'horas' | 'fechas' | null>(null);
@@ -113,7 +120,11 @@ export class ColumnaTablaComponent {
 
   /** Indica si hay algún filtro aplicado en la columna. */
   readonly tieneFiltro = computed(() => {
-    if (this.valorFiltro() !== null && this.valorFiltro() !== '') {
+    if (this.multiple()) {
+      if (this.valoresFiltro().length > 0) {
+        return true;
+      }
+    } else if (this.valorFiltro() !== null && this.valorFiltro() !== '') {
       return true;
     }
 
@@ -156,6 +167,15 @@ export class ColumnaTablaComponent {
     return `Quitar el orden por ${this.titulo()}`;
   });
 
+  /** Indica si una opción del filtro múltiple está activa. */
+  esOpcionActiva(opcion: OpcionFiltro): boolean {
+    if (this.multiple()) {
+      return this.valoresFiltro().some(valor => String(valor) === String(opcion.valor));
+    }
+
+    return opcion.valor === this.valorFiltro();
+  }
+
   /** Alterna el orden de la columna: asc → desc → sin orden. */
   alternarOrden(): void {
     if (!this.columna()) {
@@ -182,9 +202,15 @@ export class ColumnaTablaComponent {
 
   /** Selecciona una opción del filtro (o la quita si ya estaba activa). */
   seleccionar(opcion: OpcionFiltro): void {
-    const actual = this.valorFiltro();
     const clave = opcion.clave ?? this.columna() ?? '';
 
+    if (this.multiple()) {
+      // En los filtros múltiples el panel permanece abierto: se pueden elegir varias opciones.
+      this.filtrar.emit({ clave, valor: opcion.valor });
+      return;
+    }
+
+    const actual = this.valorFiltro();
     this.filtrar.emit({
       clave,
       valor: actual === opcion.valor ? null : opcion.valor
@@ -195,7 +221,16 @@ export class ColumnaTablaComponent {
 
   /** Quita todos los filtros de la columna. */
   limpiar(): void {
-    this.filtrar.emit({ clave: this.columna() ?? '', valor: null });
+    const clave = this.columna() ?? '';
+
+    if (this.multiple()) {
+      // Se quitan todas las opciones: se emite `null` por cada una.
+      for (const opcion of this.opciones()) {
+        this.filtrar.emit({ clave: opcion.clave ?? clave, valor: null });
+      }
+    } else {
+      this.filtrar.emit({ clave, valor: null });
+    }
 
     if (this.tipoRango() === 'horas') {
       this.aplicarRangoHoras.emit({ min: null, max: null });

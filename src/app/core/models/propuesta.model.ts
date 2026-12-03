@@ -40,8 +40,10 @@ export interface Propuesta {
   grupoDuplicadoLabel?: string | null;
   ideaMejora?: string | null;
   analisisInformacion?: string | null;
+  /** Miembro del Comité responsable (catálogo `persona_rol`). */
+  responsableId?: number | null;
+  /** Nombre legible del responsable. */
   responsable?: string | null;
-  accionATomar?: string | null;
   estadoPropuesta: EstadoPropuesta;
   estadoPropuestaLabel?: string | null;
   olaId?: number | null;
@@ -72,7 +74,6 @@ export interface EventoPropuesta {
   tipoEvento: string;
   tipoEventoLabel?: string | null;
   descripcion?: string | null;
-  accionATomar?: string | null;
   estadoResultante?: string | null;
   estadoResultanteLabel?: string | null;
   actor?: string | null;
@@ -139,13 +140,16 @@ export interface EditarPropuestaPayload {
 export interface FiltroPropuestas {
   /** Filtra por identificador de ola. */
   olaId?: number | null;
+  /** Filtra por varias olas a la vez (filtro de catálogo múltiple). */
+  olaIds?: number[] | null;
   alcance?: 'mio' | 'equipo' | 'backlog';
-  estado?: string | null;
+  /** Filtra por varios estados a la vez (filtro de catálogo múltiple). */
+  estado?: string[] | null;
   busqueda?: string | null;
-  caminoDecidido?: string | null;
-  caminoSugerido?: string | null;
+  caminoDecidido?: string[] | null;
+  caminoSugerido?: string[] | null;
   criticidad?: string | null;
-  proceso?: string | null;
+  proceso?: string[] | null;
   area?: string | null;
   subarea?: string | null;
   grupoDuplicadoId?: number | null;
@@ -155,7 +159,17 @@ export interface FiltroPropuestas {
   desde?: string | null;
   hasta?: string | null;
   /** Columna por la que se ordena la tabla. */
-  orden?: 'fecha' | 'horas' | 'criticidad' | 'actividad' | 'autor' | 'estado' | 'camino' | 'proceso' | 'ola';
+  orden?:
+    | 'fecha'
+    | 'horas'
+    | 'criticidad'
+    | 'actividad'
+    | 'autor'
+    | 'estado'
+    | 'caminosugerido'
+    | 'caminodecidido'
+    | 'proceso'
+    | 'ola';
   /** Dirección del orden: asc, desc o vacío (orden natural). */
   direccion?: 'asc' | 'desc' | null;
   page?: number;
@@ -168,17 +182,12 @@ export interface ClasificarPropuestaPayload {
   tipoProceso?: string | null;
   caminoDecididoId?: number | null;
   criticidadId?: number | null;
-  puntajeCriticidad?: number | null;
   grupoDuplicadoId?: number | null;
   macroproyectoId?: number | null;
   proyectoOrganizacionalId?: number | null;
-  responsable?: string | null;
+  /** Miembro del Comité responsable (catálogo `persona_rol`). */
+  responsableId?: number | null;
   analisisInformacion?: string | null;
-}
-
-export interface AccionPropuestaPayload {
-  accion: string;
-  responsable?: string | null;
 }
 
 export interface CambiarEstadoPayload {
@@ -194,10 +203,12 @@ export interface DecisionJefePayload {
 /** Acción en bloque sobre varias propuestas del backlog. */
 export interface AccionMasivaPayload {
   idsPropuesta: number[];
-  accion: 'estado' | 'accion' | 'aprobacion';
+  accion: 'estado' | 'asignar' | 'clasificar';
   estado?: string | null;
-  accionATomar?: string | null;
-  responsable?: string | null;
+  /** Miembro del Comité que se asigna como responsable. */
+  responsableId?: number | null;
+  /** Clasificación que se aplica a todas las propuestas seleccionadas. */
+  clasificacion?: ClasificarPropuestaPayload | null;
   motivo?: string | null;
 }
 

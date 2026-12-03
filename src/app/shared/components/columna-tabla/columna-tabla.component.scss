@@ -6,33 +6,36 @@
 }
 
 .columna-titulo {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
   font-weight: 600;
   color: inherit;
-  cursor: default;
+  white-space: nowrap;
+}
 
-  i {
-    font-size: 0.7rem;
-    opacity: 0.55;
+// El icono de orden va a la izquierda del rótulo y es el unico que dispara el orden.
+.columna-orden {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 0;
+  padding: 0.1rem 0.15rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  line-height: 1;
+
+  &:hover:not(:disabled) {
+    color: var(--primary-600);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
   }
 }
 
-.columna-ordenable .columna-titulo {
-  cursor: pointer;
-
-  &:hover {
-    color: var(--primary-600);
-
-    i {
-      opacity: 1;
-    }
-  }
+.columna-orden-activo {
+  color: var(--primary-600);
 }
 
 .columna-filtro {
@@ -99,6 +102,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  cursor: pointer;
   width: 100%;
   background: none;
   border: 0;
@@ -116,6 +120,15 @@
 .opcion-activa {
   background: var(--primary-50);
   font-weight: 600;
+}
+
+.columna-panel-opcion i.bi {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.columna-panel-opcion.opcion-activa i.bi {
+  color: var(--primary-600);
 }
 
 .columna-panel-rango {

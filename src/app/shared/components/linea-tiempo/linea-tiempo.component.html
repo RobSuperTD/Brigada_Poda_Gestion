@@ -20,11 +20,6 @@
           @if (evento.descripcion) {
             <div class="evento-accion">{{ evento.descripcion }}</div>
           }
-          @if (evento.accionATomar) {
-            <div class="evento-accion">
-              <i class="bi bi-list-task me-1" aria-hidden="true"></i>{{ evento.accionATomar }}
-            </div>
-          }
           <div class="evento-fecha">
             {{ fecha(evento) }}
             @if (evento.actor) {

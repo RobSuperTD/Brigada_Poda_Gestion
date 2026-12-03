@@ -7,6 +7,7 @@ import Swal from 'sweetalert2';
 import { CatalogoItem } from '../../core/models/catalogo.model';
 import {
   AccionMasivaPayload,
+  ClasificarPropuestaPayload,
   EstadoPropuesta,
   GrupoDuplicado,
   Propuesta,
@@ -14,18 +15,19 @@ import {
 } from '../../core/models/propuesta.model';
 import { PropuestaService } from '../../core/services/propuesta.service';
 import { TablaPropuestasService } from '../../core/services/tabla-propuestas.service';
+import { CampoAgrupacion, ETIQUETAS_AGRUPACION, agruparFilas } from '../../core/utils/agrupacion-tabla.util';
 import { extraerErrorApi } from '../../core/utils/error-api.util';
 import { BadgeValorComponent } from '../../shared/components/badge-valor/badge-valor.component';
 import { ColumnaTablaComponent, DireccionOrden, OpcionFiltro } from '../../shared/components/columna-tabla/columna-tabla.component';
 import { EstadoVacioComponent } from '../../shared/components/estado-vacio/estado-vacio.component';
+import { LoaderComponent } from '../../shared/components/loader/loader.component';
 import { OlaChipComponent } from '../../shared/components/ola-chip/ola-chip.component';
 import { PanelClasificacionComponent } from '../../shared/components/panel-clasificacion/panel-clasificacion.component';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
 /**
  * Backlog del Comité de Poda (ÉPICA D): tabla con filtros por columna, orden del servidor,
- * resumen estadístico, panel de clasificación, acciones masivas, acción a tomar, cambio de
- * estado y solicitud de aprobación del jefe inmediato.
+ * resumen estadístico, panel de clasificación, bulk actions y exportación a XLSX.
  */
 @Component({
   selector: 'app-backlog',
@@ -39,6 +41,7 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
     BadgeValorComponent,
     ColumnaTablaComponent,
     EstadoVacioComponent,
+    LoaderComponent,
     OlaChipComponent,
     PanelClasificacionComponent,
     TarjetaEstadisticaComponent
@@ -59,13 +62,11 @@ export class BacklogComponent implements OnInit {
   readonly resumen = signal<ResumenPropuestas | null>(null);
   readonly total = signal(0);
   readonly page = signal(1);
-  readonly pageSize = signal(25);
+  readonly pageSize = signal(15);
   readonly error = signal<string | null>(null);
 
   /** Texto del buscador de la tabla (se aplica con retardo para no saturar la API). */
   readonly busquedaTabla = signal('');
-  /** Agrupa las filas de la tabla por ola. */
-  readonly agruparPorOla = signal(false);
   /** Grupos de duplicados disponibles para el filtro de la columna «Actividad». */
   readonly gruposDuplicado = signal<GrupoDuplicado[]>([]);
 
@@ -74,10 +75,20 @@ export class BacklogComponent implements OnInit {
 
   // ---------------------------------------------------------------- Paneles
   readonly clasificando = signal<Propuesta | null>(null);
-  readonly asignandoAccion = signal<Propuesta | null>(null);
-  readonly accionTexto = signal('');
-  readonly accionResponsable = signal('');
   readonly errorPanel = signal<string | null>(null);
+
+  /** Campos por los que se puede agrupar el backlog. */
+  protected readonly camposAgrupacion: CampoAgrupacion[] = [
+    'autor',
+    'ola',
+    'estado',
+    'caminosugerido',
+    'caminodecidido',
+    'proceso'
+  ];
+
+  /** Etiquetas legibles de los campos de agrupación. */
+  protected readonly etiquetasAgrupacion = ETIQUETAS_AGRUPACION;
 
   readonly estados: { valor: EstadoPropuesta; texto: string }[] = [
     { valor: 'nueva', texto: 'Nueva' },
@@ -94,13 +105,14 @@ export class BacklogComponent implements OnInit {
   protected readonly criticidades = this.tabla.criticidades;
   protected readonly areas = this.tabla.areas;
   protected readonly olas = this.tabla.olas;
+  protected readonly miembrosComite = this.tabla.miembrosComite;
 
   protected readonly orden = this.tabla.orden;
   protected readonly direccion = this.tabla.direccion;
 
   // ---------------------------------------------------------------- Filtros por columna
 
-  /** Opciones del filtro de la columna «Estado». */
+  /** Opciones del filtro de la columna «Estado» (filtro múltiple). */
   protected readonly opcionesEstado = computed<OpcionFiltro[]>(() =>
     this.tabla.estados().map(item => ({
       valor: item.valor,
@@ -110,7 +122,7 @@ export class BacklogComponent implements OnInit {
     }))
   );
 
-  /** Opciones del filtro de la columna «Ola». */
+  /** Opciones del filtro de la columna «Ola» (filtro múltiple). */
   protected readonly opcionesOla = computed<OpcionFiltro[]>(() =>
     this.olas().map(ola => ({
       valor: ola.idOla,
@@ -119,8 +131,18 @@ export class BacklogComponent implements OnInit {
     }))
   );
 
-  /** Opciones del filtro de la columna «Camino». */
-  protected readonly opcionesCamino = computed<OpcionFiltro[]>(() =>
+  /** Opciones del filtro de la columna «Camino sugerido» (filtro múltiple). */
+  protected readonly opcionesCaminoSugerido = computed<OpcionFiltro[]>(() =>
+    this.caminos().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `camino-${item.valor}`,
+      clave: 'caminoSugerido'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Camino decidido» (filtro múltiple). */
+  protected readonly opcionesCaminoDecidido = computed<OpcionFiltro[]>(() =>
     this.caminos().map(item => ({
       valor: item.valor,
       label: item.label,
@@ -129,7 +151,7 @@ export class BacklogComponent implements OnInit {
     }))
   );
 
-  /** Opciones del filtro de la columna «Proceso». */
+  /** Opciones del filtro de la columna «Proceso» (filtro múltiple). */
   protected readonly opcionesProceso = computed<OpcionFiltro[]>(() =>
     this.procesos().map(item => ({
       valor: item.valor,
@@ -180,11 +202,12 @@ export class BacklogComponent implements OnInit {
 
   // ---------------------------------------------------------------- Valores activos de los filtros
 
-  protected readonly estadoFiltro = computed(() => this.tabla.estado() || null);
-  protected readonly caminoFiltro = computed(() => this.tabla.caminoDecidido() || null);
+  protected readonly estadoFiltro = computed(() => this.tabla.estadosSel());
+  protected readonly caminoSugeridoFiltro = computed(() => this.tabla.caminosSugeridosSel());
+  protected readonly caminoDecididoFiltro = computed(() => this.tabla.caminosDecididosSel());
+  protected readonly procesoFiltro = computed(() => this.tabla.procesosSel());
+  protected readonly olaFiltro = computed(() => this.tabla.olasSel());
   protected readonly criticidadFiltro = computed(() => this.tabla.criticidad() || null);
-  protected readonly procesoFiltro = computed(() => this.tabla.proceso() || null);
-  protected readonly olaFiltro = computed(() => this.tabla.olaId());
   protected readonly grupoDuplicadoId = computed(() => this.tabla.grupoDuplicadoId());
 
   /** El filtro de la columna «Autor» muestra el área, la subárea o la aprobación. */
@@ -205,36 +228,13 @@ export class BacklogComponent implements OnInit {
     hasta: this.tabla.hasta()
   }));
 
-  /**
-   * Filas de la tabla agrupadas por ola (solo cuando el usuario activa la agrupación).
-   * Las propuestas sin ola se agrupan al final.
-   */
-  readonly gruposPorOla = computed(() => {
-    const items = this.propuestas();
+  /** Campo de agrupación elegido. */
+  protected readonly agruparPor = this.tabla.agruparPor;
 
-    if (!this.agruparPorOla()) {
-      return [];
-    }
-
-    const mapa = new Map<number | null, { id: number | null; nombre: string; propuestas: Propuesta[] }>();
-
-    for (const propuesta of items) {
-      const clave = propuesta.olaId ?? null;
-      const existente = mapa.get(clave);
-
-      if (existente) {
-        existente.propuestas.push(propuesta);
-      } else {
-        mapa.set(clave, {
-          id: clave,
-          nombre: propuesta.olaNombre ?? 'Sin ola asignada',
-          propuestas: [propuesta]
-        });
-      }
-    }
-
-    return Array.from(mapa.values());
-  });
+  /** Filas agrupadas por el campo elegido (sobre la página actual). */
+  protected readonly grupos = computed(() =>
+    agruparFilas(this.propuestas(), this.tabla.agruparPor() as CampoAgrupacion | '')
+  );
 
   readonly indicadores = computed(() => {
     const resumen = this.resumen();
@@ -310,7 +310,7 @@ export class BacklogComponent implements OnInit {
     this.cargar();
   }
 
-  /** Cambia el orden de la tabla (clic en el encabezado). */
+  /** Cambia el orden de la tabla (clic en el icono de orden). */
   protected ordenar(evento: { columna: string; direccion: DireccionOrden }): void {
     this.tabla.aplicarOrden(evento.columna, evento.direccion);
     this.aplicarFiltros();
@@ -332,6 +332,11 @@ export class BacklogComponent implements OnInit {
   protected aplicarRangoFechas(rango: { desde: string; hasta: string }): void {
     this.tabla.aplicarRangoFechas(rango);
     this.aplicarFiltros();
+  }
+
+  /** Cambia el campo por el que se agrupan las filas. */
+  protected cambiarAgrupacion(campo: string): void {
+    this.tabla.agruparPor.set(campo as CampoAgrupacion | '');
   }
 
   /**
@@ -449,43 +454,6 @@ export class BacklogComponent implements OnInit {
     this.cargar();
   }
 
-  // ---------------------------------------------------------------- Acción a tomar
-
-  protected abrirAccion(propuesta: Propuesta): void {
-    this.errorPanel.set(null);
-    this.accionTexto.set(propuesta.accionATomar ?? '');
-    this.accionResponsable.set(propuesta.responsable ?? '');
-    this.asignandoAccion.set(propuesta);
-  }
-
-  protected cerrarAccion(): void {
-    this.asignandoAccion.set(null);
-  }
-
-  protected guardarAccion(): void {
-    const propuesta = this.asignandoAccion();
-    if (!propuesta) return;
-
-    if (!this.accionTexto().trim()) {
-      this.errorPanel.set('La acción a tomar es obligatoria.');
-      return;
-    }
-
-    this.propuestaService
-      .asignarAccion(propuesta.idPropuesta, {
-        accion: this.accionTexto().trim(),
-        responsable: this.accionResponsable().trim() || null
-      })
-      .subscribe({
-        next: () => {
-          this.asignandoAccion.set(null);
-          this.cargar();
-          this.notificar('exito', 'Acción asignada');
-        },
-        error: error => this.errorPanel.set(extraerErrorApi(error).mensaje)
-      });
-  }
-
   // ---------------------------------------------------------------- Cambio de estado
 
   protected async cambiarEstado(propuesta: Propuesta, estado: EstadoPropuesta): Promise<void> {
@@ -512,43 +480,19 @@ export class BacklogComponent implements OnInit {
     });
   }
 
-  // ---------------------------------------------------------------- Solicitar aprobación
+  // ---------------------------------------------------------------- Bulk actions
 
-  protected async solicitarAprobacion(propuesta: Propuesta): Promise<void> {
-    const confirmacion = await Swal.fire({
-      title: '¿Solicitar aprobación del jefe inmediato?',
-      html: `La propuesta «${propuesta.actividadProceso}» se enviará al jefe inmediato de su autor.<br><small>El autor no se expone ante el jefe: se presenta de forma anónima.</small>`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Solicitar',
-      cancelButtonText: 'Cancelar',
-      reverseButtons: true
-    });
-
-    if (!confirmacion.isConfirmed) {
-      return;
-    }
-
-    this.propuestaService.solicitarAprobacion(propuesta.idPropuesta).subscribe({
-      next: () => {
-        this.cargar();
-        this.notificar('exito', 'Aprobación solicitada');
-      },
-      error: error => this.notificar('error', extraerErrorApi(error).mensaje)
-    });
-  }
-
-  // ---------------------------------------------------------------- Acciones masivas
-
+  /** Bulk action: cambiar el estado de todas las propuestas seleccionadas. */
   protected async accionMasivaEstado(estado: EstadoPropuesta): Promise<void> {
     const ids = this.seleccionadas();
     if (ids.length === 0) return;
 
     const confirmacion = await Swal.fire({
       title: `¿Cambiar ${ids.length} propuesta(s) a «${estado.replace('_', ' ')}»?`,
+      text: 'La acción se aplicará a todas las propuestas seleccionadas.',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Aplicar',
+      confirmButtonText: 'Aplicar a todas',
       cancelButtonText: 'Cancelar',
       reverseButtons: true
     });
@@ -560,15 +504,37 @@ export class BacklogComponent implements OnInit {
     this.ejecutarAccionMasiva({ idsPropuesta: ids, accion: 'estado', estado });
   }
 
-  protected async accionMasivaAprobacion(): Promise<void> {
+  /** Miembro del Comité elegido para la asignación en bloque. */
+  readonly responsableMasivo = signal<number | null>(null);
+
+  /** Indica que el selector de responsable en bloque está abierto. */
+  readonly responsableMasivoAbierto = signal(false);
+
+  /** Abre el selector del responsable para la asignación en bloque. */
+  protected abrirResponsableMasivo(): void {
+    this.responsableMasivo.set(null);
+    this.responsableMasivoAbierto.set(true);
+  }
+
+  /** Cierra el selector del responsable en bloque. */
+  protected cerrarResponsableMasivo(): void {
+    this.responsableMasivoAbierto.set(false);
+  }
+
+  /** Bulk action: asignar un miembro del Comité como responsable de todas las seleccionadas. */
+  protected async accionMasivaAsignar(responsableId: number | null): Promise<void> {
     const ids = this.seleccionadas();
-    if (ids.length === 0) return;
+    if (ids.length === 0 || !responsableId) return;
+
+    const responsable = this.miembrosComite().find(item => item.id === responsableId);
+    const nombre = responsable?.label ?? 'el miembro del Comité';
 
     const confirmacion = await Swal.fire({
-      title: `¿Solicitar aprobación para ${ids.length} propuesta(s)?`,
+      title: `¿Asignar ${nombre} a ${ids.length} propuesta(s)?`,
+      text: 'La acción se aplicará a todas las propuestas seleccionadas.',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Solicitar',
+      confirmButtonText: 'Aplicar a todas',
       cancelButtonText: 'Cancelar',
       reverseButtons: true
     });
@@ -577,7 +543,86 @@ export class BacklogComponent implements OnInit {
       return;
     }
 
-    this.ejecutarAccionMasiva({ idsPropuesta: ids, accion: 'aprobacion' });
+    this.responsableMasivoAbierto.set(false);
+    this.ejecutarAccionMasiva({ idsPropuesta: ids, accion: 'asignar', responsableId });
+  }
+
+  /** Indica que el modal de clasificación en bloque está abierto. */
+  readonly clasificacionMasivaAbierta = signal(false);
+
+  /** Abre el modal de clasificación en bloque. */
+  protected abrirClasificacionMasiva(): void {
+    this.clasificacionMasiva.set({});
+    this.clasificacionMasivaAbierta.set(true);
+  }
+
+  /** Cierra el modal de clasificación en bloque. */
+  protected cerrarClasificacionMasiva(): void {
+    this.clasificacionMasivaAbierta.set(false);
+  }
+
+  /** Bulk action: aplicar la misma clasificación a todas las propuestas seleccionadas. */
+  protected async accionMasivaClasificar(): Promise<void> {
+    const ids = this.seleccionadas();
+    if (ids.length === 0) return;
+
+    const clasificacion = this.clasificacionMasiva();
+    const resumen = this.resumenClasificacion(clasificacion);
+
+    const confirmacion = await Swal.fire({
+      title: `¿Aplicar la clasificación a ${ids.length} propuesta(s)?`,
+      html: `Se aplicará a <strong>todas</strong> las propuestas seleccionadas.<br><small>${resumen}</small>`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Aplicar a todas',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true
+    });
+
+    if (!confirmacion.isConfirmed) {
+      return;
+    }
+
+    this.clasificacionMasivaAbierta.set(false);
+    this.ejecutarAccionMasiva({ idsPropuesta: ids, accion: 'clasificar', clasificacion });
+  }
+
+  /** Clasificación que se aplica en bloque (solo los campos diligenciados). */
+  readonly clasificacionMasiva = signal<ClasificarPropuestaPayload>({});
+
+  /** Actualiza un campo de la clasificación masiva. */
+  protected actualizarClasificacionMasiva<K extends keyof ClasificarPropuestaPayload>(
+    campo: K,
+    valor: ClasificarPropuestaPayload[K]
+  ): void {
+    this.clasificacionMasiva.update(actual => ({ ...actual, [campo]: valor }));
+  }
+
+  /** Descripción legible de la clasificación masiva que se va a aplicar. */
+  private resumenClasificacion(clasificacion: ClasificarPropuestaPayload): string {
+    const partes: string[] = [];
+
+    if (clasificacion.caminoDecididoId) {
+      const camino = this.caminos().find(item => item.id === clasificacion.caminoDecididoId);
+      partes.push(`Camino decidido: ${camino?.label ?? '—'}`);
+    }
+
+    if (clasificacion.criticidadId) {
+      const criticidad = this.criticidades().find(item => item.id === clasificacion.criticidadId);
+      partes.push(`Criticidad: ${criticidad?.label ?? '—'}`);
+    }
+
+    if (clasificacion.procesoId) {
+      const proceso = this.procesos().find(item => item.id === clasificacion.procesoId);
+      partes.push(`Proceso: ${proceso?.label ?? '—'}`);
+    }
+
+    if (clasificacion.responsableId) {
+      const responsable = this.miembrosComite().find(item => item.id === clasificacion.responsableId);
+      partes.push(`Responsable: ${responsable?.label ?? '—'}`);
+    }
+
+    return partes.length ? partes.join(' · ') : 'No se ha diligenciado ningún campo.';
   }
 
   private ejecutarAccionMasiva(payload: AccionMasivaPayload): void {

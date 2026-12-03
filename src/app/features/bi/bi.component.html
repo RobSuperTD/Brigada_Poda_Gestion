@@ -1,29 +1,26 @@
 <section class="bi">
-  <header class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
-    <div>
-      <h1 class="page-title mb-1">Analítica de la brigada</h1>
-      <p class="page-subtitle mb-0">Indicadores consolidados de las propuestas de poda</p>
-    </div>
-
+  <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mb-3">
     <div class="btn-group btn-group-sm" role="group" aria-label="Alcance del analisis">
-      <button type="button" class="btn" [class.btn-primary]="alcance() === 'mio'"
-              [class.btn-outline-secondary]="alcance() !== 'mio'" (click)="cambiarAlcance('mio')">
-        Mis propuestas
-      </button>
-      <button type="button" class="btn" [class.btn-primary]="alcance() === 'backlog'"
-              [class.btn-outline-secondary]="alcance() !== 'backlog'" (click)="cambiarAlcance('backlog')">
-        Backlog global
-      </button>
+      @if (esComite()) {
+        <button type="button" class="btn" [class.btn-primary]="alcance() === 'backlog'"
+                [class.btn-outline-secondary]="alcance() !== 'backlog'" (click)="cambiarAlcance('backlog')">
+          Backlog Global
+        </button>
+      }
+      @if (esJefe()) {
+        <button type="button" class="btn" [class.btn-primary]="alcance() === 'equipo'"
+                [class.btn-outline-secondary]="alcance() !== 'equipo'" (click)="cambiarAlcance('equipo')">
+          Mi equipo
+        </button>
+      }
     </div>
-  </header>
+  </div>
 
   @if (cargando()) {
-    <div class="row g-3">
-      @for (i of [1, 2, 3, 4, 5]; track i) {
-        <div class="col-12 col-sm-6 col-xl">
-          <div class="card placeholder-glow"><div class="card-body"><div class="placeholder col-8"></div></div></div>
-        </div>
-      }
+    <div class="card">
+      <div class="card-body">
+        <app-loader variante="bloque" texto="Calculando la analítica…" />
+      </div>
     </div>
   } @else {
     <div class="row g-3 mb-4">
@@ -31,7 +28,7 @@
         <div class="col-12 col-sm-6 col-xl">
           <app-tarjeta-estadistica
             [titulo]="indicador.titulo"
-            [valor]="indicador.valor | number: '1.0-2'"
+            [valor]="indicador.valor"
             [icono]="indicador.icono"
             [variante]="indicador.variante" />
         </div>
@@ -42,68 +39,80 @@
       <div class="col-12 col-lg-4">
         <div class="card h-100">
           <div class="card-header">Propuestas por estado</div>
-          <div class="card-body">
-            @if (porEstado().length === 0) {
-              <p class="text-muted mb-0">Sin datos para graficar.</p>
-            } @else {
-              @for (barra of porEstado(); track barra.etiqueta) {
-                <div class="grafica-item">
-                  <div class="grafica-cabecera">
-                    <span>{{ barra.etiqueta }}</span>
-                    <span class="grafica-valor">{{ barra.valor }}</span>
-                  </div>
-                  <div class="grafica-barra">
-                    <div class="grafica-relleno" [style.width.%]="barra.porcentaje"></div>
-                  </div>
-                </div>
-              }
-            }
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaEstado()" etiquetaAccesible="Propuestas por estado" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-8">
+        <div class="card h-100">
+          <div class="card-header">Camino sugerido frente a camino decidido</div>
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaCaminos()" etiquetaAccesible="Camino sugerido frente a camino decidido" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-8">
+        <div class="card h-100">
+          <div class="card-header">Tendencia mensual</div>
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaTendencia()" etiquetaAccesible="Tendencia mensual de propuestas y horas" />
           </div>
         </div>
       </div>
 
       <div class="col-12 col-lg-4">
         <div class="card h-100">
-          <div class="card-header">Camino decidido</div>
-          <div class="card-body">
-            @if (porCamino().length === 0) {
-              <p class="text-muted mb-0">Sin datos para graficar.</p>
-            } @else {
-              @for (barra of porCamino(); track barra.etiqueta) {
-                <div class="grafica-item">
-                  <div class="grafica-cabecera">
-                    <span>{{ barra.etiqueta }}</span>
-                    <span class="grafica-valor">{{ barra.valor }}</span>
-                  </div>
-                  <div class="grafica-barra">
-                    <div class="grafica-relleno" [style.width.%]="barra.porcentaje"></div>
-                  </div>
-                </div>
-              }
-            }
+          <div class="card-header">Propuestas por criticidad</div>
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaCriticidad()" etiquetaAccesible="Propuestas por criticidad" />
           </div>
         </div>
       </div>
 
-      <div class="col-12 col-lg-4">
+      <div class="col-12 col-lg-6">
         <div class="card h-100">
-          <div class="card-header">Frecuencia reportada</div>
-          <div class="card-body">
-            @if (porFrecuencia().length === 0) {
-              <p class="text-muted mb-0">Sin datos para graficar.</p>
-            } @else {
-              @for (barra of porFrecuencia(); track barra.etiqueta) {
-                <div class="grafica-item">
-                  <div class="grafica-cabecera">
-                    <span>{{ barra.etiqueta }}</span>
-                    <span class="grafica-valor">{{ barra.valor }}</span>
-                  </div>
-                  <div class="grafica-barra">
-                    <div class="grafica-relleno" [style.width.%]="barra.porcentaje"></div>
-                  </div>
-                </div>
-              }
-            }
+          <div class="card-header">Horas al mes por proceso</div>
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaHorasProceso()" etiquetaAccesible="Horas al mes por proceso" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">Propuestas por área del autor</div>
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaArea()" etiquetaAccesible="Propuestas por área del autor" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">Propuestas por ola</div>
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaOla()" etiquetaAccesible="Propuestas por ola" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">Actividades más repetidas</div>
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaActividades()" etiquetaAccesible="Actividades más repetidas" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">Carga por responsable del Comité</div>
+          <div class="card-body grafica-caja">
+            <app-grafica [configuracion]="graficaCarga()" etiquetaAccesible="Carga por responsable del Comité" />
           </div>
         </div>
       </div>

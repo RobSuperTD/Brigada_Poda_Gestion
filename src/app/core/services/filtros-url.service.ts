@@ -31,7 +31,8 @@ export class FiltrosUrlService {
         continue;
       }
 
-      params[clave] = String(valor);
+      // Las listas se guardan separadas por comas.
+      params[clave] = Array.isArray(valor) ? valor.join(',') : String(valor);
     }
 
     void this.router.navigate([], {
@@ -73,17 +74,30 @@ export class FiltrosUrlService {
       return undefined;
     };
 
+    // Los filtros de catalogo admiten varias opciones: viajan separadas por comas.
+    const lista = (clave: string): string[] | undefined => {
+      const valor = texto(clave);
+      if (!valor) return undefined;
+
+      const items = valor
+        .split(',')
+        .map(item => item.trim())
+        .filter(item => item.length > 0);
+
+      return items.length ? items : undefined;
+    };
+
     const alcance = texto('alcance');
     if (alcance === 'mio' || alcance === 'equipo' || alcance === 'backlog') {
       filtros.alcance = alcance;
     }
 
-    filtros.estado = texto('estado');
+    filtros.estado = lista('estado');
     filtros.busqueda = texto('busqueda');
-    filtros.caminoDecidido = texto('caminoDecidido');
-    filtros.caminoSugerido = texto('caminoSugerido');
+    filtros.caminoDecidido = lista('caminoDecidido');
+    filtros.caminoSugerido = lista('caminoSugerido');
     filtros.criticidad = texto('criticidad');
-    filtros.proceso = texto('proceso');
+    filtros.proceso = lista('proceso');
     filtros.area = texto('area');
     filtros.subarea = texto('subarea');
     filtros.desde = texto('desde');

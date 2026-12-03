@@ -837,34 +837,51 @@ app-sidebar.contraido {
   padding: 0.55rem 1.75rem 2.5rem;
 }
 
-/* Ubicacion actual: se integra al contenido, sin panel propio ni borde */
+/* Ubicacion actual: da contexto de pagina, asi que tiene presencia visual propia */
 .location-bar {
   display: flex;
   align-items: center;
   gap: 1rem;
   background: transparent;
-  padding: 1.15rem 1.75rem 0;
+  padding: 1.1rem 1.75rem 0.9rem;
 }
 
 .location-migas {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.78rem;
+  gap: 0.45rem;
+  font-size: 1.02rem;
   color: var(--gray-400);
 }
 
 .location-migas a {
   color: var(--gray-400);
+  font-weight: 500;
 }
 
 .location-migas a:hover {
   color: var(--primary-600);
 }
 
+.location-migas i {
+  font-size: 0.7rem;
+  color: var(--gray-300);
+}
+
 .location-migas .miga-actual {
-  color: var(--text-primary);
-  font-weight: 600;
+  color: var(--primary-700);
+  font-weight: 700;
+  font-size: 1.18rem;
+  letter-spacing: -0.01em;
+}
+
+[data-bs-theme="dark"] .location-migas .miga-actual {
+  color: var(--primary-500);
+}
+
+/* Select de agrupacion: en la barra superior de la tabla */
+.agrupacion-select {
+  min-width: 10rem;
 }
 
 /* ==========================================================================

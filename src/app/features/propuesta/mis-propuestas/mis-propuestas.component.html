@@ -1,13 +1,9 @@
 <section class="mis-propuestas">
-  <header class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
-    <div>
-      <h1 class="page-title mb-1">Mis propuestas</h1>
-      <p class="page-subtitle mb-0">{{ total() }} propuestas radicadas</p>
-    </div>
+  <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mb-3">
     <a routerLink="/propuesta/nueva" class="btn btn-primary">
       <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva propuesta
     </a>
-  </header>
+  </div>
 
   <div class="row g-3 mb-4">
     @for (indicador of indicadores(); track indicador.titulo) {
@@ -23,31 +19,30 @@
 
   <div class="card">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <div class="d-flex align-items-center gap-2">
-        <i class="bi bi-table text-primary" aria-hidden="true"></i>
-        <span class="fw-semibold">Mis propuestas</span>
-        <span class="badge rounded-pill text-bg-light border">{{ total() }}</span>
+      <div class="search-box-with-button">
+        <i class="bi bi-search search-icon" aria-hidden="true"></i>
+        <input type="search" class="form-control form-control-sm search-input"
+               placeholder="Actividad, descripción…"
+               aria-label="Buscar en mis propuestas"
+               [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)">
+        @if (busquedaTabla()) {
+          <button type="button" class="btn btn-outline-secondary" (click)="limpiarBusqueda()"
+                  aria-label="Limpiar la búsqueda">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        }
       </div>
 
       <div class="d-flex flex-wrap align-items-center gap-3">
-        <div class="search-box-with-button">
-          <i class="bi bi-search search-icon" aria-hidden="true"></i>
-          <input type="search" class="form-control form-control-sm search-input"
-                 placeholder="Actividad, autor, descripción…"
-                 aria-label="Buscar en mis propuestas"
-                 [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)">
-          @if (busquedaTabla()) {
-            <button type="button" class="btn btn-outline-secondary" (click)="limpiarBusqueda()"
-                    aria-label="Limpiar la búsqueda">
-              <i class="bi bi-x-lg" aria-hidden="true"></i>
-            </button>
-          }
-        </div>
-
-        <div class="form-check form-switch mb-0">
-          <input class="form-check-input" type="checkbox" role="switch" id="mp-agrupar"
-                 [checked]="agruparPorOla()" (change)="agruparPorOla.set(!agruparPorOla())">
-          <label class="form-check-label small" for="mp-agrupar">Agrupar por ola</label>
+        <div class="d-flex align-items-center gap-2">
+          <label class="form-label small mb-0 text-muted text-nowrap" for="mp-agrupar">Agrupar por</label>
+          <select id="mp-agrupar" class="form-select form-select-sm agrupacion-select"
+                  [ngModel]="agruparPor()" (ngModelChange)="cambiarAgrupacion($event)">
+            <option value="">Sin agrupar</option>
+            @for (campo of camposAgrupacion; track campo) {
+              <option [value]="campo">{{ etiquetasAgrupacion[campo] }}</option>
+            }
+          </select>
         </div>
 
         <button type="button" class="btn btn-sm btn-link text-muted" (click)="limpiarFiltros()">
@@ -56,28 +51,28 @@
       </div>
     </div>
 
-    <div class="table-responsive">
+    <div class="table-responsive position-relative">
       <table class="table table-hover align-middle mb-0 tabla-backlog">
         <caption class="visually-hidden">Listado de mis propuestas de poda</caption>
         <thead class="table-light">
           <tr>
             <th scope="col" appColumna
-                titulo="Actividad o proceso"
+                titulo="Fecha"
+                [columna]="'fecha'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                tipoRango="fechas"
+                [rangoFechas]="rangoFechas()"
+                (ordenar)="ordenar($event)"
+                (aplicarRangoFechas)="aplicarRangoFechas($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Actividad"
                 [columna]="'actividad'"
                 [orden]="orden()"
                 [direccion]="direccion()"
                 (ordenar)="ordenar($event)">
-            </th>
-
-            <th scope="col" appColumna
-                titulo="Estado"
-                [columna]="'estado'"
-                [orden]="orden()"
-                [direccion]="direccion()"
-                [opciones]="opcionesEstado()"
-                [valorFiltro]="estadoFiltro()"
-                (ordenar)="ordenar($event)"
-                (filtrar)="filtrar($event)">
             </th>
 
             <th scope="col" appColumna
@@ -86,18 +81,44 @@
                 [orden]="orden()"
                 [direccion]="direccion()"
                 [opciones]="opcionesOla()"
-                [valorFiltro]="olaFiltro()"
+                [valoresFiltro]="olaFiltro()"
+                [multiple]="true"
                 (ordenar)="ordenar($event)"
                 (filtrar)="filtrar($event)">
             </th>
 
             <th scope="col" appColumna
-                titulo="Camino"
-                [columna]="'camino'"
+                titulo="Estado"
+                [columna]="'estado'"
                 [orden]="orden()"
                 [direccion]="direccion()"
-                [opciones]="opcionesCamino()"
-                [valorFiltro]="caminoFiltro()"
+                [opciones]="opcionesEstado()"
+                [valoresFiltro]="estadoFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Camino sugerido"
+                [columna]="'caminosugerido'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesCaminoSugerido()"
+                [valoresFiltro]="caminoSugeridoFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Camino decidido"
+                [columna]="'caminodecidido'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesCaminoDecidido()"
+                [valoresFiltro]="caminoDecididoFiltro()"
+                [multiple]="true"
                 (ordenar)="ordenar($event)"
                 (filtrar)="filtrar($event)">
             </th>
@@ -114,47 +135,36 @@
                 (aplicarRangoHoras)="aplicarRangoHoras($event)">
             </th>
 
-            <th scope="col" appColumna
-                titulo="Fecha"
-                [columna]="'fecha'"
-                [orden]="orden()"
-                [direccion]="direccion()"
-                tipoRango="fechas"
-                [rangoFechas]="rangoFechas()"
-                (ordenar)="ordenar($event)"
-                (aplicarRangoFechas)="aplicarRangoFechas($event)">
-            </th>
-
-            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            <th scope="col" class="celda-acciones"><span class="visually-hidden">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
           @if (cargando()) {
             @for (i of [1, 2, 3, 4, 5]; track i) {
-              <tr><td colspan="7"><div class="placeholder col-12"></div></td></tr>
+              <tr><td colspan="8"><div class="placeholder col-12"></div></td></tr>
             }
           } @else {
-            @if (agruparPorOla()) {
-              @for (grupo of gruposPorOla(); track $index) {
+            @if (grupos().length > 0) {
+              @for (grupo of grupos(); track grupo.clave) {
                 <tr class="table-light">
-                  <td colspan="7">
-                    <app-ola-chip [olaId]="grupo.id" [olaNombre]="grupo.nombre" />
-                    <span class="small text-muted ms-2">{{ grupo.propuestas.length }} propuesta(s)</span>
+                  <td colspan="8">
+                    <span class="fw-semibold">{{ grupo.etiqueta }}</span>
+                    <span class="small text-muted ms-2">{{ grupo.filas.length }} propuesta(s)</span>
                   </td>
                 </tr>
-                @for (propuesta of grupo.propuestas; track propuesta.idPropuesta) {
+                @for (propuesta of grupo.filas; track propuesta.idPropuesta) {
                   <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
                 }
               }
             } @else {
-              @for (propuesta of visibles; track propuesta.idPropuesta) {
+              @for (propuesta of propuestas(); track propuesta.idPropuesta) {
                 <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
               }
             }
 
-            @if (!agruparPorOla() && visibles.length === 0) {
+            @if (propuestas().length === 0) {
               <tr>
-                <td colspan="7">
+                <td colspan="8">
                   <app-estado-vacio
                     titulo="No hay propuestas"
                     mensaje="Todavía no has radicado ninguna propuesta de poda."
@@ -169,14 +179,17 @@
 
         <ng-template #fila let-propuesta>
           <tr>
+            <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
             <td class="celda-texto">
               <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold">
                 {{ propuesta.actividadProceso }}
               </a>
-              @if (propuesta.accionATomar) {
-                <div class="small text-warning-emphasis">
-                  <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ propuesta.accionATomar }}
-                </div>
+            </td>
+            <td>
+              @if (propuesta.olaNombre) {
+                <app-ola-chip [olaId]="propuesta.olaId" [olaNombre]="propuesta.olaNombre" />
+              } @else {
+                <span class="text-muted small">Sin ola</span>
               }
             </td>
             <td>
@@ -185,34 +198,42 @@
                                tipo="estado" />
             </td>
             <td>
-              <app-ola-chip [olaId]="propuesta.olaId" [olaNombre]="propuesta.olaNombre" />
+              @if (propuesta.caminoSugeridoLabel) {
+                <app-badge-valor [valor]="propuesta.caminoSugerido"
+                                 [label]="propuesta.caminoSugeridoLabel"
+                                 tipo="camino" />
+              } @else {
+                <span class="text-muted small">—</span>
+              }
             </td>
             <td>
-              @if (propuesta.caminoDecididoLabel || propuesta.caminoSugeridoLabel) {
-                <app-badge-valor [valor]="propuesta.caminoDecidido ?? propuesta.caminoSugerido"
-                                 [label]="propuesta.caminoDecididoLabel ?? propuesta.caminoSugeridoLabel"
+              @if (propuesta.caminoDecididoLabel) {
+                <app-badge-valor [valor]="propuesta.caminoDecidido"
+                                 [label]="propuesta.caminoDecididoLabel"
                                  tipo="camino" />
               } @else {
                 <span class="text-muted small">—</span>
               }
             </td>
             <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
-            <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
-            <td class="text-end">
-              <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-sm btn-outline-secondary">
-                Ver
+            <td class="text-end celda-acciones">
+              <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-outline-secondary"
+                 title="Ver el detalle" aria-label="Ver el detalle">
+                <i class="bi bi-eye" aria-hidden="true"></i>
               </a>
             </td>
           </tr>
         </ng-template>
       </table>
+
+      @if (cargando()) {
+        <app-loader variante="tabla" texto="Cargando propuestas…" />
+      }
     </div>
 
     @if (total() > 0) {
       <div class="card-footer d-flex justify-content-between align-items-center small">
-        <span>
-          Página {{ page() }} de {{ totalPaginas }} · {{ total() }} registros
-        </span>
+        <span>Página {{ page() }} de {{ totalPaginas }} · {{ total() }} registros</span>
         <div class="btn-group">
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cambiarPagina(page() - 1)"
                   [disabled]="page() === 1">Anterior</button>

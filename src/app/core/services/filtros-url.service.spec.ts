@@ -40,7 +40,7 @@ describe('FiltrosUrlService', () => {
     const filtros = servicio.filtros();
 
     expect(filtros.busqueda).toBeUndefined();
-    expect(filtros.estado).toBe('nueva');
+    expect(filtros.estado).toEqual(['nueva']);
   });
 
   it('ignora un alcance desconocido', () => {

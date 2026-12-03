@@ -1,0 +1,56 @@
+.loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  color: var(--text-muted);
+}
+
+.loader-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--primary-600);
+  border-radius: 50%;
+  animation: loader-giro 0.9s linear infinite;
+}
+
+.loader-texto {
+  font-size: 0.78rem;
+}
+
+@keyframes loader-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// Tabla: se superpone al cuerpo de la tabla sin alterar el layout.
+.loader.tabla {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: color-mix(in srgb, var(--bg-primary) 78%, transparent);
+  backdrop-filter: blur(1px);
+  padding: 0;
+}
+
+// Inline: se alinea a la izquierda junto a un control.
+.loader.inline {
+  flex-direction: row;
+  padding: 0;
+}
+
+.loader.inline .loader-spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-spinner {
+    animation-duration: 2.4s;
+  }
+}
