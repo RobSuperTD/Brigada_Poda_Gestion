@@ -16,11 +16,19 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class BadgeEstadoComponent {
-  readonly valor = input<string | null>(null);
+  /** Código técnico del estado (nueva, revisada, alta, ...). */
+  readonly valor = input<string | null | undefined>(null);
+
+  /** Texto legible que entrega la API; si no viene, se deriva del código. */
+  readonly label = input<string | null | undefined>(null);
 
   readonly texto = computed(() => {
+    const etiqueta = this.label();
+    if (etiqueta) return etiqueta;
+
     const valor = this.valor();
     if (!valor) return '—';
+
     return valor
       .replace(/_/g, ' ')
       .replace(/^./, caracter => caracter.toUpperCase());

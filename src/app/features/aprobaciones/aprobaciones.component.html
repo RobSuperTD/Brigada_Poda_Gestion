@@ -70,6 +70,18 @@
   }
 
   <div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-table text-primary" aria-hidden="true"></i>
+        <span class="fw-semibold">Propuestas de su equipo</span>
+        <span class="badge rounded-pill text-bg-light border">{{ equipo().length }}</span>
+      </div>
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="ap-agrupar"
+               [checked]="agruparPorOla()" (change)="agruparPorOla.set(!agruparPorOla())">
+        <label class="form-check-label small" for="ap-agrupar">Agrupar por ola</label>
+      </div>
+    </div>
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
         <caption class="visually-hidden">Propuestas de su equipo pendientes de decisión</caption>
@@ -78,6 +90,7 @@
             <th scope="col">Autor</th>
             <th scope="col">Actividad o proceso</th>
             <th scope="col">Estado</th>
+            <th scope="col">Ola</th>
             <th scope="col">Camino decidido</th>
             <th scope="col">Criticidad</th>
             <th scope="col" class="text-end">Horas/mes</th>
@@ -87,7 +100,7 @@
         <tbody>
           @if (cargando()) {
             @for (i of [1, 2, 3, 4]; track i) {
-              <tr><td colspan="7"><div class="placeholder col-12"></div></td></tr>
+              <tr><td colspan="8"><div class="placeholder col-12"></div></td></tr>
             }
           } @else {
             @for (propuesta of equipo(); track propuesta.idPropuesta) {
@@ -107,8 +120,21 @@
                   }
                 </td>
                 <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
-                <td class="small text-muted">{{ propuesta.caminoDecidido ?? propuesta.caminoSugerido ?? '—' }}</td>
-                <td class="small">{{ propuesta.criticidad ?? '—' }}</td>
+                <td>
+                  <app-ola-chip
+                    [olaId]="propuesta.olaId"
+                    [olaNombre]="propuesta.olaNombre" />
+                </td>
+                <td class="small text-muted">
+                  {{ propuesta.caminoDecididoLabel ?? propuesta.caminoSugeridoLabel ?? '—' }}
+                </td>
+                <td class="small">
+                  @if (propuesta.criticidadLabel) {
+                    <app-badge-estado [valor]="propuesta.criticidad" />
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
                 <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
                 <td class="text-end">
                   @if (pendienteDe(propuesta.idPropuesta)) {
@@ -122,7 +148,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="7">
+                <td colspan="8">
                   <app-estado-vacio
                     titulo="Sin propuestas por revisar"
                     mensaje="No hay propuestas de su equipo que requieran aprobación."

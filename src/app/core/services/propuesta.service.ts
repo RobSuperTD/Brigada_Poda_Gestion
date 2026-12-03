@@ -13,6 +13,8 @@ import {
   DetallePropuesta,
   EditarPropuestaPayload,
   FiltroPropuestas,
+  GrupoDuplicado,
+  GrupoDuplicadoPayload,
   GrupoDuplicadoResumen,
   Propuesta,
   PropuestaJefe,
@@ -106,6 +108,26 @@ export class PropuestaService {
     return this.http.get<SolicitudAprobacionPendiente[]>(`${this.baseUrl}/propuestas/aprobaciones/pendientes`);
   }
 
+  /** Lista los grupos de duplicados (CRUD del Comité). */
+  gruposDuplicados(): Observable<GrupoDuplicado[]> {
+    return this.http.get<GrupoDuplicado[]>(`${this.baseUrl}/propuestas/grupos-duplicados`);
+  }
+
+  /** Crea un grupo de duplicados. */
+  crearGrupoDuplicado(payload: GrupoDuplicadoPayload): Observable<GrupoDuplicado> {
+    return this.http.post<GrupoDuplicado>(`${this.baseUrl}/propuestas/grupos-duplicados`, payload);
+  }
+
+  /** Edita un grupo de duplicados. */
+  editarGrupoDuplicado(id: number, payload: GrupoDuplicadoPayload): Observable<GrupoDuplicado> {
+    return this.http.patch<GrupoDuplicado>(`${this.baseUrl}/propuestas/grupos-duplicados/${id}`, payload);
+  }
+
+  /** Da de baja un grupo de duplicados (borrado lógico). */
+  eliminarGrupoDuplicado(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/propuestas/grupos-duplicados/${id}`);
+  }
+
   /** Exporta el backlog filtrado en CSV (el mismo corte que el listado). */
   exportarCsv(filtro: FiltroPropuestas): Observable<Blob> {
     const params = this.construirParams(filtro, false);
@@ -133,6 +155,7 @@ export class PropuestaService {
     if (filtro.area) params = params.set('area', filtro.area);
     if (filtro.subarea) params = params.set('subarea', filtro.subarea);
     if (filtro.grupoDuplicadoId) params = params.set('grupoDuplicadoId', filtro.grupoDuplicadoId);
+    if (filtro.olaId) params = params.set('olaId', filtro.olaId);
     if (filtro.requiereAprobacion !== null && filtro.requiereAprobacion !== undefined) {
       params = params.set('requiereAprobacion', filtro.requiereAprobacion);
     }

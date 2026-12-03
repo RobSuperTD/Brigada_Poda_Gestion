@@ -42,11 +42,20 @@
     <div class="card-body py-3">
       <div class="row g-2 align-items-end">
         <div class="col-12 col-md-4 col-xl-3">
-          <label class="form-label small mb-1" for="bk-busqueda">Buscar</label>
-          <input id="bk-busqueda" type="search" class="form-control form-control-sm"
-                 placeholder="Actividad o descripción"
-                 [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)"
-                 (keyup.enter)="aplicarFiltros()">
+          <label class="form-label small mb-1" for="bk-busqueda">Buscar en el backlog</label>
+          <div class="search-box-with-button">
+            <i class="bi bi-search search-icon" aria-hidden="true"></i>
+            <input id="bk-busqueda" type="search" class="form-control form-control-sm search-input"
+                   placeholder="Actividad o descripción…"
+                   [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)"
+                   (keyup.enter)="aplicarFiltros()">
+            @if (busquedaTabla()) {
+              <button type="button" class="btn btn-outline-secondary" (click)="limpiarBusqueda()"
+                      aria-label="Limpiar la búsqueda">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
         </div>
         <div class="col-6 col-md-4 col-xl-2">
           <label class="form-label small mb-1" for="bk-estado">Estado</label>
@@ -93,8 +102,8 @@
           <select id="bk-area" class="form-select form-select-sm"
                   [ngModel]="area()" (ngModelChange)="area.set($event)">
             <option value="">Todas</option>
-            @for (item of areas(); track item.id) {
-              <option [value]="item.valor">{{ item.valor }}</option>
+            @for (item of areas(); track item.area) {
+              <option [value]="item.area">{{ item.label }}</option>
             }
           </select>
         </div>
@@ -103,8 +112,8 @@
           <select id="bk-subarea" class="form-select form-select-sm"
                   [ngModel]="subarea()" (ngModelChange)="subarea.set($event)">
             <option value="">Todas</option>
-            @for (item of subareasVisibles(); track item.id) {
-              <option [value]="item.valor">{{ item.valor }}</option>
+            @for (item of subareasVisibles(); track item.subarea) {
+              <option [value]="item.subarea">{{ item.label }}</option>
             }
           </select>
         </div>
@@ -126,6 +135,16 @@
           <label class="form-label small mb-1" for="bk-horas-max">Horas/mes (máx.)</label>
           <input id="bk-horas-max" type="number" step="0.5" min="0" class="form-control form-control-sm"
                  [ngModel]="horasMesMax()" (ngModelChange)="horasMesMax.set($event)">
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-ola">Ola</label>
+          <select id="bk-ola" class="form-select form-select-sm"
+                  [ngModel]="olaId()" (ngModelChange)="olaId.set($event === '' ? null : +$event)">
+            <option value="">Todas</option>
+            @for (ola of olas(); track ola.idOla) {
+              <option [value]="ola.idOla">{{ ola.nombre }}</option>
+            }
+          </select>
         </div>
         <div class="col-6 col-md-4 col-xl-2">
           <label class="form-label small mb-1" for="bk-orden">Ordenar por</label>
@@ -199,8 +218,20 @@
   }
 
   <div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-table text-primary" aria-hidden="true"></i>
+        <span class="fw-semibold">Propuestas del backlog</span>
+        <span class="badge rounded-pill text-bg-light border">{{ total() }}</span>
+      </div>
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="bk-agrupar"
+               [checked]="agruparPorOla()" (change)="agruparPorOla.set(!agruparPorOla())">
+        <label class="form-check-label small" for="bk-agrupar">Agrupar por ola</label>
+      </div>
+    </div>
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
+      <table class="table table-hover align-middle mb-0 tabla-backlog">
         <caption class="visually-hidden">Backlog global de propuestas de poda</caption>
         <thead class="table-light">
           <tr>
@@ -212,93 +243,151 @@
             <th scope="col">Actividad o proceso</th>
             <th scope="col">Autor</th>
             <th scope="col">Estado</th>
+            <th scope="col">Ola</th>
             <th scope="col">Camino</th>
             <th scope="col">Proceso</th>
             <th scope="col">Criticidad</th>
             <th scope="col" class="text-end">Horas/mes</th>
             <th scope="col">Fecha</th>
-            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            <th scope="col" class="celda-acciones"><span class="visually-hidden">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
           @if (cargando()) {
             @for (i of [1, 2, 3, 4, 5]; track i) {
-              <tr><td colspan="10"><div class="placeholder col-12"></div></td></tr>
+              <tr><td colspan="11"><div class="placeholder col-12"></div></td></tr>
             }
           } @else {
-            @for (propuesta of propuestas(); track propuesta.idPropuesta) {
-              <tr [class.fila-seleccionada]="estaSeleccionada(propuesta.idPropuesta)">
-                <td>
-                  <input type="checkbox" class="form-check-input"
-                         [checked]="estaSeleccionada(propuesta.idPropuesta)"
-                         (change)="alternarSeleccion(propuesta.idPropuesta)"
-                         [attr.aria-label]="'Seleccionar ' + propuesta.actividadProceso">
-                </td>
-                <td>
-                  <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold">
-                    {{ propuesta.actividadProceso }}
-                  </a>
-                  @if (propuesta.accionATomar) {
-                    <div class="small text-warning-emphasis">
-                      <i class="bi bi-list-task me-1"></i>{{ propuesta.accionATomar }}
-                    </div>
-                  }
-                  @if (propuesta.grupoDuplicado && propuesta.grupoDuplicado !== 'Sin duplicado') {
-                    <span class="badge rounded-pill text-bg-light border">{{ propuesta.grupoDuplicado }}</span>
-                  }
-                </td>
-                <td class="small text-muted">{{ propuesta.nombreCreador ?? propuesta.idDocumentoCreador }}</td>
-                <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
-                <td class="small text-muted">{{ propuesta.caminoDecidido ?? propuesta.caminoSugerido ?? '—' }}</td>
-                <td class="small text-muted">{{ propuesta.proceso ?? '—' }}</td>
-                <td class="small">{{ propuesta.criticidad ?? '—' }}</td>
-                <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
-                <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
-                <td class="text-end">
-                  <div class="btn-group btn-group-sm">
-                    <button type="button" class="btn btn-outline-secondary" (click)="abrirClasificacion(propuesta)">
-                      Clasificar
-                    </button>
-                    <button type="button" class="btn btn-outline-secondary" (click)="abrirAccion(propuesta)">
-                      Acción
-                    </button>
-                    <button type="button" class="btn btn-outline-secondary" (click)="solicitarAprobacion(propuesta)"
-                            [disabled]="propuesta.requiereAprobacion">
-                      Aprobar
-                    </button>
-                    <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-outline-secondary">
-                      Ver
-                    </a>
-                    <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
-                            aria-expanded="false" title="Cambiar estado">
-                      <i class="bi bi-arrow-repeat"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                      @for (item of estados; track item.valor) {
-                        @if (item.valor !== propuesta.estadoPropuesta) {
-                          <li>
-                            <button type="button" class="dropdown-item" (click)="cambiarEstado(propuesta, item.valor)">
-                              {{ item.texto }}
-                            </button>
-                          </li>
-                        }
-                      }
-                    </ul>
-                  </div>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="10">
-                  <app-estado-vacio
-                    titulo="Backlog vacío"
-                    mensaje="No hay propuestas que coincidan con los filtros aplicados."
-                    icono="bi-kanban" />
-                </td>
-              </tr>
+            @if (agruparPorOla()) {
+              @for (grupo of gruposPorOla(); track $index) {
+                <tr class="table-light">
+                  <td colspan="11">
+                    <span class="ola-chip">
+                      <i class="bi bi-layers" aria-hidden="true"></i>{{ grupo.nombre }}
+                    </span>
+                    <span class="small text-muted ms-2">
+                      {{ grupo.propuestas.length }} propuesta(s)
+                    </span>
+                  </td>
+                </tr>
+                @for (propuesta of grupo.propuestas; track propuesta.idPropuesta) {
+                  <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
+                }
+              } @empty {
+                <tr>
+                  <td colspan="11">
+                    <app-estado-vacio
+                      titulo="Backlog vacío"
+                      mensaje="No hay propuestas que coincidan con los filtros aplicados."
+                      icono="bi-kanban" />
+                  </td>
+                </tr>
+              }
+            } @else {
+              @for (propuesta of propuestas(); track propuesta.idPropuesta) {
+                <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
+              } @empty {
+                <tr>
+                  <td colspan="11">
+                    <app-estado-vacio
+                      titulo="Backlog vacío"
+                      mensaje="No hay propuestas que coincidan con los filtros aplicados."
+                      icono="bi-kanban" />
+                  </td>
+                </tr>
+              }
             }
           }
         </tbody>
+
+        <ng-template #fila let-propuesta>
+          <tr [class.fila-seleccionada]="estaSeleccionada(propuesta.idPropuesta)">
+            <td>
+              <input type="checkbox" class="form-check-input"
+                     [checked]="estaSeleccionada(propuesta.idPropuesta)"
+                     (change)="alternarSeleccion(propuesta.idPropuesta)"
+                     [attr.aria-label]="'Seleccionar ' + propuesta.actividadProceso">
+            </td>
+            <td class="celda-texto">
+              <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold" [title]="propuesta.actividadProceso">
+                {{ propuesta.actividadProceso }}
+              </a>
+              @if (propuesta.accionATomar) {
+                <div class="small text-warning-emphasis">
+                  <i class="bi bi-list-task me-1" aria-hidden="true"></i>{{ propuesta.accionATomar }}
+                </div>
+              }
+              @if (propuesta.grupoDuplicadoLabel) {
+                <span class="badge rounded-pill text-bg-light border" title="Grupo de duplicados">
+                  <i class="bi bi-files me-1" aria-hidden="true"></i>{{ propuesta.grupoDuplicadoLabel }}
+                </span>
+              }
+            </td>
+            <td class="small text-muted">{{ propuesta.nombreCreador ?? propuesta.idDocumentoCreador }}</td>
+            <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
+            <td>
+              @if (propuesta.olaNombre) {
+                <span class="ola-chip" [title]="etiquetaOla(propuesta.olaId ?? null)">
+                  <i class="bi bi-layers" aria-hidden="true"></i>{{ propuesta.olaNombre }}
+                </span>
+              } @else {
+                <span class="text-muted small">Sin ola</span>
+              }
+            </td>
+            <td class="small text-muted">
+              {{ propuesta.caminoDecididoLabel ?? propuesta.caminoSugeridoLabel ?? '—' }}
+            </td>
+            <td class="small text-muted">{{ propuesta.procesoLabel ?? '—' }}</td>
+            <td class="small">
+              @if (propuesta.criticidadLabel) {
+                <app-badge-estado [valor]="propuesta.criticidad" />
+              } @else {
+                <span class="text-muted">—</span>
+              }
+            </td>
+            <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
+            <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
+            <td class="text-end celda-acciones">
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary"
+                        (click)="abrirClasificacion(propuesta)"
+                        title="Clasificar la propuesta" aria-label="Clasificar la propuesta">
+                  <i class="bi bi-tags" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary"
+                        (click)="abrirAccion(propuesta)"
+                        title="Asignar acción a tomar" aria-label="Asignar acción a tomar">
+                  <i class="bi bi-list-task" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary"
+                        (click)="solicitarAprobacion(propuesta)"
+                        [disabled]="propuesta.requiereAprobacion"
+                        title="Solicitar aprobación del jefe" aria-label="Solicitar aprobación del jefe">
+                  <i class="bi bi-shield-check" aria-hidden="true"></i>
+                </button>
+                <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-outline-secondary"
+                   title="Ver el detalle" aria-label="Ver el detalle">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                </a>
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                        aria-expanded="false" title="Cambiar estado" aria-label="Cambiar el estado">
+                  <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  @for (item of estados; track item.valor) {
+                    @if (item.valor !== propuesta.estadoPropuesta) {
+                      <li>
+                        <button type="button" class="dropdown-item" (click)="cambiarEstado(propuesta, item.valor)">
+                          {{ item.texto }}
+                        </button>
+                      </li>
+                    }
+                  }
+                </ul>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
       </table>
     </div>
 

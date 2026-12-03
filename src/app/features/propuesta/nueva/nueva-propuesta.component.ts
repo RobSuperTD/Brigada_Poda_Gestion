@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import Swal from 'sweetalert2';
@@ -35,9 +36,9 @@ export class NuevaPropuestaComponent implements OnInit {
 
   readonly formulario: FormGroup = this.fb.group({
     actividadProceso: ['', [Validators.required, Validators.maxLength(400)]],
-    tipoSituacionId: [null, [Validators.required]],
+    tipoSituacionId: ['0', [Validators.required]],
     quePasa: ['', [Validators.required, Validators.maxLength(4000)]],
-    frecuenciaId: [null, [Validators.required]],
+    frecuenciaId: ['0', [Validators.required]],
     veces: [1, [Validators.required, Validators.min(0.0001)]],
     minutosPorVez: [null, [Validators.required, Validators.min(0.0001)]],
     eventosAlMes: [null],
@@ -45,18 +46,44 @@ export class NuevaPropuestaComponent implements OnInit {
     afectacionIds: [[], [Validators.required]],
     otrasAreasInvolucradas: [''],
     herramientaIds: [[]],
-    controlId: [null],
-    caminoSugeridoId: [null],
+    controlId: ['0'],
+    caminoSugeridoId: ['0'],
     ideaMejora: ['', [Validators.maxLength(400)]]
   });
 
   /** Caminos sugeridos (excluye los decididos por el Comite). */
   readonly caminosSugeridos = computed(() => this.caminos().filter(c => c.tipo === 'sugerido'));
 
+  /** Afectaciones marcadas por el colaborador. */
+  readonly afectacionesSeleccionadas = signal<number[]>([]);
+
+  /** Herramientas marcadas por el colaborador. */
+  readonly herramientasSeleccionadas = signal<number[]>([]);
+
+  /** Marca o desmarca una afectacion. */
+  protected alternarAfectacion(id: number): void {
+    this.afectacionesSeleccionadas.update(actuales =>
+      actuales.includes(id) ? actuales.filter(item => item !== id) : [...actuales, id]);
+  }
+
+  /** Marca o desmarca una herramienta. */
+  protected alternarHerramienta(id: number): void {
+    this.herramientasSeleccionadas.update(actuales =>
+      actuales.includes(id) ? actuales.filter(item => item !== id) : [...actuales, id]);
+  }
+
+  /**
+   * Valor actual del formulario como senal: los calculos en vivo (factor y horas) deben
+   * recalcularse en cada pulsacion de teclado.
+   */
+  private readonly valores = toSignal(this.formulario.valueChanges, {
+    initialValue: this.formulario.getRawValue()
+  });
+
   /** Factor mensual calculado en vivo (misma regla del backend: R-CALC). */
   readonly factorMensual = computed(() => {
     const frecuencia = this.frecuencias().find(
-      f => f.id === this.formulario.controls['frecuenciaId'].value
+      f => String(f.id) === String(this.valores().frecuenciaId)
     )?.valor;
 
     switch (frecuencia) {
@@ -65,21 +92,33 @@ export class NuevaPropuestaComponent implements OnInit {
       case 'semanal':
         return 4.33;
       case 'por_eventos':
-        return Number(this.formulario.controls['eventosAlMes'].value ?? 1);
+        return Number(this.valores().eventosAlMes ?? 1);
       default:
         return 1;
     }
   });
 
   readonly horasMes = computed(() => {
-    const minutos = Number(this.formulario.controls['minutosPorVez'].value ?? 0);
-    const veces = Number(this.formulario.controls['veces'].value ?? 0);
-    const personas = Number(this.formulario.controls['personas'].value ?? 0);
+    const minutos = Number(this.valores().minutosPorVez ?? 0);
+    const veces = Number(this.valores().veces ?? 0);
+    const personas = Number(this.valores().personas ?? 0);
     if (!minutos || !veces || !personas) return 0;
     return ((minutos * veces * this.factorMensual()) / 60) * personas;
   });
 
   readonly horasAnio = computed(() => this.horasMes() * 12);
+
+  constructor() {
+    // Cuando llegan los catalogos se reaplica el valor de los selectores.
+    // El effect se crea en el constructor para disposer de contexto de inyeccion.
+    effect(() => {
+      this.tiposSituacion();
+      this.frecuencias();
+      this.controles();
+      this.caminos();
+      untracked(() => this.reseleccionarValores());
+    });
+  }
 
   ngOnInit(): void {
     this.cargarCatalogos();
@@ -100,9 +139,21 @@ export class NuevaPropuestaComponent implements OnInit {
     cargar('camino', items => this.caminos.set(items));
   }
 
+  /**
+   * Vuelve a aplicar el valor de los selectores cuando llegan los catalogos.
+   * Los <option> se crean despues de que el formulario tenga su valor: sin esto Angular
+   * no puede resolver la seleccion y el <select> se ve en blanco.
+   */
+  private reseleccionarValores(): void {
+    for (const control of ['tipoSituacionId', 'frecuenciaId', 'controlId', 'caminoSugeridoId']) {
+      const valor = this.formulario.controls[control].value;
+      this.formulario.controls[control].setValue(valor);
+    }
+  }
+
   protected esFrecuenciaEventos(): boolean {
     const frecuencia = this.frecuencias().find(
-      f => f.id === this.formulario.controls['frecuenciaId'].value
+      f => String(f.id) === String(this.valores().frecuenciaId)
     )?.valor;
     return frecuencia === 'por_eventos';
   }
@@ -124,7 +175,7 @@ export class NuevaPropuestaComponent implements OnInit {
           (!this.esFrecuenciaEventos() || !!this.formulario.controls['eventosAlMes'].value)
         );
       case 3:
-        return this.formulario.controls['afectacionIds'].valid;
+        return this.afectacionesSeleccionadas().length > 0;
       default:
         return true;
     }
@@ -169,19 +220,19 @@ export class NuevaPropuestaComponent implements OnInit {
     const valor = this.formulario.getRawValue();
     const payload: CrearPropuestaPayload = {
       actividadProceso: valor.actividadProceso,
-      tipoSituacionId: valor.tipoSituacionId ?? null,
+      tipoSituacionId: valor.tipoSituacionId && valor.tipoSituacionId !== '0' ? Number(valor.tipoSituacionId) : null,
       quePasa: valor.quePasa,
-      frecuenciaId: valor.frecuenciaId ?? null,
+      frecuenciaId: valor.frecuenciaId && valor.frecuenciaId !== '0' ? Number(valor.frecuenciaId) : null,
       veces: valor.veces ?? null,
       minutosPorVez: valor.minutosPorVez ?? null,
       eventosAlMes: valor.eventosAlMes ?? null,
       personas: valor.personas ?? null,
-      controlId: valor.controlId ?? null,
+      controlId: valor.controlId && valor.controlId !== '0' ? Number(valor.controlId) : null,
       otrasAreasInvolucradas: valor.otrasAreasInvolucradas || null,
-      caminoSugeridoId: valor.caminoSugeridoId ?? null,
+      caminoSugeridoId: valor.caminoSugeridoId && valor.caminoSugeridoId !== '0' ? Number(valor.caminoSugeridoId) : null,
       ideaMejora: valor.ideaMejora || null,
-      herramientaIds: valor.herramientaIds ?? [],
-      afectacionIds: valor.afectacionIds ?? [],
+      herramientaIds: this.herramientasSeleccionadas().map(Number),
+      afectacionIds: this.afectacionesSeleccionadas().map(Number),
       borrador
     };
 

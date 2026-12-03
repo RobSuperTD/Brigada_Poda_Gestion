@@ -3,7 +3,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { CatalogoItem, TipoCatalogo } from '../models/catalogo.model';
+import { AreaOrganizacion, CatalogoItem, TipoCatalogo } from '../models/catalogo.model';
 
 /**
  * Cache en memoria de los catalogos maestros: son datos de baja variabilidad y los consume
@@ -34,6 +34,15 @@ export class CatalogoService {
         this.cargando.set(false);
       })
     );
+  }
+
+  /**
+   * Áreas y subáreas de la organización. Vienen de la fuente organizacional externa
+   * (no de la base de datos de la aplicación) y llegan jerarquizadas: cada área con sus
+   * subáreas.
+   */
+  areas(): Observable<AreaOrganizacion[]> {
+    return this.http.get<AreaOrganizacion[]>(`${this.baseUrl}/organizacion/areas`);
   }
 
   limpiarCache(): void {

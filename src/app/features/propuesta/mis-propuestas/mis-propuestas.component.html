@@ -54,6 +54,18 @@
   </div>
 
   <div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-table text-primary" aria-hidden="true"></i>
+        <span class="fw-semibold">Mis propuestas</span>
+        <span class="badge rounded-pill text-bg-light border">{{ total() }}</span>
+      </div>
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="mp-agrupar"
+               [checked]="agruparPorOla()" (change)="agruparPorOla.set(!agruparPorOla())">
+        <label class="form-check-label small" for="mp-agrupar">Agrupar por ola</label>
+      </div>
+    </div>
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
         <caption class="visually-hidden">Listado de mis propuestas de poda</caption>
@@ -61,6 +73,7 @@
           <tr>
             <th scope="col">Actividad o proceso</th>
             <th scope="col">Estado</th>
+            <th scope="col">Ola</th>
             <th scope="col">Camino</th>
             <th scope="col" class="text-end">Horas/mes</th>
             <th scope="col">Fecha</th>
@@ -71,46 +84,84 @@
           @if (cargando()) {
             @for (i of [1, 2, 3, 4, 5]; track i) {
               <tr>
-                <td colspan="6"><div class="placeholder col-12"></div></td>
+                <td colspan="7"><div class="placeholder col-12"></div></td>
               </tr>
             }
           } @else {
-            @for (propuesta of visibles; track propuesta.idPropuesta) {
-              <tr>
-                <td>
-                  <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold">
-                    {{ propuesta.actividadProceso }}
-                  </a>
-                  @if (propuesta.accionATomar) {
-                    <div class="small text-warning-emphasis">
-                      <i class="bi bi-exclamation-circle me-1"></i>{{ propuesta.accionATomar }}
-                    </div>
-                  }
-                </td>
-                <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
-                <td class="small text-muted">{{ propuesta.caminoDecidido ?? propuesta.caminoSugerido ?? '—' }}</td>
-                <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
-                <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
-                <td class="text-end">
-                  <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-sm btn-outline-secondary">
-                    Ver
-                  </a>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6">
-                  <app-estado-vacio
-                    titulo="No hay propuestas"
-                    mensaje="Todavía no has radicado ninguna propuesta de poda."
-                    icono="bi-clipboard-x">
-                    <a routerLink="/propuesta/nueva" class="btn btn-primary btn-sm">Crear la primera</a>
-                  </app-estado-vacio>
-                </td>
-              </tr>
+            @if (agruparPorOla()) {
+              @for (grupo of gruposPorOla(); track $index) {
+                <tr class="table-light">
+                  <td colspan="7">
+                    <span class="ola-chip">
+                      <i class="bi bi-layers" aria-hidden="true"></i>{{ grupo.nombre }}
+                    </span>
+                    <span class="small text-muted ms-2">{{ grupo.propuestas.length }} propuesta(s)</span>
+                  </td>
+                </tr>
+                @for (propuesta of grupo.propuestas; track propuesta.idPropuesta) {
+                  <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
+                }
+              } @empty {
+                <tr>
+                  <td colspan="7">
+                    <app-estado-vacio
+                      titulo="No hay propuestas"
+                      mensaje="Todavía no has radicado ninguna propuesta de poda."
+                      icono="bi-clipboard-x">
+                      <a routerLink="/propuesta/nueva" class="btn btn-primary btn-sm">Crear la primera</a>
+                    </app-estado-vacio>
+                  </td>
+                </tr>
+              }
+            } @else {
+              @for (propuesta of visibles; track propuesta.idPropuesta) {
+                <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
+              } @empty {
+                <tr>
+                  <td colspan="7">
+                    <app-estado-vacio
+                      titulo="No hay propuestas"
+                      mensaje="Todavía no has radicado ninguna propuesta de poda."
+                      icono="bi-clipboard-x">
+                      <a routerLink="/propuesta/nueva" class="btn btn-primary btn-sm">Crear la primera</a>
+                    </app-estado-vacio>
+                  </td>
+                </tr>
+              }
             }
           }
         </tbody>
+
+        <ng-template #fila let-propuesta>
+          <tr>
+            <td>
+              <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold">
+                {{ propuesta.actividadProceso }}
+              </a>
+              @if (propuesta.accionATomar) {
+                <div class="small text-warning-emphasis">
+                  <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ propuesta.accionATomar }}
+                </div>
+              }
+            </td>
+            <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
+            <td>
+              <app-ola-chip
+                [olaId]="propuesta.olaId"
+                [olaNombre]="propuesta.olaNombre" />
+            </td>
+            <td class="small text-muted">
+              {{ propuesta.caminoDecididoLabel ?? propuesta.caminoSugeridoLabel ?? '—' }}
+            </td>
+            <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
+            <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
+            <td class="text-end">
+              <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-sm btn-outline-secondary">
+                Ver
+              </a>
+            </td>
+          </tr>
+        </ng-template>
       </table>
     </div>
 

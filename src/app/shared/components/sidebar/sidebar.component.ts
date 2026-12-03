@@ -110,9 +110,4 @@ export class SidebarComponent implements OnInit {
   protected alternarTema(): void {
     this.themeService.toggle();
   }
-
-  /** Imprime la pantalla actual (la hoja de estilos oculta la navegacion al imprimir). */
-  protected imprimir(): void {
-    window.print();
-  }
 }

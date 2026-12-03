@@ -39,10 +39,6 @@
       <i class="bi" [class.bi-moon-stars]="temaOscuro()" [class.bi-sun]="!temaOscuro()"></i>
       <span class="visually-hidden">{{ temaOscuro() ? 'Usar tema claro' : 'Usar tema oscuro' }}</span>
     </button>
-    <button type="button" class="btn btn-sm btn-sidebar" (click)="imprimir()" title="Imprimir la pagina">
-      <i class="bi bi-printer"></i>
-      <span class="visually-hidden">Imprimir la pagina</span>
-    </button>
     <button type="button" class="btn btn-sm btn-sidebar" (click)="cerrarSesion()" title="Cerrar sesion">
       <i class="bi bi-box-arrow-right"></i>
       <span class="visually-hidden">Cerrar sesion</span>

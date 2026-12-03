@@ -10,6 +10,7 @@
     <div class="col-12 col-lg-8">
       <div class="card">
         <div class="card-body">
+          <form [formGroup]="formulario" (ngSubmit)="avanzar()">
           <ol class="pasos mb-4">
             @for (item of pasos; track item) {
               <li
@@ -30,14 +31,14 @@
               <div class="mb-3">
                 <label class="form-label" for="actividad">Actividad o proceso</label>
                 <input id="actividad" type="text" class="form-control" formControlName="actividadProceso"
-                       placeholder="Ponle un nombre corto. Ej.: Consolidar ventas de las regionales">
+                       placeholder="Ponle un nombre corto. Ej.: Consolidar ventas de las regionales…">
               </div>
               <div class="mb-3">
                 <label class="form-label" for="situacion">Tipo de situación</label>
                 <select id="situacion" class="form-select" formControlName="tipoSituacionId">
-                  <option [ngValue]="null">Seleccione...</option>
+                  <option value="0">Seleccione…</option>
                   @for (tipo of tiposSituacion(); track tipo.id) {
-                    <option [ngValue]="tipo.id">{{ tipo.valor }}</option>
+                    <option [value]="tipo.id">{{ tipo.label }}</option>
                   }
                 </select>
                 <div class="form-text">Elija la que mejor la describa.</div>
@@ -45,7 +46,7 @@
               <div class="mb-3">
                 <label class="form-label" for="quepasa">¿Qué pasa?</label>
                 <textarea id="quepasa" rows="5" class="form-control" formControlName="quePasa"
-                          placeholder="Descríbelo con tus palabras: el problema, la dificultad o lo que se podría hacer mejor."></textarea>
+                          placeholder="Descríbelo con tus palabras: el problema, la dificultad o lo que se podría hacer mejor…"></textarea>
               </div>
             }
 
@@ -55,9 +56,9 @@
                 <div class="col-12 col-md-6">
                   <label class="form-label" for="frecuencia">Frecuencia</label>
                   <select id="frecuencia" class="form-select" formControlName="frecuenciaId">
-                    <option [ngValue]="null">Seleccione...</option>
+                    <option value="0">Seleccione…</option>
                     @for (frecuencia of frecuencias(); track frecuencia.id) {
-                      <option [ngValue]="frecuencia.id">{{ frecuencia.valor }}</option>
+                      <option [value]="frecuencia.id">{{ frecuencia.label }}</option>
                     }
                   </select>
                 </div>
@@ -109,9 +110,11 @@
                 <div class="d-flex flex-wrap gap-3">
                   @for (afectacion of afectaciones(); track afectacion.id) {
                     <div class="form-check">
-                      <input class="form-check-input" type="checkbox" [value]="afectacion.id" formControlName="afectacionIds"
+                      <input class="form-check-input" type="checkbox"
+                             [checked]="afectacionesSeleccionadas().includes(afectacion.id)"
+                             (change)="alternarAfectacion(afectacion.id)"
                              [id]="'afe-' + afectacion.id">
-                      <label class="form-check-label" [for]="'afe-' + afectacion.id">{{ afectacion.valor }}</label>
+                      <label class="form-check-label" [for]="'afe-' + afectacion.id">{{ afectacion.label }}</label>
                     </div>
                   }
                 </div>
@@ -119,16 +122,18 @@
               <div class="mb-3">
                 <label class="form-label" for="otrasareas">Otras áreas involucradas</label>
                 <input id="otrasareas" type="text" class="form-control" formControlName="otrasAreasInvolucradas"
-                       placeholder="Ej.: Finanzas, Logística">
+                       placeholder="Ej.: Finanzas, Logística…">
               </div>
               <div class="mb-3">
                 <label class="form-label">Herramientas</label>
                 <div class="d-flex flex-wrap gap-3">
                   @for (herramienta of herramientas(); track herramienta.id) {
                     <div class="form-check">
-                      <input class="form-check-input" type="checkbox" [value]="herramienta.id" formControlName="herramientaIds"
+                      <input class="form-check-input" type="checkbox"
+                             [checked]="herramientasSeleccionadas().includes(herramienta.id)"
+                             (change)="alternarHerramienta(herramienta.id)"
                              [id]="'her-' + herramienta.id">
-                      <label class="form-check-label" [for]="'her-' + herramienta.id">{{ herramienta.valor }}</label>
+                      <label class="form-check-label" [for]="'her-' + herramienta.id">{{ herramienta.label }}</label>
                     </div>
                   }
                 </div>
@@ -136,9 +141,9 @@
               <div class="mb-3">
                 <label class="form-label" for="control">Control legal, calidad o seguridad</label>
                 <select id="control" class="form-select" formControlName="controlId">
-                  <option [ngValue]="null">Seleccione...</option>
+                  <option value="0">Seleccione…</option>
                   @for (control of controles(); track control.id) {
-                    <option [ngValue]="control.id">{{ control.valor }}</option>
+                    <option [value]="control.id">{{ control.label }}</option>
                   }
                 </select>
                 <div class="form-text">La Brigada nunca se salta estos controles.</div>
@@ -150,16 +155,16 @@
               <div class="mb-3">
                 <label class="form-label" for="camino">Camino sugerido</label>
                 <select id="camino" class="form-select" formControlName="caminoSugeridoId">
-                  <option [ngValue]="null">No sé / sin definir</option>
+                  <option value="0">No sé / sin definir</option>
                   @for (camino of caminosSugeridos(); track camino.id) {
-                    <option [ngValue]="camino.id">{{ camino.valor }}</option>
+                    <option [value]="camino.id">{{ camino.label }}</option>
                   }
                 </select>
               </div>
               <div class="mb-3">
                 <label class="form-label" for="idea">Idea de mejora</label>
                 <textarea id="idea" rows="4" class="form-control" formControlName="ideaMejora"
-                          placeholder="¿Qué idea tienes para mejorarlo?"></textarea>
+                          placeholder="¿Qué idea tienes para mejorarlo…"></textarea>
               </div>
             }
           }
@@ -172,7 +177,7 @@
               <button type="button" class="btn btn-link text-muted" (click)="guardar(true)" [disabled]="guardando()">
                 Guardar borrador
               </button>
-              <button type="button" class="btn btn-primary" (click)="avanzar()" [disabled]="guardando()">
+              <button type="submit" class="btn btn-primary" [disabled]="guardando()">
                 @if (guardando()) {
                   <span class="spinner-border spinner-border-sm me-2"></span>Guardando...
                 } @else if (paso() === 4) {
@@ -183,6 +188,7 @@
               </button>
             </div>
           </div>
+          </form>
         </div>
       </div>
     </div>

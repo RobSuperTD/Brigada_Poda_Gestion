@@ -1,20 +1,36 @@
 @if (eventos().length === 0) {
-  <p class="text-muted mb-0">Todavia no hay eventos registrados.</p>
+  <p class="text-muted mb-0">Todavía no hay eventos registrados.</p>
 } @else {
   <ol class="linea-timeline">
     @for (evento of eventos(); track evento.idEvento) {
       <li class="evento" [class]="'evento-' + variante(evento)">
-        <span class="evento-icono"><i class="bi" [class]="icono(evento)"></i></span>
+        <span class="evento-icono">
+          <i class="bi" [class]="icono(evento)" aria-hidden="true"></i>
+        </span>
         <div class="evento-cuerpo">
-          <div class="evento-titulo">
-            {{ evento.descripcion || evento.tipoEvento }}
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="badge rounded-pill estado-badge"
+                  [class]="'estado-' + (evento.estadoResultante ?? variante(evento))">
+              {{ titulo(evento) }}
+            </span>
+            @if (evento.estadoResultanteLabel) {
+              <span class="small text-muted">→ {{ evento.estadoResultanteLabel }}</span>
+            }
           </div>
+          @if (evento.descripcion) {
+            <div class="evento-accion">{{ evento.descripcion }}</div>
+          }
           @if (evento.accionATomar) {
             <div class="evento-accion">
-              <i class="bi bi-list-task me-1"></i>{{ evento.accionATomar }}
+              <i class="bi bi-list-task me-1" aria-hidden="true"></i>{{ evento.accionATomar }}
             </div>
           }
-          <div class="evento-fecha">{{ fecha(evento) }}</div>
+          <div class="evento-fecha">
+            {{ fecha(evento) }}
+            @if (evento.actor) {
+              <span class="ms-2"><i class="bi bi-person me-1" aria-hidden="true"></i>{{ evento.actor }}</span>
+            }
+          </div>
         </div>
       </li>
     }

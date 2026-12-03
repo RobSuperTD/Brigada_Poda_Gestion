@@ -13,7 +13,7 @@
         (ngModelChange)="actualizar('procesoId', $event)">
         <option [ngValue]="null">Sin clasificar</option>
         @for (item of procesos(); track item.id) {
-          <option [ngValue]="item.id">{{ item.valor }}</option>
+          <option [ngValue]="item.id">{{ item.label }}</option>
         }
       </select>
     </div>
@@ -27,7 +27,7 @@
         (ngModelChange)="actualizar('caminoDecididoId', $event)">
         <option [ngValue]="null">Pendiente del Comité</option>
         @for (item of caminosDecididos(); track item.id) {
-          <option [ngValue]="item.id">{{ item.valor }}</option>
+          <option [ngValue]="item.id">{{ item.label }}</option>
         }
       </select>
     </div>
@@ -41,12 +41,12 @@
         (ngModelChange)="cambiarCriticidad($event)">
         <option [ngValue]="null">Sin clasificar</option>
         @for (item of criticidades(); track item.id) {
-          <option [ngValue]="item.id">{{ item.valor }}</option>
+          <option [ngValue]="item.id">{{ item.label }}</option>
         }
       </select>
       @if (criticidadActual(); as criticidad) {
         <div class="form-text">
-          Puntaje mínimo de la criticidad «{{ criticidad.valor }}»: {{ criticidad.puntajeMinimo }}
+          Puntaje mínimo de la criticidad «{{ criticidad.label }}»: {{ criticidad.puntajeMinimo }}
         </div>
       }
     </div>
@@ -76,7 +76,7 @@
         (ngModelChange)="actualizar('macroproyectoId', $event)">
         <option [ngValue]="null">Sin macroproyecto</option>
         @for (item of macroproyectos(); track item.id) {
-          <option [ngValue]="item.id">{{ item.valor }}</option>
+          <option [ngValue]="item.id">{{ item.label }}</option>
         }
       </select>
     </div>
@@ -90,12 +90,12 @@
         (ngModelChange)="actualizar('proyectoOrganizacionalId', $event)">
         <option [ngValue]="null">Sin proyecto</option>
         @for (item of proyectosOrganizacionales(); track item.id) {
-          <option [ngValue]="item.id">{{ item.valor }}</option>
+          <option [ngValue]="item.id">{{ item.label }}</option>
         }
       </select>
     </div>
 
-    <div class="col-12 col-md-6">
+    <div class="col-12">
       <label class="form-label small" for="cls-grupo">Grupo de duplicados</label>
       <select
         id="cls-grupo"
@@ -103,10 +103,63 @@
         [ngModel]="formulario().grupoDuplicadoId"
         (ngModelChange)="actualizar('grupoDuplicadoId', $event)">
         <option [ngValue]="null">Sin agrupar</option>
-        @for (item of gruposDuplicado(); track item.id) {
-          <option [ngValue]="item.id">{{ item.valor }}</option>
+        @for (item of gruposDuplicado(); track item.idGrupoDuplicado) {
+          <option [ngValue]="item.idGrupoDuplicado">
+            {{ item.nombre }} ({{ item.codigo }}) · {{ item.cantidadPropuestas }} propuesta(s)
+          </option>
         }
       </select>
+      <div class="form-text">
+        Los grupos se crean a medida que el Comité identifica actividades duplicadas.
+      </div>
+
+      @if (gruposDuplicado().length > 0) {
+        <ul class="list-group list-group-flush mt-2">
+          @for (item of gruposDuplicado(); track item.idGrupoDuplicado) {
+            <li class="list-group-item d-flex align-items-center gap-2 px-0">
+              <span class="badge rounded-pill text-bg-light border">{{ item.codigo }}</span>
+              <span class="small flex-grow-1 text-truncate">
+                {{ item.nombre }}
+                <span class="text-muted">· {{ item.cantidadPropuestas }} propuesta(s)</span>
+              </span>
+              <button type="button" class="btn btn-sm btn-link p-0" (click)="renombrarGrupo(item)"
+                      [attr.aria-label]="'Renombrar ' + item.nombre">
+                <i class="bi bi-pencil" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-link p-0 text-danger" (click)="eliminarGrupo(item)"
+                      [attr.aria-label]="'Eliminar ' + item.nombre">
+                <i class="bi bi-trash" aria-hidden="true"></i>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="row g-2 align-items-end mt-1">
+        <div class="col-12 col-md-5">
+          <label class="form-label small mb-1" for="cls-grupo-nuevo">Nuevo grupo</label>
+          <input id="cls-grupo-nuevo" type="text" maxlength="150" class="form-control form-control-sm"
+                 placeholder="Ej.: Consolidado de ventas"
+                 [ngModel]="nuevoGrupoNombre()" (ngModelChange)="nuevoGrupoNombre.set($event)" />
+        </div>
+        <div class="col-12 col-md-5">
+          <label class="form-label small mb-1" for="cls-grupo-nuevo-descripcion">Descripción</label>
+          <input id="cls-grupo-nuevo-descripcion" type="text" maxlength="300" class="form-control form-control-sm"
+                 placeholder="Opcional"
+                 [ngModel]="nuevoGrupoDescripcion()" (ngModelChange)="nuevoGrupoDescripcion.set($event)" />
+        </div>
+        <div class="col-12 col-md-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary w-100" (click)="crearGrupo()"
+                  [disabled]="creandoGrupo()">
+            @if (creandoGrupo()) {
+              <span class="spinner spinner-sm me-1" aria-hidden="true"></span>
+            } @else {
+              <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+            }
+            Crear
+          </button>
+        </div>
+      </div>
     </div>
 
     <div class="col-12 col-md-6">

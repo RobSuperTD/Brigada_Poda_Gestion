@@ -12,6 +12,7 @@ import { CatalogoService } from '../../core/services/catalogo.service';
 import { PropuestaService } from '../../core/services/propuesta.service';
 import { extraerErrorApi } from '../../core/utils/error-api.util';
 import { BadgeEstadoComponent } from '../../shared/components/badge-estado/badge-estado.component';
+import { OlaChipComponent } from '../../shared/components/ola-chip/ola-chip.component';
 import { EstadoVacioComponent } from '../../shared/components/estado-vacio/estado-vacio.component';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
@@ -21,7 +22,14 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
  */
 @Component({
   selector: 'app-aprobaciones',
-  imports: [FormsModule, DecimalPipe, BadgeEstadoComponent, EstadoVacioComponent, TarjetaEstadisticaComponent],
+  imports: [
+    FormsModule,
+    DecimalPipe,
+    BadgeEstadoComponent,
+    OlaChipComponent,
+    EstadoVacioComponent,
+    TarjetaEstadisticaComponent
+  ],
   templateUrl: './aprobaciones.component.html',
   styleUrl: './aprobaciones.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -41,6 +49,8 @@ export class AprobacionesComponent implements OnInit {
   readonly filtroEstado = signal<string>('');
   readonly filtroCriticidad = signal<string>('');
   readonly busqueda = signal<string>('');
+  /** Agrupa las filas de la tabla por ola. */
+  readonly agruparPorOla = signal(false);
 
   readonly criticidades = signal<CatalogoItem[]>([]);
   readonly estados = [
@@ -56,6 +66,34 @@ export class AprobacionesComponent implements OnInit {
   readonly justificacion = signal('');
   readonly errorDecision = signal<string | null>(null);
   readonly decidiendo = signal(false);
+
+  /** Filas agrupadas por ola (cuando el usuario activa la agrupación). */
+  readonly gruposPorOla = computed(() => {
+    const items = this.equipo();
+
+    if (!this.agruparPorOla()) {
+      return [];
+    }
+
+    const mapa = new Map<number | null, { id: number | null; nombre: string; propuestas: PropuestaJefe[] }>();
+
+    for (const propuesta of items) {
+      const clave = propuesta.olaId ?? null;
+      const existente = mapa.get(clave);
+
+      if (existente) {
+        existente.propuestas.push(propuesta);
+      } else {
+        mapa.set(clave, {
+          id: clave,
+          nombre: propuesta.olaNombre ?? 'Sin ola asignada',
+          propuestas: [propuesta]
+        });
+      }
+    }
+
+    return Array.from(mapa.values());
+  });
 
   readonly indicadores = computed(() => {
     const equipo = this.equipo();

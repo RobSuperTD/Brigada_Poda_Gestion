@@ -11,8 +11,10 @@ export interface Propuesta {
   nombreCreador?: string | null;
   actividadProceso: string;
   tipoSituacion?: string | null;
+  tipoSituacionLabel?: string | null;
   quePasa: string;
   frecuencia?: string | null;
+  frecuenciaLabel?: string | null;
   veces?: number | null;
   minutosPorVez?: number | null;
   eventosAlMes?: number | null;
@@ -21,28 +23,43 @@ export interface Propuesta {
   horasMesTotal: number;
   horasAnoTotal: number;
   control?: string | null;
+  controlLabel?: string | null;
   otrasAreasInvolucradas?: string | null;
   caminoSugerido?: string | null;
+  caminoSugeridoLabel?: string | null;
   caminoDecidido?: string | null;
+  caminoDecididoLabel?: string | null;
   proceso?: string | null;
+  procesoLabel?: string | null;
   tipoProceso?: string | null;
+  tipoProcesoLabel?: string | null;
   criticidad?: string | null;
+  criticidadLabel?: string | null;
   puntajeCriticidad?: number | null;
   grupoDuplicado?: string | null;
+  grupoDuplicadoLabel?: string | null;
   ideaMejora?: string | null;
   analisisInformacion?: string | null;
   responsable?: string | null;
   accionATomar?: string | null;
   estadoPropuesta: EstadoPropuesta;
+  estadoPropuestaLabel?: string | null;
   olaId?: number | null;
   olaNombre?: string | null;
+  olaEstado?: string | null;
+  olaEstadoLabel?: string | null;
+  olaFechaInicio?: string | null;
+  olaFechaFin?: string | null;
   requiereAprobacion: boolean;
   datosIncompletos: boolean;
   fechaCreacion: string;
   fechaModificacion?: string | null;
   herramientas: string[];
+  herramientasLabel?: string[];
   afectaciones: string[];
+  afectacionesLabel?: string[];
   categorias: string[];
+  categoriasLabel?: string[];
 }
 
 /** Respuesta del endpoint de equipo: el autor nunca se expone. */
@@ -53,9 +70,11 @@ export interface PropuestaJefe extends Omit<Propuesta, 'idDocumentoCreador' | 'n
 export interface EventoPropuesta {
   idEvento: number;
   tipoEvento: string;
+  tipoEventoLabel?: string | null;
   descripcion?: string | null;
   accionATomar?: string | null;
   estadoResultante?: string | null;
+  estadoResultanteLabel?: string | null;
   actor?: string | null;
   fecha: string;
 }
@@ -63,6 +82,7 @@ export interface EventoPropuesta {
 export interface DecisionJefe {
   idDecision: number;
   decision: string;
+  decisionLabel?: string | null;
   justificacion: string;
   fechaDecision: string;
   /** Nombre del jefe que decidió (visible para el autor y el Comité). */
@@ -117,6 +137,8 @@ export interface EditarPropuestaPayload {
 
 /** Filtros combinables del backlog (US-CM-01). */
 export interface FiltroPropuestas {
+  /** Filtra por identificador de ola. */
+  olaId?: number | null;
   alcance?: 'mio' | 'equipo' | 'backlog';
   estado?: string | null;
   busqueda?: string | null;
@@ -215,4 +237,21 @@ export interface SolicitudAprobacionPendiente {
   comentario?: string | null;
   fechaSolicitud: string;
   propuesta: PropuestaJefe;
+}
+
+
+/** Grupo de duplicados (CRUD del Comité). */
+export interface GrupoDuplicado {
+  idGrupoDuplicado: number;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  cantidadPropuestas: number;
+  fechaCreacion?: string;
+}
+
+export interface GrupoDuplicadoPayload {
+  codigo?: string | null;
+  nombre: string;
+  descripcion?: string | null;
 }

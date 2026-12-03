@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import Swal from 'sweetalert2';
+
 import { CatalogoItem } from '../../../core/models/catalogo.model';
-import { ClasificarPropuestaPayload, Propuesta } from '../../../core/models/propuesta.model';
+import { ClasificarPropuestaPayload, GrupoDuplicado, Propuesta } from '../../../core/models/propuesta.model';
 import { CatalogoService } from '../../../core/services/catalogo.service';
 import { PropuestaService } from '../../../core/services/propuesta.service';
 import { extraerErrorApi } from '../../../core/utils/error-api.util';
@@ -35,7 +37,11 @@ export class PanelClasificacionComponent {
   readonly procesos = signal<CatalogoItem[]>([]);
   readonly caminosDecididos = signal<CatalogoItem[]>([]);
   readonly criticidades = signal<CatalogoItem[]>([]);
-  readonly gruposDuplicado = signal<CatalogoItem[]>([]);
+  readonly gruposDuplicado = signal<GrupoDuplicado[]>([]);
+  /** Datos del grupo de duplicados que se está creando. */
+  readonly nuevoGrupoNombre = signal('');
+  readonly nuevoGrupoDescripcion = signal('');
+  readonly creandoGrupo = signal(false);
   readonly macroproyectos = signal<CatalogoItem[]>([]);
   readonly proyectosOrganizacionales = signal<CatalogoItem[]>([]);
 
@@ -86,11 +92,6 @@ export class PanelClasificacionComponent {
       this.catalogosListos.update(valor => valor + 1);
     });
 
-    this.catalogoService.listar('grupoduplicado').subscribe(items => {
-      this.gruposDuplicado.set(items);
-      this.catalogosListos.update(valor => valor + 1);
-    });
-
     this.catalogoService.listar('categoria').subscribe(items => {
       this.macroproyectos.set(items.filter(item => item.tipo === 'macroproyecto'));
       this.proyectosOrganizacionales.set(items.filter(item => item.tipo === 'proyecto_organizacional'));
@@ -100,6 +101,103 @@ export class PanelClasificacionComponent {
     this.catalogoService.listar('camino').subscribe(items => {
       this.caminosDecididos.set(items.filter(item => item.tipo === 'decidido'));
       this.catalogosListos.update(valor => valor + 1);
+    });
+
+    this.cargarGruposDuplicados();
+  }
+
+  /** Los grupos de duplicados se administran con CRUD: no hay siembra previa. */
+  private cargarGruposDuplicados(): void {
+    this.propuestaService.gruposDuplicados().subscribe(items => {
+      this.gruposDuplicado.set(items);
+      this.catalogosListos.update(valor => valor + 1);
+    });
+  }
+
+  /** Crea un grupo de duplicados y lo deja seleccionado. */
+  protected crearGrupo(): void {
+    const nombre = this.nuevoGrupoNombre().trim();
+
+    if (nombre.length < 3) {
+      this.error.set('El nombre del grupo debe tener al menos 3 caracteres.');
+      return;
+    }
+
+    this.creandoGrupo.set(true);
+    this.error.set(null);
+
+    this.propuestaService.crearGrupoDuplicado({
+      nombre,
+      descripcion: this.nuevoGrupoDescripcion().trim() || null
+    }).subscribe({
+      next: grupo => {
+        this.creandoGrupo.set(false);
+        this.nuevoGrupoNombre.set('');
+        this.nuevoGrupoDescripcion.set('');
+        this.gruposDuplicado.update(items => [...items, grupo]);
+        this.actualizar('grupoDuplicadoId', grupo.idGrupoDuplicado);
+      },
+      error: error => {
+        this.creandoGrupo.set(false);
+        this.error.set(extraerErrorApi(error).mensaje);
+      }
+    });
+  }
+
+  /** Renombra un grupo de duplicados. */
+  protected async renombrarGrupo(grupo: GrupoDuplicado): Promise<void> {
+    const { value: nombre } = await Swal.fire({
+      title: 'Renombrar grupo de duplicados',
+      input: 'text',
+      inputValue: grupo.nombre,
+      showCancelButton: true,
+      confirmButtonText: 'Guardar',
+      cancelButtonText: 'Cancelar',
+      inputValidator: valor => (!valor || valor.trim().length < 3) ? 'Escribe un nombre de al menos 3 caracteres.' : undefined
+    });
+
+    if (!nombre || !nombre.trim()) {
+      return;
+    }
+
+    this.propuestaService.editarGrupoDuplicado(grupo.idGrupoDuplicado, {
+      codigo: grupo.codigo,
+      nombre: nombre.trim(),
+      descripcion: grupo.descripcion ?? null
+    }).subscribe({
+      next: actualizado => {
+        this.gruposDuplicado.update(items =>
+          items.map(item => item.idGrupoDuplicado === actualizado.idGrupoDuplicado ? actualizado : item));
+      },
+      error: error => this.error.set(extraerErrorApi(error).mensaje)
+    });
+  }
+
+  /** Da de baja un grupo de duplicados (borrado lógico). */
+  protected async eliminarGrupo(grupo: GrupoDuplicado): Promise<void> {
+    const confirmacion = await Swal.fire({
+      title: `¿Eliminar el grupo «${grupo.nombre}»?`,
+      text: 'Las propuestas agrupadas quedarán sin grupo. La acción no se puede deshacer.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Eliminar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true
+    });
+
+    if (!confirmacion.isConfirmed) {
+      return;
+    }
+
+    this.propuestaService.eliminarGrupoDuplicado(grupo.idGrupoDuplicado).subscribe({
+      next: () => {
+        this.gruposDuplicado.update(items => items.filter(item => item.idGrupoDuplicado !== grupo.idGrupoDuplicado));
+
+        if (this.formulario().grupoDuplicadoId === grupo.idGrupoDuplicado) {
+          this.actualizar('grupoDuplicadoId', null);
+        }
+      },
+      error: error => this.error.set(extraerErrorApi(error).mensaje)
     });
   }
 
@@ -116,7 +214,8 @@ export class PanelClasificacionComponent {
       caminoDecididoId: this.caminosDecididos().find(item => item.valor === propuesta.caminoDecidido)?.id ?? null,
       criticidadId: this.criticidades().find(item => item.valor === propuesta.criticidad)?.id ?? null,
       puntajeCriticidad: propuesta.puntajeCriticidad ?? null,
-      grupoDuplicadoId: this.gruposDuplicado().find(item => item.valor === propuesta.grupoDuplicado)?.id ?? null,
+      grupoDuplicadoId:
+        this.gruposDuplicado().find(item => item.codigo === propuesta.grupoDuplicado)?.idGrupoDuplicado ?? null,
       macroproyectoId: this.macroproyectos().find(item => categorias.includes(item.valor))?.id ?? null,
       proyectoOrganizacionalId:
         this.proyectosOrganizacionales().find(item => categorias.includes(item.valor))?.id ?? null,
@@ -177,7 +276,7 @@ export class PanelClasificacionComponent {
     const proceso = this.procesos().find(item => item.id === payload.procesoId);
     const camino = this.caminosDecididos().find(item => item.id === payload.caminoDecididoId);
     const criticidad = this.criticidades().find(item => item.id === payload.criticidadId);
-    const grupo = this.gruposDuplicado().find(item => item.id === payload.grupoDuplicadoId);
+    const grupo = this.gruposDuplicado().find(item => item.idGrupoDuplicado === payload.grupoDuplicadoId);
     const macro = this.macroproyectos().find(item => item.id === payload.macroproyectoId);
     const proyecto = this.proyectosOrganizacionales().find(item => item.id === payload.proyectoOrganizacionalId);
 
@@ -195,10 +294,14 @@ export class PanelClasificacionComponent {
     return {
       ...propuesta,
       proceso: proceso?.valor ?? propuesta.proceso,
+      procesoLabel: proceso?.label ?? propuesta.procesoLabel,
       tipoProceso: proceso?.tipo ?? propuesta.tipoProceso,
       caminoDecidido: camino?.valor ?? propuesta.caminoDecidido,
+      caminoDecididoLabel: camino?.label ?? propuesta.caminoDecididoLabel,
       criticidad: criticidad?.valor ?? propuesta.criticidad,
-      grupoDuplicado: grupo?.valor ?? propuesta.grupoDuplicado,
+      criticidadLabel: criticidad?.label ?? propuesta.criticidadLabel,
+      grupoDuplicado: grupo?.codigo ?? propuesta.grupoDuplicado,
+      grupoDuplicadoLabel: grupo?.nombre ?? propuesta.grupoDuplicadoLabel,
       responsable: payload.responsable ?? propuesta.responsable,
       analisisInformacion: payload.analisisInformacion ?? propuesta.analisisInformacion,
       categorias

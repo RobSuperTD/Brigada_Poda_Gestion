@@ -19,10 +19,20 @@
         <h1 class="page-title mt-2 mb-1">{{ data.propuesta.actividadProceso }}</h1>
         <p class="page-subtitle mb-0">
           Radicada el {{ data.propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}
-          @if (data.propuesta.olaNombre) {
-            · Ola: {{ data.propuesta.olaNombre }}
-          }
         </p>
+        @if (data.propuesta.olaNombre) {
+          <div class="mt-2 d-flex align-items-center gap-2 flex-wrap">
+            <app-ola-chip
+              [olaId]="data.propuesta.olaId"
+              [olaNombre]="data.propuesta.olaNombre"
+              [olaEstadoLabel]="data.propuesta.olaEstadoLabel" />
+            @if (data.propuesta.olaFechaFin) {
+              <span class="small text-muted">
+                Cierra el {{ data.propuesta.olaFechaFin | date: 'dd/MM/yyyy' }}
+              </span>
+            }
+          </div>
+        }
       </div>
       <div class="d-flex flex-column align-items-end gap-2">
         <app-badge-estado [valor]="data.propuesta.estadoPropuesta" />
@@ -51,14 +61,14 @@
           <div class="card-body">
             <dl class="row mb-0 small">
               <dt class="col-5 col-sm-4 text-muted fw-normal">Tipo de situación</dt>
-              <dd class="col-7 col-sm-8">{{ data.propuesta.tipoSituacion ?? '—' }}</dd>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.tipoSituacionLabel ?? '—' }}</dd>
 
               <dt class="col-5 col-sm-4 text-muted fw-normal">¿Qué pasa?</dt>
               <dd class="col-7 col-sm-8">{{ data.propuesta.quePasa }}</dd>
 
               <dt class="col-5 col-sm-4 text-muted fw-normal">Frecuencia</dt>
               <dd class="col-7 col-sm-8">
-                {{ data.propuesta.frecuencia ?? '—' }}
+                {{ data.propuesta.frecuenciaLabel ?? '—' }}
                 @if (data.propuesta.veces) {
                   · {{ data.propuesta.veces }} veces
                 }
@@ -82,7 +92,7 @@
               <dt class="col-5 col-sm-4 text-muted fw-normal">Herramientas</dt>
               <dd class="col-7 col-sm-8">
                 @if (data.propuesta.herramientas.length) {
-                  {{ data.propuesta.herramientas.join(', ') }}
+                  {{ (data.propuesta.herramientasLabel ?? data.propuesta.herramientas).join(', ') }}
                 } @else {
                   —
                 }
@@ -91,17 +101,17 @@
               <dt class="col-5 col-sm-4 text-muted fw-normal">A quién afecta</dt>
               <dd class="col-7 col-sm-8">
                 @if (data.propuesta.afectaciones.length) {
-                  {{ data.propuesta.afectaciones.join(', ') }}
+                  {{ (data.propuesta.afectacionesLabel ?? data.propuesta.afectaciones).join(', ') }}
                 } @else {
                   —
                 }
               </dd>
 
               <dt class="col-5 col-sm-4 text-muted fw-normal">Control legal / calidad</dt>
-              <dd class="col-7 col-sm-8">{{ data.propuesta.control ?? '—' }}</dd>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.controlLabel ?? '—' }}</dd>
 
               <dt class="col-5 col-sm-4 text-muted fw-normal">Camino sugerido</dt>
-              <dd class="col-7 col-sm-8">{{ data.propuesta.caminoSugerido ?? '—' }}</dd>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.caminoSugeridoLabel ?? '—' }}</dd>
 
               <dt class="col-5 col-sm-4 text-muted fw-normal">Camino decidido</dt>
               <dd class="col-7 col-sm-8">
@@ -114,9 +124,9 @@
 
               <dt class="col-5 col-sm-4 text-muted fw-normal">Proceso</dt>
               <dd class="col-7 col-sm-8">
-                {{ data.propuesta.proceso ?? 'Sin clasificar' }}
+                {{ data.propuesta.procesoLabel ?? 'Sin clasificar' }}
                 @if (data.propuesta.tipoProceso) {
-                  <span class="small text-muted">({{ data.propuesta.tipoProceso }})</span>
+                  <span class="small text-muted">({{ data.propuesta.tipoProcesoLabel ?? data.propuesta.tipoProceso }})</span>
                 }
               </dd>
 
@@ -133,12 +143,12 @@
               </dd>
 
               <dt class="col-5 col-sm-4 text-muted fw-normal">Grupo de duplicados</dt>
-              <dd class="col-7 col-sm-8">{{ data.propuesta.grupoDuplicado ?? '—' }}</dd>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.grupoDuplicadoLabel ?? data.propuesta.grupoDuplicado ?? '—' }}</dd>
 
               <dt class="col-5 col-sm-4 text-muted fw-normal">Macroproyecto / proyecto</dt>
               <dd class="col-7 col-sm-8">
                 @if (data.propuesta.categorias.length) {
-                  {{ data.propuesta.categorias.join(', ') }}
+                  {{ (data.propuesta.categoriasLabel ?? data.propuesta.categorias).join(', ') }}
                 } @else {
                   —
                 }

@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { EstadoPropuesta, Propuesta } from '../../../core/models/propuesta.model';
 import { PropuestaService } from '../../../core/services/propuesta.service';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
+import { OlaChipComponent } from '../../../shared/components/ola-chip/ola-chip.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
 import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
@@ -15,8 +16,10 @@ import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-
     FormsModule,
     RouterLink,
     DatePipe,
+    NgTemplateOutlet,
     DecimalPipe,
     BadgeEstadoComponent,
+    OlaChipComponent,
     EstadoVacioComponent,
     TarjetaEstadisticaComponent
   ],
@@ -36,6 +39,8 @@ export class MisPropuestasComponent implements OnInit {
   readonly busqueda = signal('');
   readonly estado = signal<string>('');
   readonly soloAccionRequerida = signal(false);
+  /** Agrupa las filas de la tabla por ola. */
+  readonly agruparPorOla = signal(false);
 
   /** Indicadores del backlog personal (una sola linea de tarjetas). */
   readonly indicadores = computed(() => {
@@ -126,4 +131,32 @@ export class MisPropuestasComponent implements OnInit {
     if (!this.soloAccionRequerida()) return this.propuestas();
     return this.propuestas().filter(p => !!p.accionATomar && p.estadoPropuesta === 'en_progreso');
   }
+
+  /** Filas agrupadas por ola (cuando el usuario activa la agrupación). */
+  readonly gruposPorOla = computed(() => {
+    const items = this.visibles;
+
+    if (!this.agruparPorOla()) {
+      return [];
+    }
+
+    const mapa = new Map<number | null, { id: number | null; nombre: string; propuestas: Propuesta[] }>();
+
+    for (const propuesta of items) {
+      const clave = propuesta.olaId ?? null;
+      const existente = mapa.get(clave);
+
+      if (existente) {
+        existente.propuestas.push(propuesta);
+      } else {
+        mapa.set(clave, {
+          id: clave,
+          nombre: propuesta.olaNombre ?? 'Sin ola asignada',
+          propuestas: [propuesta]
+        });
+      }
+    }
+
+    return Array.from(mapa.values());
+  });
 }

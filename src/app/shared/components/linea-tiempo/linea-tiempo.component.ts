@@ -11,6 +11,11 @@ import { EventoPropuesta } from '../../../core/models/propuesta.model';
 export class LineaTiempoComponent {
   readonly eventos = input<EventoPropuesta[]>([]);
 
+  /** Nombre legible del tipo de evento (lo entrega el catálogo `tipo_evento`). */
+  titulo(evento: EventoPropuesta): string {
+    return evento.tipoEventoLabel ?? evento.tipoEvento;
+  }
+
   icono(evento: EventoPropuesta): string {
     switch (evento.tipoEvento) {
       case 'creacion':

@@ -1,18 +1,21 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
 
-import { CatalogoItem } from '../../core/models/catalogo.model';
+import { AreaOrganizacion, CatalogoItem } from '../../core/models/catalogo.model';
 import {
   AccionMasivaPayload,
   EstadoPropuesta,
   Propuesta,
   ResumenPropuestas
 } from '../../core/models/propuesta.model';
+import { Ola } from '../../core/models/ola.model';
 import { environment } from '../../environments/environment';
 import { CatalogoService } from '../../core/services/catalogo.service';
+import { OlaService } from '../../core/services/ola.service';
 import { FiltrosGuardadosService, FiltroGuardado } from '../../core/services/filtros-guardados.service';
 import { FiltrosUrlService } from '../../core/services/filtros-url.service';
 import { PropuestaService } from '../../core/services/propuesta.service';
@@ -31,6 +34,7 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
   selector: 'app-backlog',
   imports: [
     FormsModule,
+    NgTemplateOutlet,
     RouterLink,
     DatePipe,
     DecimalPipe,
@@ -48,6 +52,8 @@ export class BacklogComponent implements OnInit {
   private readonly catalogoService = inject(CatalogoService);
   private readonly filtrosGuardados = inject(FiltrosGuardadosService);
   private readonly filtrosUrl = inject(FiltrosUrlService);
+  private readonly olaService = inject(OlaService);
+  private temporizadorBusqueda: ReturnType<typeof setTimeout> | null = null;
 
   readonly cargando = signal(true);
   /** Indica que la exportacion CSV esta en curso. */
@@ -73,12 +79,18 @@ export class BacklogComponent implements OnInit {
   readonly desde = signal('');
   readonly hasta = signal('');
   readonly orden = signal<'fecha' | 'horas' | 'criticidad'>('fecha');
+  /** Filtra por ola (id). */
+  readonly olaId = signal<number | null>(null);
+  /** Agrupa las filas de la tabla por ola. */
+  readonly agruparPorOla = signal(false);
+  /** Texto del buscador de la tabla (se aplica con retardo para no saturar la API). */
+  readonly busquedaTabla = signal('');
 
   readonly procesos = signal<CatalogoItem[]>([]);
   readonly caminos = signal<CatalogoItem[]>([]);
   readonly criticidades = signal<CatalogoItem[]>([]);
-  readonly areas = signal<CatalogoItem[]>([]);
-  readonly subareas = signal<CatalogoItem[]>([]);
+  readonly areas = signal<AreaOrganizacion[]>([]);
+  readonly olas = signal<Ola[]>([]);
 
   // ---------------------------------------------------------------- Selección
   readonly seleccionadas = signal<number[]>([]);
@@ -98,16 +110,57 @@ export class BacklogComponent implements OnInit {
     { valor: 'cerrada', texto: 'Cerrada' }
   ];
 
-  /** Subáreas filtradas por el área seleccionada (el catálogo expone `idArea`). */
+  /**
+   * Subáreas de la fuente organizacional externa, filtradas por el área seleccionada.
+   * La relación es jerárquica: cada área trae sus subáreas.
+   */
   readonly subareasVisibles = computed(() => {
     const area = this.area();
-    if (!area) return this.subareas();
+    if (!area) {
+      return this.areas().flatMap(item => item.subareas);
+    }
 
-    const idArea = this.areas().find(item => item.valor === area)?.id;
-    if (!idArea) return this.subareas();
-
-    return this.subareas().filter(item => item.idArea === idArea);
+    return this.areas()
+      .find(item => item.area === area)
+      ?.subareas ?? [];
   });
+
+  /**
+   * Filas de la tabla agrupadas por ola (solo cuando el usuario activa la agrupación).
+   * Las propuestas sin ola se agrupan al final.
+   */
+  readonly gruposPorOla = computed(() => {
+    const items = this.propuestas();
+
+    if (!this.agruparPorOla()) {
+      return [];
+    }
+
+    const mapa = new Map<number | null, { id: number | null; nombre: string; propuestas: Propuesta[] }>();
+
+    for (const propuesta of items) {
+      const clave = propuesta.olaId ?? null;
+      const existente = mapa.get(clave);
+
+      if (existente) {
+        existente.propuestas.push(propuesta);
+      } else {
+        mapa.set(clave, {
+          id: clave,
+          nombre: propuesta.olaNombre ?? 'Sin ola asignada',
+          propuestas: [propuesta]
+        });
+      }
+    }
+
+    return Array.from(mapa.values());
+  });
+
+  /** Etiqueta legible de una ola del catálogo. */
+  protected etiquetaOla(id: number | null): string {
+    if (id === null) return 'Sin ola asignada';
+    return this.olas().find(ola => ola.idOla === id)?.nombre ?? `Ola ${id}`;
+  }
 
   readonly indicadores = computed(() => {
     const resumen = this.resumen();
@@ -188,8 +241,8 @@ export class BacklogComponent implements OnInit {
       this.caminos.set(items.filter(item => item.tipo === 'decidido'))
     );
     this.catalogoService.listar('criticidad').subscribe(items => this.criticidades.set(items));
-    this.catalogoService.listar('area').subscribe(items => this.areas.set(items));
-    this.catalogoService.listar('subarea').subscribe(items => this.subareas.set(items));
+    this.catalogoService.areas().subscribe(items => this.areas.set(items));
+    this.olaService.listar().subscribe(items => this.olas.set(items));
   }
 
   protected cargar(): void {
@@ -211,6 +264,7 @@ export class BacklogComponent implements OnInit {
       desde: this.desde() || null,
       hasta: this.hasta() || null,
       orden: this.orden(),
+      olaId: this.olaId(),
       page: this.page(),
       pageSize: this.pageSize()
     };
@@ -240,6 +294,35 @@ export class BacklogComponent implements OnInit {
     this.cargar();
   }
 
+  /**
+   * Búsqueda en la tabla: se aplica con un retardo corto para no disparar una petición por
+   * cada tecla, y se puede cancelar con la X.
+   */
+  protected buscar(texto: string): void {
+    this.busquedaTabla.set(texto);
+
+    if (this.temporizadorBusqueda) {
+      clearTimeout(this.temporizadorBusqueda);
+    }
+
+    this.temporizadorBusqueda = setTimeout(() => {
+      this.busqueda.set(texto.trim());
+      this.aplicarFiltros();
+    }, 350);
+  }
+
+  /** Limpia la búsqueda de la tabla. */
+  protected limpiarBusqueda(): void {
+    if (this.temporizadorBusqueda) {
+      clearTimeout(this.temporizadorBusqueda);
+      this.temporizadorBusqueda = null;
+    }
+
+    this.busquedaTabla.set('');
+    this.busqueda.set('');
+    this.aplicarFiltros();
+  }
+
   /** Escribe el corte actual en la URL para poder compartirlo y conservarlo al recargar. */
   private sincronizarUrl(): void {
     this.filtrosUrl.escribir({
@@ -255,7 +338,8 @@ export class BacklogComponent implements OnInit {
       orden: this.orden(),
       horasMesMin: this.horasMesMin(),
       horasMesMax: this.horasMesMax(),
-      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true'
+      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
+      olaId: this.olaId()
     });
   }
 
@@ -273,6 +357,7 @@ export class BacklogComponent implements OnInit {
     this.desde.set('');
     this.hasta.set('');
     this.orden.set('fecha');
+    this.olaId.set(null);
     this.aplicarFiltros();
   }
 
@@ -321,6 +406,7 @@ export class BacklogComponent implements OnInit {
     this.horasMesMax.set(filtros.horasMesMax ?? null);
     this.requiereAprobacion.set(
       filtros.requiereAprobacion === undefined ? '' : filtros.requiereAprobacion ? 'true' : 'false');
+    this.olaId.set((filtros['olaId'] as number | undefined) ?? null);
 
     this.aplicarFiltros();
   }
@@ -359,7 +445,8 @@ export class BacklogComponent implements OnInit {
       orden: this.orden(),
       horasMesMin: this.horasMesMin(),
       horasMesMax: this.horasMesMax(),
-      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true'
+      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
+      olaId: this.olaId()
     };
   }
 
@@ -382,7 +469,8 @@ export class BacklogComponent implements OnInit {
       hasta: this.hasta(),
       horasMesMin: this.horasMesMin(),
       horasMesMax: this.horasMesMax(),
-      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true'
+      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
+      olaId: this.olaId()
     }).subscribe({
       next: blob => {
         this.exportando.set(false);

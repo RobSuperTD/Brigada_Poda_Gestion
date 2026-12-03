@@ -7,6 +7,7 @@ import { PerfilService } from '../../../core/services/perfil.service';
 import { PropuestaService } from '../../../core/services/propuesta.service';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { LineaTiempoComponent } from '../../../shared/components/linea-tiempo/linea-tiempo.component';
+import { OlaChipComponent } from '../../../shared/components/ola-chip/ola-chip.component';
 import { PanelClasificacionComponent } from '../../../shared/components/panel-clasificacion/panel-clasificacion.component';
 
 @Component({
@@ -17,6 +18,7 @@ import { PanelClasificacionComponent } from '../../../shared/components/panel-cl
     DecimalPipe,
     BadgeEstadoComponent,
     LineaTiempoComponent,
+    OlaChipComponent,
     PanelClasificacionComponent
   ],
   templateUrl: './detalle-propuesta.component.html',

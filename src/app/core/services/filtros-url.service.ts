@@ -95,6 +95,7 @@ export class FiltrosUrlService {
     }
 
     filtros.grupoDuplicadoId = numerico('grupoDuplicadoId');
+    filtros.olaId = numerico('olaId');
     filtros.horasMesMin = numerico('horasMesMin');
     filtros.horasMesMax = numerico('horasMesMax');
     filtros.requiereAprobacion = logico('requiereAprobacion');
