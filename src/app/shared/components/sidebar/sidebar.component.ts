@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { PerfilService } from '../../../core/services/perfil.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ThemeService } from '../../../core/services/theme.service';
 
 interface ItemMenu {
   ruta: string;
@@ -30,9 +31,13 @@ export class SidebarComponent implements OnInit {
   private readonly perfilService = inject(PerfilService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly themeService = inject(ThemeService);
 
   protected readonly environment = environment;
   protected readonly menu = signal<ItemMenu[]>([]);
+
+  /** Modo del tema activo (claro u oscuro). */
+  protected readonly temaOscuro = this.themeService.isDark;
 
   /** Menu contraido por defecto: solo iconos. */
   protected readonly expandido = signal(false);
@@ -99,5 +104,15 @@ export class SidebarComponent implements OnInit {
   protected cerrarSesion(): void {
     this.authService.cerrarSesion(true);
     this.router.navigate([environment.auth.loginRoute]);
+  }
+
+  /** Alterna entre el tema claro y el oscuro. */
+  protected alternarTema(): void {
+    this.themeService.toggle();
+  }
+
+  /** Imprime la pantalla actual (la hoja de estilos oculta la navegacion al imprimir). */
+  protected imprimir(): void {
+    window.print();
   }
 }

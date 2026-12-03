@@ -11,7 +11,10 @@ import {
   Propuesta,
   ResumenPropuestas
 } from '../../core/models/propuesta.model';
+import { environment } from '../../environments/environment';
 import { CatalogoService } from '../../core/services/catalogo.service';
+import { FiltrosGuardadosService, FiltroGuardado } from '../../core/services/filtros-guardados.service';
+import { FiltrosUrlService } from '../../core/services/filtros-url.service';
 import { PropuestaService } from '../../core/services/propuesta.service';
 import { extraerErrorApi } from '../../core/utils/error-api.util';
 import { BadgeEstadoComponent } from '../../shared/components/badge-estado/badge-estado.component';
@@ -43,8 +46,12 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
 export class BacklogComponent implements OnInit {
   private readonly propuestaService = inject(PropuestaService);
   private readonly catalogoService = inject(CatalogoService);
+  private readonly filtrosGuardados = inject(FiltrosGuardadosService);
+  private readonly filtrosUrl = inject(FiltrosUrlService);
 
   readonly cargando = signal(true);
+  /** Indica que la exportacion CSV esta en curso. */
+  readonly exportando = signal(false);
   readonly propuestas = signal<Propuesta[]>([]);
   readonly resumen = signal<ResumenPropuestas | null>(null);
   readonly total = signal(0);
@@ -147,7 +154,32 @@ export class BacklogComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargarCatalogos();
+    this.restaurarFiltrosDeUrl();
     this.cargar();
+  }
+
+  /**
+   * Restaura el corte de trabajo que viene en la URL (un enlace compartido con filtros).
+   */
+  private restaurarFiltrosDeUrl(): void {
+    const filtros = this.filtrosUrl.filtros();
+
+    if (filtros.busqueda !== undefined) this.busqueda.set(filtros.busqueda ?? '');
+    if (filtros.estado !== undefined) this.estado.set(filtros.estado ?? '');
+    if (filtros.caminoDecidido !== undefined) this.caminoDecidido.set(filtros.caminoDecidido ?? '');
+    if (filtros.criticidad !== undefined) this.criticidad.set(filtros.criticidad ?? '');
+    if (filtros.proceso !== undefined) this.proceso.set(filtros.proceso ?? '');
+    if (filtros.area !== undefined) this.area.set(filtros.area ?? '');
+    if (filtros.subarea !== undefined) this.subarea.set(filtros.subarea ?? '');
+    if (filtros.desde !== undefined) this.desde.set(filtros.desde ?? '');
+    if (filtros.hasta !== undefined) this.hasta.set(filtros.hasta ?? '');
+    if (filtros.orden !== undefined) this.orden.set(filtros.orden);
+    if (filtros.horasMesMin !== undefined) this.horasMesMin.set(filtros.horasMesMin);
+    if (filtros.horasMesMax !== undefined) this.horasMesMax.set(filtros.horasMesMax);
+
+    if (filtros.requiereAprobacion !== undefined) {
+      this.requiereAprobacion.set(filtros.requiereAprobacion ? 'true' : 'false');
+    }
   }
 
   private cargarCatalogos(): void {
@@ -204,7 +236,27 @@ export class BacklogComponent implements OnInit {
 
   protected aplicarFiltros(): void {
     this.page.set(1);
+    this.sincronizarUrl();
     this.cargar();
+  }
+
+  /** Escribe el corte actual en la URL para poder compartirlo y conservarlo al recargar. */
+  private sincronizarUrl(): void {
+    this.filtrosUrl.escribir({
+      busqueda: this.busqueda(),
+      estado: this.estado(),
+      caminoDecidido: this.caminoDecidido(),
+      criticidad: this.criticidad(),
+      proceso: this.proceso(),
+      area: this.area(),
+      subarea: this.subarea(),
+      desde: this.desde(),
+      hasta: this.hasta(),
+      orden: this.orden(),
+      horasMesMin: this.horasMesMin(),
+      horasMesMax: this.horasMesMax(),
+      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true'
+    });
   }
 
   protected limpiarFiltros(): void {
@@ -222,6 +274,137 @@ export class BacklogComponent implements OnInit {
     this.hasta.set('');
     this.orden.set('fecha');
     this.aplicarFiltros();
+  }
+
+  // ---------------------------------------------------------------- Filtros guardados
+
+  /** Filtros guardados del usuario para el alcance del backlog. */
+  protected get guardados(): FiltroGuardado[] {
+    return this.filtrosGuardados.porAlcance('backlog');
+  }
+
+  /** Guarda el corte actual con un nombre. */
+  protected async guardarFiltro(): Promise<void> {
+    const { value: nombre } = await Swal.fire({
+      title: 'Guardar este filtro',
+      input: 'text',
+      inputPlaceholder: 'Ej.: Pendientes de alta criticidad',
+      showCancelButton: true,
+      confirmButtonText: 'Guardar',
+      cancelButtonText: 'Cancelar',
+      inputValidator: valor => (!valor || !valor.trim()) ? 'Escribe un nombre.' : undefined
+    });
+
+    if (!nombre || !nombre.trim()) {
+      return;
+    }
+
+    this.filtrosGuardados.guardar(nombre, 'backlog', this.filtrosActuales());
+    this.notificar('exito', 'Filtro guardado');
+  }
+
+  /** Aplica un filtro guardado. */
+  protected aplicarFiltroGuardado(guardado: FiltroGuardado): void {
+    const filtros = guardado.filtros;
+
+    this.busqueda.set(filtros.busqueda ?? '');
+    this.estado.set(filtros.estado ?? '');
+    this.caminoDecidido.set(filtros.caminoDecidido ?? '');
+    this.criticidad.set(filtros.criticidad ?? '');
+    this.proceso.set(filtros.proceso ?? '');
+    this.area.set(filtros.area ?? '');
+    this.subarea.set(filtros.subarea ?? '');
+    this.desde.set(filtros.desde ?? '');
+    this.hasta.set(filtros.hasta ?? '');
+    this.orden.set(filtros.orden ?? 'fecha');
+    this.horasMesMin.set(filtros.horasMesMin ?? null);
+    this.horasMesMax.set(filtros.horasMesMax ?? null);
+    this.requiereAprobacion.set(
+      filtros.requiereAprobacion === undefined ? '' : filtros.requiereAprobacion ? 'true' : 'false');
+
+    this.aplicarFiltros();
+  }
+
+  /** Elimina un filtro guardado. */
+  protected async eliminarFiltroGuardado(guardado: FiltroGuardado): Promise<void> {
+    const confirmacion = await Swal.fire({
+      title: `¿Eliminar el filtro «${guardado.nombre}»?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Eliminar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true
+    });
+
+    if (!confirmacion.isConfirmed) {
+      return;
+    }
+
+    this.filtrosGuardados.eliminar(guardado.id);
+    this.notificar('exito', 'Filtro eliminado');
+  }
+
+  /** Filtros actuales, en el formato que se guarda. */
+  private filtrosActuales(): Record<string, unknown> {
+    return {
+      busqueda: this.busqueda(),
+      estado: this.estado(),
+      caminoDecidido: this.caminoDecidido(),
+      criticidad: this.criticidad(),
+      proceso: this.proceso(),
+      area: this.area(),
+      subarea: this.subarea(),
+      desde: this.desde(),
+      hasta: this.hasta(),
+      orden: this.orden(),
+      horasMesMin: this.horasMesMin(),
+      horasMesMax: this.horasMesMax(),
+      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true'
+    };
+  }
+
+  // ---------------------------------------------------------------- Exportacion
+
+  /** Descarga el backlog filtrado en CSV. */
+  protected exportar(): void {
+    this.exportando.set(true);
+
+    this.propuestaService.exportarCsv({
+      alcance: 'backlog',
+      estado: this.estado(),
+      busqueda: this.busqueda(),
+      caminoDecidido: this.caminoDecidido(),
+      criticidad: this.criticidad(),
+      proceso: this.proceso(),
+      area: this.area(),
+      subarea: this.subarea(),
+      desde: this.desde(),
+      hasta: this.hasta(),
+      horasMesMin: this.horasMesMin(),
+      horasMesMax: this.horasMesMax(),
+      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true'
+    }).subscribe({
+      next: blob => {
+        this.exportando.set(false);
+        this.descargarBlob(blob, `backlog-propodas-${new Date().toISOString().slice(0, 10)}.csv`);
+      },
+      error: error => {
+        this.exportando.set(false);
+        this.notificar('error', extraerErrorApi(error).mensaje);
+      }
+    });
+  }
+
+  /** Guarda el archivo en el disco del usuario. */
+  private descargarBlob(blob: Blob, nombreArchivo: string): void {
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombreArchivo;
+    document.body.appendChild(enlace);
+    enlace.click();
+    document.body.removeChild(enlace);
+    URL.revokeObjectURL(url);
   }
 
   protected cambiarPagina(pagina: number): void {

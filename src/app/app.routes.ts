@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/guards/auth.guard';
+import { rolGuard } from './core/guards/rol.guard';
 
 export const routes: Routes = [
   {
@@ -33,18 +34,21 @@ export const routes: Routes = [
   {
     path: 'backlog',
     loadComponent: () => import('./features/backlog/backlog.component').then(m => m.BacklogComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, rolGuard],
+    data: { rol: 'comite' }
   },
   {
     path: 'olas',
     loadComponent: () => import('./features/olas/olas.component').then(m => m.OlasComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, rolGuard],
+    data: { rol: 'comite' }
   },
   {
     path: 'aprobaciones',
     loadComponent: () =>
       import('./features/aprobaciones/aprobaciones.component').then(m => m.AprobacionesComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, rolGuard],
+    data: { rol: 'jefe' }
   },
   {
     path: 'bi',

@@ -106,6 +106,16 @@ export class PropuestaService {
     return this.http.get<SolicitudAprobacionPendiente[]>(`${this.baseUrl}/propuestas/aprobaciones/pendientes`);
   }
 
+  /** Exporta el backlog filtrado en CSV (el mismo corte que el listado). */
+  exportarCsv(filtro: FiltroPropuestas): Observable<Blob> {
+    const params = this.construirParams(filtro, false);
+
+    return this.http.get(`${this.baseUrl}/propuestas/exportar`, {
+      params,
+      responseType: 'blob'
+    });
+  }
+
   private construirParams(filtro: FiltroPropuestas, incluirPaginacion = true): HttpParams {
     let params = new HttpParams();
 

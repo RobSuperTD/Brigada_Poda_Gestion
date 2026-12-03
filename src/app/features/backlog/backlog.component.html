@@ -4,9 +4,22 @@
       <h1 class="page-title mb-1">Backlog de propuestas</h1>
       <p class="page-subtitle mb-0">{{ total() }} propuestas registradas por toda la organización</p>
     </div>
-    <a routerLink="/propuesta/nueva" class="btn btn-primary">
-      <i class="bi bi-plus-lg me-1"></i>Nueva propuesta
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-outline-secondary" (click)="exportar()" [disabled]="exportando()">
+        @if (exportando()) {
+          <span class="spinner spinner-sm me-1" aria-hidden="true"></span>
+        } @else {
+          <i class="bi bi-download me-1"></i>
+        }
+        Exportar CSV
+      </button>
+      <button type="button" class="btn btn-outline-secondary" (click)="guardarFiltro()">
+        <i class="bi bi-bookmark me-1"></i>Guardar filtro
+      </button>
+      <a routerLink="/propuesta/nueva" class="btn btn-primary">
+        <i class="bi bi-plus-lg me-1"></i>Nueva propuesta
+      </a>
+    </div>
   </header>
 
   <div class="row g-3 mb-4">
@@ -138,6 +151,27 @@
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="limpiarFiltros()">Limpiar</button>
         </div>
       </div>
+
+      @if (guardados.length > 0) {
+        <div class="mt-3 pt-3 border-top">
+          <span class="form-label small mb-2 d-block">Filtros guardados</span>
+          <div class="d-flex flex-wrap gap-2">
+            @for (guardado of guardados; track guardado.id) {
+              <span class="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none"
+                        (click)="aplicarFiltroGuardado(guardado)">
+                  {{ guardado.nombre }}
+                </button>
+                <button type="button" class="btn btn-sm btn-link p-0 text-danger"
+                        aria-label="Eliminar filtro guardado"
+                        (click)="eliminarFiltroGuardado(guardado)">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </span>
+            }
+          </div>
+        </div>
+      }
     </div>
   </div>
 

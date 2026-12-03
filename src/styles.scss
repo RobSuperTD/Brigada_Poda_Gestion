@@ -920,3 +920,84 @@ app-sidebar.contraido {
     flex: 0 0 auto;
   }
 }
+
+/* ==========================================================================
+   Impresion: se imprime el contenido, no la navegacion
+   ========================================================================== */
+@media print {
+  /* Se fuerza el tema claro: una impresora no entiende el tema oscuro. */
+  :root,
+  [data-theme="dark"],
+  [data-bs-theme="dark"] {
+    color-scheme: light;
+    --bg-primary: #ffffff;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #f4f4f5;
+    --text-primary: #111827;
+    --text-body: #1f2937;
+    --border-color: #d1d5db;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  app-sidebar,
+  .location-bar,
+  .no-print,
+  .barra-masiva,
+  .paginador,
+  .filtros-panel {
+    display: none !important;
+  }
+
+  .app-content {
+    padding: 0 !important;
+  }
+
+  .card,
+  .table,
+  tr {
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .table {
+    font-size: 0.8rem;
+  }
+
+  a[href]::after {
+    content: "";
+  }
+}
+
+/* ==========================================================================
+   Accesibilidad: foco visible en toda la aplicacion (contraste AA)
+   ========================================================================== */
+:focus-visible {
+  outline: 3px solid var(--primary-600);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.visually-hidden-focusable:not(:focus):not(:focus-within) {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Se respeta la preferencia del sistema de reducir el movimiento. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
