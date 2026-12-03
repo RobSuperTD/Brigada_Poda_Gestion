@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import Swal from 'sweetalert2';
@@ -206,21 +206,25 @@ export class PanelClasificacionComponent {
    * Se reejecuta cuando llegan los catálogos o cambia la propuesta.
    */
   private sincronizarFormulario(): void {
-    const propuesta = this.propuesta();
-    const categorias = propuesta.categorias ?? [];
+    // Las lecturas de los catalogos no se rastrean (untracked): si se rastrearan, cada vez
+    // que se crea o renombra un grupo de duplicados se perderia lo que el usuario eligio.
+    untracked(() => {
+      const propuesta = this.propuesta();
+      const categorias = propuesta.categorias ?? [];
 
-    this.formulario.set({
-      procesoId: this.procesos().find(item => item.valor === propuesta.proceso)?.id ?? null,
-      caminoDecididoId: this.caminosDecididos().find(item => item.valor === propuesta.caminoDecidido)?.id ?? null,
-      criticidadId: this.criticidades().find(item => item.valor === propuesta.criticidad)?.id ?? null,
-      puntajeCriticidad: propuesta.puntajeCriticidad ?? null,
-      grupoDuplicadoId:
-        this.gruposDuplicado().find(item => item.codigo === propuesta.grupoDuplicado)?.idGrupoDuplicado ?? null,
-      macroproyectoId: this.macroproyectos().find(item => categorias.includes(item.valor))?.id ?? null,
-      proyectoOrganizacionalId:
-        this.proyectosOrganizacionales().find(item => categorias.includes(item.valor))?.id ?? null,
-      responsable: propuesta.responsable ?? '',
-      analisisInformacion: propuesta.analisisInformacion ?? ''
+      this.formulario.set({
+        procesoId: this.procesos().find(item => item.valor === propuesta.proceso)?.id ?? null,
+        caminoDecididoId: this.caminosDecididos().find(item => item.valor === propuesta.caminoDecidido)?.id ?? null,
+        criticidadId: this.criticidades().find(item => item.valor === propuesta.criticidad)?.id ?? null,
+        puntajeCriticidad: propuesta.puntajeCriticidad ?? null,
+        grupoDuplicadoId:
+          this.gruposDuplicado().find(item => item.codigo === propuesta.grupoDuplicado)?.idGrupoDuplicado ?? null,
+        macroproyectoId: this.macroproyectos().find(item => categorias.includes(item.valor))?.id ?? null,
+        proyectoOrganizacionalId:
+          this.proyectosOrganizacionales().find(item => categorias.includes(item.valor))?.id ?? null,
+        responsable: propuesta.responsable ?? '',
+        analisisInformacion: propuesta.analisisInformacion ?? ''
+      });
     });
   }
 
