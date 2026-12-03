@@ -1041,12 +1041,39 @@ app-sidebar.contraido {
 
 .tabla-backlog th,
 .tabla-backlog td {
-  padding: 0.55rem 0.5rem;
+  padding: 0.85rem 0.6rem;
+  vertical-align: middle;
+}
+
+.tabla-backlog thead th {
+  position: relative;
+  vertical-align: bottom;
+  white-space: nowrap;
 }
 
 .tabla-backlog .celda-acciones {
   width: 1%;
   white-space: nowrap;
+}
+
+/* Las acciones se reparten en una rejilla de dos filas: la fila de la propuesta queda
+   mas alta y el resto de columnas gana espacio. */
+.acciones-celda {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  min-width: 9.5rem;
+}
+
+.acciones-celda .btn {
+  --bs-btn-padding-y: 0.2rem;
+  --bs-btn-padding-x: 0.35rem;
+  --bs-btn-font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.acciones-celda .dropdown-menu {
+  z-index: 40;
 }
 
 .tabla-backlog .celda-texto {
@@ -1530,6 +1557,48 @@ app-sidebar.contraido .sidebar-texto {
   background: rgba(242, 183, 5, 0.16);
   color: var(--accent-300);
   border-color: rgba(242, 183, 5, 0.35);
+}
+
+/* ==========================================================================
+   Modales con formulario (estilo unificado, el de «Editar ola»)
+   ========================================================================== */
+.modal-dialog-centered .modal-content {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  background: var(--bg-primary);
+  color: var(--text-body);
+}
+
+.modal-dialog-centered .modal-header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0.85rem 1.1rem;
+}
+
+.modal-dialog-centered .modal-title {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.modal-dialog-centered .modal-body {
+  padding: 1.1rem;
+}
+
+.modal-dialog-centered .modal-footer {
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  padding: 0.75rem 1.1rem;
+}
+
+.modal-dialog-centered .modal-body .form-label {
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin-bottom: 0.2rem;
+}
+
+.modal-dialog-centered .modal-body .form-text {
+  font-size: 0.78rem;
 }
 
 /* ==========================================================================

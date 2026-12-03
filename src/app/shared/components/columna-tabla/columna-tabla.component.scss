@@ -1,0 +1,141 @@
+.columna-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.columna-titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: default;
+
+  i {
+    font-size: 0.7rem;
+    opacity: 0.55;
+  }
+}
+
+.columna-ordenable .columna-titulo {
+  cursor: pointer;
+
+  &:hover {
+    color: var(--primary-600);
+
+    i {
+      opacity: 1;
+    }
+  }
+}
+
+.columna-filtro {
+  position: relative;
+  background: none;
+  border: 0;
+  padding: 0.1rem 0.15rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  line-height: 1;
+
+  &:hover {
+    color: var(--primary-600);
+  }
+}
+
+.columna-filtro-activo {
+  color: var(--primary-600);
+
+  .columna-filtro-marca {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-500);
+  }
+}
+
+.columna-panel {
+  position: absolute;
+  z-index: 30;
+  top: 100%;
+  left: 0;
+  min-width: 230px;
+  max-width: 320px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 0.5rem;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+
+.columna-panel-filtros {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.columna-panel-grupo {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding: 0.35rem 0.4rem 0.15rem;
+}
+
+.columna-panel-opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.4rem;
+  font-size: 0.82rem;
+  text-align: left;
+  color: var(--text-primary);
+
+  &:hover {
+    background: var(--bg-tertiary);
+  }
+}
+
+.opcion-activa {
+  background: var(--primary-50);
+  font-weight: 600;
+}
+
+.columna-panel-rango {
+  border-top: 1px solid var(--border-color);
+  margin-top: 0.4rem;
+  padding-top: 0.5rem;
+}
+
+.columna-panel-limpiar {
+  width: 100%;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border-color);
+  margin-top: 0.4rem;
+  padding: 0.4rem 0.2rem 0.1rem;
+  font-size: 0.78rem;
+  color: var(--danger-dark);
+  text-align: left;
+
+  &:hover {
+    color: var(--danger);
+  }
+}

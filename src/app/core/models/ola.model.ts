@@ -1,6 +1,8 @@
 export interface PoblacionFoco {
   tipo: 'area' | 'subarea' | 'nivel' | 'miembro_comite';
   valor: string;
+  tipoLabel?: string | null;
+  valorLabel?: string | null;
 }
 
 export interface Ola {
@@ -10,6 +12,7 @@ export interface Ola {
   fechaInicio: string;
   fechaFin: string;
   estado: 'programada' | 'activa' | 'cerrada';
+  estadoLabel?: string | null;
   fechaCierre?: string | null;
   cantidadPropuestas: number;
   poblacionFoco: PoblacionFoco[];

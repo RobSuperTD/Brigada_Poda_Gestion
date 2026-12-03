@@ -1,17 +1,17 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import Swal from 'sweetalert2';
 
-import { CatalogoItem } from '../../core/models/catalogo.model';
 import {
   PropuestaJefe,
   SolicitudAprobacionPendiente
 } from '../../core/models/propuesta.model';
-import { CatalogoService } from '../../core/services/catalogo.service';
 import { PropuestaService } from '../../core/services/propuesta.service';
+import { TablaPropuestasService } from '../../core/services/tabla-propuestas.service';
 import { extraerErrorApi } from '../../core/utils/error-api.util';
-import { BadgeEstadoComponent } from '../../shared/components/badge-estado/badge-estado.component';
+import { BadgeValorComponent } from '../../shared/components/badge-valor/badge-valor.component';
+import { ColumnaTablaComponent, DireccionOrden, OpcionFiltro } from '../../shared/components/columna-tabla/columna-tabla.component';
 import { OlaChipComponent } from '../../shared/components/ola-chip/ola-chip.component';
 import { EstadoVacioComponent } from '../../shared/components/estado-vacio/estado-vacio.component';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
@@ -22,10 +22,13 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
  */
 @Component({
   selector: 'app-aprobaciones',
+  providers: [TablaPropuestasService],
   imports: [
     FormsModule,
     DecimalPipe,
-    BadgeEstadoComponent,
+    NgTemplateOutlet,
+    BadgeValorComponent,
+    ColumnaTablaComponent,
     OlaChipComponent,
     EstadoVacioComponent,
     TarjetaEstadisticaComponent
@@ -36,7 +39,8 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
 })
 export class AprobacionesComponent implements OnInit {
   private readonly propuestaService = inject(PropuestaService);
-  private readonly catalogoService = inject(CatalogoService);
+  private readonly tabla = inject(TablaPropuestasService);
+  private temporizadorBusqueda: ReturnType<typeof setTimeout> | null = null;
 
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
@@ -46,20 +50,46 @@ export class AprobacionesComponent implements OnInit {
   /** Solicitudes de aprobación abiertas dirigidas a este jefe. */
   readonly pendientes = signal<SolicitudAprobacionPendiente[]>([]);
 
-  readonly filtroEstado = signal<string>('');
-  readonly filtroCriticidad = signal<string>('');
-  readonly busqueda = signal<string>('');
+  /** Texto del buscador (se aplica con retardo). */
+  readonly busquedaTabla = signal('');
   /** Agrupa las filas de la tabla por ola. */
   readonly agruparPorOla = signal(false);
 
-  readonly criticidades = signal<CatalogoItem[]>([]);
-  readonly estados = [
-    { valor: 'nueva', texto: 'Nueva' },
-    { valor: 'revisada', texto: 'Revisada' },
-    { valor: 'en_progreso', texto: 'En progreso' },
-    { valor: 'ejecutada', texto: 'Ejecutada' },
-    { valor: 'cerrada', texto: 'Cerrada' }
-  ];
+  protected readonly orden = this.tabla.orden;
+  protected readonly direccion = this.tabla.direccion;
+
+  /** Opciones del filtro de la columna «Estado». */
+  protected readonly opcionesEstado = computed<OpcionFiltro[]>(() =>
+    this.tabla.estados().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `estado-${item.valor}`,
+      clave: 'estado'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Criticidad». */
+  protected readonly opcionesCriticidad = computed<OpcionFiltro[]>(() =>
+    this.tabla.criticidades().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `criticidad-${item.valor}`,
+      clave: 'criticidad'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Ola». */
+  protected readonly opcionesOla = computed<OpcionFiltro[]>(() =>
+    this.tabla.olas().map(ola => ({
+      valor: ola.idOla,
+      label: ola.nombre,
+      clave: 'olaId'
+    }))
+  );
+
+  protected readonly estadoFiltro = computed(() => this.tabla.estado() || null);
+  protected readonly criticidadFiltro = computed(() => this.tabla.criticidad() || null);
+  protected readonly olaFiltro = computed(() => this.tabla.olaId());
 
   /** Propuesta seleccionada para decidir. */
   readonly enDecision = signal<PropuestaJefe | null>(null);
@@ -139,22 +169,17 @@ export class AprobacionesComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.tabla.cargarCatalogos();
     this.cargar();
-    this.catalogoService.listar('criticidad').subscribe(items => this.criticidades.set(items));
   }
 
   protected cargar(): void {
     this.cargando.set(true);
     this.error.set(null);
 
-    this.propuestaService.listarEquipo({
-      alcance: 'equipo',
-      estado: this.filtroEstado() || null,
-      criticidad: this.filtroCriticidad() || null,
-      busqueda: this.busqueda() || null,
-      page: 1,
-      pageSize: 100
-    }).subscribe({
+    const filtro = this.tabla.construirFiltro('equipo', 1, 100);
+
+    this.propuestaService.listarEquipo(filtro).subscribe({
       next: respuesta => {
         this.equipo.set(respuesta.items);
         this.cargando.set(false);
@@ -172,6 +197,51 @@ export class AprobacionesComponent implements OnInit {
   }
 
   protected aplicarFiltros(): void {
+    this.cargar();
+  }
+
+  /** Cambia el orden de la tabla (clic en el encabezado). */
+  protected ordenar(evento: { columna: string; direccion: DireccionOrden }): void {
+    this.tabla.aplicarOrden(evento.columna, evento.direccion);
+    this.cargar();
+  }
+
+  /** Aplica el filtro elegido en el desplegable de una columna. */
+  protected filtrar(evento: { clave: string; valor: string | number | boolean | null }): void {
+    this.tabla.aplicarFiltro(evento.clave, evento.valor);
+    this.cargar();
+  }
+
+  /** Búsqueda con retardo para no disparar una petición por cada tecla. */
+  protected buscar(texto: string): void {
+    this.busquedaTabla.set(texto);
+
+    if (this.temporizadorBusqueda) {
+      clearTimeout(this.temporizadorBusqueda);
+    }
+
+    this.temporizadorBusqueda = setTimeout(() => {
+      this.tabla.busqueda.set(texto.trim());
+      this.cargar();
+    }, 350);
+  }
+
+  /** Limpia la búsqueda de la tabla. */
+  protected limpiarBusqueda(): void {
+    if (this.temporizadorBusqueda) {
+      clearTimeout(this.temporizadorBusqueda);
+      this.temporizadorBusqueda = null;
+    }
+
+    this.busquedaTabla.set('');
+    this.tabla.busqueda.set('');
+    this.cargar();
+  }
+
+  /** Quita todos los filtros y el orden aplicados. */
+  protected limpiarFiltros(): void {
+    this.tabla.limpiarTodo();
+    this.busquedaTabla.set('');
     this.cargar();
   }
 

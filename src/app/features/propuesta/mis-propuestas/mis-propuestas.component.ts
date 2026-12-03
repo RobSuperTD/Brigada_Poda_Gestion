@@ -3,24 +3,28 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { EstadoPropuesta, Propuesta } from '../../../core/models/propuesta.model';
+import { Propuesta } from '../../../core/models/propuesta.model';
 import { PropuestaService } from '../../../core/services/propuesta.service';
-import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
-import { OlaChipComponent } from '../../../shared/components/ola-chip/ola-chip.component';
+import { TablaPropuestasService } from '../../../core/services/tabla-propuestas.service';
+import { BadgeValorComponent } from '../../../shared/components/badge-valor/badge-valor.component';
+import { ColumnaTablaComponent, DireccionOrden, OpcionFiltro } from '../../../shared/components/columna-tabla/columna-tabla.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
+import { OlaChipComponent } from '../../../shared/components/ola-chip/ola-chip.component';
 import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
 @Component({
   selector: 'app-mis-propuestas',
+  providers: [TablaPropuestasService],
   imports: [
     FormsModule,
     RouterLink,
     DatePipe,
     NgTemplateOutlet,
     DecimalPipe,
-    BadgeEstadoComponent,
-    OlaChipComponent,
+    BadgeValorComponent,
+    ColumnaTablaComponent,
     EstadoVacioComponent,
+    OlaChipComponent,
     TarjetaEstadisticaComponent
   ],
   templateUrl: './mis-propuestas.component.html',
@@ -29,6 +33,8 @@ import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-
 })
 export class MisPropuestasComponent implements OnInit {
   private readonly propuestaService = inject(PropuestaService);
+  private readonly tabla = inject(TablaPropuestasService);
+  private temporizadorBusqueda: ReturnType<typeof setTimeout> | null = null;
 
   readonly cargando = signal(true);
   readonly propuestas = signal<Propuesta[]>([]);
@@ -36,11 +42,13 @@ export class MisPropuestasComponent implements OnInit {
   readonly page = signal(1);
   readonly pageSize = signal(10);
 
-  readonly busqueda = signal('');
-  readonly estado = signal<string>('');
-  readonly soloAccionRequerida = signal(false);
+  /** Texto del buscador (se aplica con retardo). */
+  readonly busquedaTabla = signal('');
   /** Agrupa las filas de la tabla por ola. */
   readonly agruparPorOla = signal(false);
+
+  protected readonly orden = this.tabla.orden;
+  protected readonly direccion = this.tabla.direccion;
 
   /** Indicadores del backlog personal (una sola linea de tarjetas). */
   readonly indicadores = computed(() => {
@@ -71,37 +79,64 @@ export class MisPropuestasComponent implements OnInit {
     ];
   });
 
-  readonly estados: { valor: EstadoPropuesta; texto: string }[] = [
-    { valor: 'nueva', texto: 'Nueva' },
-    { valor: 'revisada', texto: 'Revisada' },
-    { valor: 'en_progreso', texto: 'En progreso' },
-    { valor: 'ejecutada', texto: 'Ejecutada' },
-    { valor: 'cerrada', texto: 'Cerrada' }
-  ];
+  // ---------------------------------------------------------------- Filtros por columna
+
+  protected readonly opcionesEstado = computed<OpcionFiltro[]>(() =>
+    this.tabla.estados().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `estado-${item.valor}`,
+      clave: 'estado'
+    }))
+  );
+
+  protected readonly opcionesOla = computed<OpcionFiltro[]>(() =>
+    this.tabla.olas().map(ola => ({
+      valor: ola.idOla,
+      label: ola.nombre,
+      clave: 'olaId'
+    }))
+  );
+
+  protected readonly opcionesCamino = computed<OpcionFiltro[]>(() =>
+    this.tabla.caminos().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `camino-${item.valor}`,
+      clave: 'caminoDecidido'
+    }))
+  );
+
+  protected readonly estadoFiltro = computed(() => this.tabla.estado() || null);
+  protected readonly caminoFiltro = computed(() => this.tabla.caminoDecidido() || null);
+  protected readonly olaFiltro = computed(() => this.tabla.olaId());
+  protected readonly rangoHoras = computed(() => ({
+    min: this.tabla.horasMesMin(),
+    max: this.tabla.horasMesMax()
+  }));
+  protected readonly rangoFechas = computed(() => ({
+    desde: this.tabla.desde(),
+    hasta: this.tabla.hasta()
+  }));
 
   ngOnInit(): void {
+    this.tabla.cargarCatalogos();
     this.cargar();
   }
 
   protected cargar(): void {
     this.cargando.set(true);
 
-    this.propuestaService
-      .listar({
-        alcance: 'mio',
-        estado: this.estado() || null,
-        busqueda: this.busqueda() || null,
-        page: this.page(),
-        pageSize: this.pageSize()
-      })
-      .subscribe({
-        next: respuesta => {
-          this.propuestas.set(respuesta.items);
-          this.total.set(respuesta.total);
-          this.cargando.set(false);
-        },
-        error: () => this.cargando.set(false)
-      });
+    const filtro = this.tabla.construirFiltro('mio', this.page(), this.pageSize());
+
+    this.propuestaService.listar(filtro).subscribe({
+      next: respuesta => {
+        this.propuestas.set(respuesta.items);
+        this.total.set(respuesta.total);
+        this.cargando.set(false);
+      },
+      error: () => this.cargando.set(false)
+    });
   }
 
   protected aplicarFiltros(): void {
@@ -109,10 +144,53 @@ export class MisPropuestasComponent implements OnInit {
     this.cargar();
   }
 
+  protected ordenar(evento: { columna: string; direccion: DireccionOrden }): void {
+    this.tabla.aplicarOrden(evento.columna, evento.direccion);
+    this.aplicarFiltros();
+  }
+
+  protected filtrar(evento: { clave: string; valor: string | number | boolean | null }): void {
+    this.tabla.aplicarFiltro(evento.clave, evento.valor);
+    this.aplicarFiltros();
+  }
+
+  protected aplicarRangoHoras(rango: { min: number | null; max: number | null }): void {
+    this.tabla.aplicarRangoHoras(rango);
+    this.aplicarFiltros();
+  }
+
+  protected aplicarRangoFechas(rango: { desde: string; hasta: string }): void {
+    this.tabla.aplicarRangoFechas(rango);
+    this.aplicarFiltros();
+  }
+
+  protected buscar(texto: string): void {
+    this.busquedaTabla.set(texto);
+
+    if (this.temporizadorBusqueda) {
+      clearTimeout(this.temporizadorBusqueda);
+    }
+
+    this.temporizadorBusqueda = setTimeout(() => {
+      this.tabla.busqueda.set(texto.trim());
+      this.aplicarFiltros();
+    }, 350);
+  }
+
+  protected limpiarBusqueda(): void {
+    if (this.temporizadorBusqueda) {
+      clearTimeout(this.temporizadorBusqueda);
+      this.temporizadorBusqueda = null;
+    }
+
+    this.busquedaTabla.set('');
+    this.tabla.busqueda.set('');
+    this.aplicarFiltros();
+  }
+
   protected limpiarFiltros(): void {
-    this.busqueda.set('');
-    this.estado.set('');
-    this.soloAccionRequerida.set(false);
+    this.tabla.limpiarTodo();
+    this.busquedaTabla.set('');
     this.aplicarFiltros();
   }
 
@@ -128,8 +206,7 @@ export class MisPropuestasComponent implements OnInit {
   }
 
   protected get visibles(): Propuesta[] {
-    if (!this.soloAccionRequerida()) return this.propuestas();
-    return this.propuestas().filter(p => !!p.accionATomar && p.estadoPropuesta === 'en_progreso');
+    return this.propuestas();
   }
 
   /** Filas agrupadas por ola (cuando el usuario activa la agrupación). */

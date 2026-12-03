@@ -1,0 +1,230 @@
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+/** Opción de un filtro de columna. */
+export interface OpcionFiltro {
+  valor: string | number | boolean | null;
+  label: string;
+  /** Clase del badge con el que se pinta la opción (p. ej. `estado-nueva`). */
+  badge?: string | null;
+  /** Título del grupo al que pertenece la opción (se agrupan en el desplegable). */
+  grupo?: string | null;
+  /**
+   * Clave del filtro que activa la opción. Por defecto es el nombre de la columna,
+   * pero un mismo desplegable puede agrupar filtros distintos (p. ej. área y subárea).
+   */
+  clave?: string | null;
+}
+
+/** Dirección de orden de una columna. */
+export type DireccionOrden = 'asc' | 'desc' | null;
+
+/**
+ * Encabezado de columna de una tabla de propuestas.
+ *
+ * - Al pulsar el título se alterna el orden: ascendente, descendente y sin orden.
+ * - El icono de filtro abre un desplegable con las opciones del catálogo (pintadas como
+ *   badge cuando corresponde) y, si la columna lo necesita, los rangos de horas o de fechas.
+ */
+@Component({
+  selector: 'th[appColumna]',
+  imports: [FormsModule],
+  templateUrl: './columna-tabla.component.html',
+  styleUrl: './columna-tabla.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.columna-ordenable]': 'columna()',
+    '[class.columna-texto-izquierda]': 'alineado() === "izquierda"',
+    '[class.columna-texto-centro]': 'alineado() === "centro"',
+    '[class.columna-texto-derecha]': 'alineado() === "derecha"'
+  }
+})
+export class ColumnaTablaComponent {
+  /** Título de la columna. */
+  readonly titulo = input.required<string>();
+
+  /** Clave de ordenamiento de la columna (vacío = no ordenable). */
+  readonly columna = input<string | null>(null);
+
+  /** Columna por la que se está ordenando ahora mismo. */
+  readonly orden = input<string | null>(null);
+
+  /** Dirección del orden actual. */
+  readonly direccion = input<DireccionOrden>(null);
+
+  /** Alineación del contenido de la columna. */
+  readonly alineado = input<'izquierda' | 'centro' | 'derecha'>('izquierda');
+
+  /** Opciones del filtro de la columna. */
+  readonly opciones = input<OpcionFiltro[]>([]);
+
+  /** Valor filtrado actualmente en la columna (para marcar la opción activa). */
+  readonly valorFiltro = input<string | number | boolean | null>(null);
+
+  /** Tipo de rango que incluye el desplegable: horas o fechas. */
+  readonly tipoRango = input<'horas' | 'fechas' | null>(null);
+
+  /** Rango de horas seleccionado (minimo y maximo). */
+  readonly rangoHoras = input<{ min: number | null; max: number | null }>({ min: null, max: null });
+
+  /** Rango de fechas seleccionado. */
+  readonly rangoFechas = input<{ desde: string; hasta: string }>({ desde: '', hasta: '' });
+
+  /** Copia editable del rango de horas (el input es de solo lectura). */
+  readonly rangoHorasLocal = signal<{ min: number | null; max: number | null }>({ min: null, max: null });
+
+  /** Copia editable del rango de fechas. */
+  readonly rangoFechasLocal = signal<{ desde: string; hasta: string }>({ desde: '', hasta: '' });
+
+  /** Emite el nuevo orden de la columna. */
+  readonly ordenar = output<{ columna: string; direccion: DireccionOrden }>();
+
+  /** Emite el valor filtrado (o `null` para quitar el filtro). */
+  readonly filtrar = output<{ clave: string; valor: string | number | boolean | null }>();
+
+  /** Emite el rango de horas seleccionado. */
+  readonly aplicarRangoHoras = output<{ min: number | null; max: number | null }>();
+
+  /** Emite el rango de fechas seleccionado. */
+  readonly aplicarRangoFechas = output<{ desde: string; hasta: string }>();
+
+  /** Estado del desplegable de filtros. */
+  readonly panelAbierto = signal(false);
+
+  constructor() {
+    // El rango se edita en una copia local: al aplicar se devuelve al componente padre.
+    effect(() => this.rangoHorasLocal.set(this.rangoHoras()));
+    effect(() => this.rangoFechasLocal.set(this.rangoFechas()));
+  }
+
+  /** Opciones agrupadas (por el campo `grupo`), en el orden en que llegan. */
+  readonly grupos = computed(() => {
+    const grupos = new Map<string, OpcionFiltro[]>();
+
+    for (const opcion of this.opciones()) {
+      const clave = opcion.grupo ?? '';
+      const lista = grupos.get(clave) ?? [];
+      lista.push(opcion);
+      grupos.set(clave, lista);
+    }
+
+    return Array.from(grupos.entries()).map(([titulo, opciones]) => ({ titulo, opciones }));
+  });
+
+  /** Indica si hay algún filtro aplicado en la columna. */
+  readonly tieneFiltro = computed(() => {
+    if (this.valorFiltro() !== null && this.valorFiltro() !== '') {
+      return true;
+    }
+
+    if (this.tipoRango() === 'horas') {
+      const rango = this.rangoHoras();
+      return rango.min !== null || rango.max !== null;
+    }
+
+    if (this.tipoRango() === 'fechas') {
+      const rango = this.rangoFechas();
+      return !!rango.desde || !!rango.hasta;
+    }
+
+    return false;
+  });
+
+  /** Icono del indicador de orden. */
+  readonly iconoOrden = computed(() => {
+    if (this.orden() !== this.columna()) {
+      return 'bi-arrow-down-up';
+    }
+
+    return this.direccion() === 'asc' ? 'bi-sort-up' : 'bi-sort-down';
+  });
+
+  /** Etiqueta accesible del botón de orden. */
+  readonly etiquetaOrden = computed(() => {
+    if (this.orden() !== this.columna()) {
+      return `Ordenar por ${this.titulo()}`;
+    }
+
+    if (this.direccion() === 'asc') {
+      return `Ordenado de forma ascendente por ${this.titulo()}. Pulsar para invertir`;
+    }
+
+    if (this.direccion() === 'desc') {
+      return `Ordenado de forma descendente por ${this.titulo()}. Pulsar para quitar el orden`;
+    }
+
+    return `Quitar el orden por ${this.titulo()}`;
+  });
+
+  /** Alterna el orden de la columna: asc → desc → sin orden. */
+  alternarOrden(): void {
+    if (!this.columna()) {
+      return;
+    }
+
+    if (this.orden() !== this.columna()) {
+      this.ordenar.emit({ columna: this.columna()!, direccion: 'asc' });
+      return;
+    }
+
+    if (this.direccion() === 'asc') {
+      this.ordenar.emit({ columna: this.columna()!, direccion: 'desc' });
+      return;
+    }
+
+    this.ordenar.emit({ columna: this.columna()!, direccion: null });
+  }
+
+  /** Abre o cierra el desplegable de filtros. */
+  alternarPanel(): void {
+    this.panelAbierto.update(abierto => !abierto);
+  }
+
+  /** Selecciona una opción del filtro (o la quita si ya estaba activa). */
+  seleccionar(opcion: OpcionFiltro): void {
+    const actual = this.valorFiltro();
+    const clave = opcion.clave ?? this.columna() ?? '';
+
+    this.filtrar.emit({
+      clave,
+      valor: actual === opcion.valor ? null : opcion.valor
+    });
+
+    this.panelAbierto.set(false);
+  }
+
+  /** Quita todos los filtros de la columna. */
+  limpiar(): void {
+    this.filtrar.emit({ clave: this.columna() ?? '', valor: null });
+
+    if (this.tipoRango() === 'horas') {
+      this.aplicarRangoHoras.emit({ min: null, max: null });
+    }
+
+    if (this.tipoRango() === 'fechas') {
+      this.aplicarRangoFechas.emit({ desde: '', hasta: '' });
+    }
+
+    this.panelAbierto.set(false);
+  }
+
+  /** Actualiza un extremo del rango de horas en la copia local. */
+  actualizarRangoHoras(extremo: 'min' | 'max', valor: number | null): void {
+    this.rangoHorasLocal.update(rango => ({ ...rango, [extremo]: valor }));
+  }
+
+  /** Actualiza un extremo del rango de fechas en la copia local. */
+  actualizarRangoFechas(extremo: 'desde' | 'hasta', valor: string): void {
+    this.rangoFechasLocal.update(rango => ({ ...rango, [extremo]: valor }));
+  }
+
+  /** Aplica el rango de horas escrito en el desplegable. */
+  aplicarHoras(): void {
+    this.aplicarRangoHoras.emit({ ...this.rangoHorasLocal() });
+  }
+
+  /** Aplica el rango de fechas escrito en el desplegable. */
+  aplicarFechas(): void {
+    this.aplicarRangoFechas.emit({ ...this.rangoFechasLocal() });
+  }
+}

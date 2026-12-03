@@ -39,4 +39,7 @@ export type TipoCatalogo =
   | 'grupoduplicado'
   | 'tipocategoria'
   | 'tipoevento'
-  | 'estadosolicitudaprobacion';
+  | 'estadosolicitudaprobacion'
+  | 'estadopropuesta'
+  | 'estadoola'
+  | 'tipoproceso';

@@ -1,45 +1,45 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
 
-import { AreaOrganizacion, CatalogoItem } from '../../core/models/catalogo.model';
+import { CatalogoItem } from '../../core/models/catalogo.model';
 import {
   AccionMasivaPayload,
   EstadoPropuesta,
+  GrupoDuplicado,
   Propuesta,
   ResumenPropuestas
 } from '../../core/models/propuesta.model';
-import { Ola } from '../../core/models/ola.model';
-import { environment } from '../../environments/environment';
-import { CatalogoService } from '../../core/services/catalogo.service';
-import { OlaService } from '../../core/services/ola.service';
-import { FiltrosGuardadosService, FiltroGuardado } from '../../core/services/filtros-guardados.service';
-import { FiltrosUrlService } from '../../core/services/filtros-url.service';
 import { PropuestaService } from '../../core/services/propuesta.service';
+import { TablaPropuestasService } from '../../core/services/tabla-propuestas.service';
 import { extraerErrorApi } from '../../core/utils/error-api.util';
-import { BadgeEstadoComponent } from '../../shared/components/badge-estado/badge-estado.component';
+import { BadgeValorComponent } from '../../shared/components/badge-valor/badge-valor.component';
+import { ColumnaTablaComponent, DireccionOrden, OpcionFiltro } from '../../shared/components/columna-tabla/columna-tabla.component';
 import { EstadoVacioComponent } from '../../shared/components/estado-vacio/estado-vacio.component';
+import { OlaChipComponent } from '../../shared/components/ola-chip/ola-chip.component';
 import { PanelClasificacionComponent } from '../../shared/components/panel-clasificacion/panel-clasificacion.component';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
 /**
- * Backlog del Comité de Poda (ÉPICA D): tabla con filtros combinables, resumen estadístico,
- * panel de clasificación, acciones masivas, acción a tomar, cambio de estado y solicitud de
- * aprobación del jefe inmediato.
+ * Backlog del Comité de Poda (ÉPICA D): tabla con filtros por columna, orden del servidor,
+ * resumen estadístico, panel de clasificación, acciones masivas, acción a tomar, cambio de
+ * estado y solicitud de aprobación del jefe inmediato.
  */
 @Component({
   selector: 'app-backlog',
+  providers: [TablaPropuestasService],
   imports: [
     FormsModule,
     NgTemplateOutlet,
     RouterLink,
     DatePipe,
     DecimalPipe,
-    BadgeEstadoComponent,
+    BadgeValorComponent,
+    ColumnaTablaComponent,
     EstadoVacioComponent,
+    OlaChipComponent,
     PanelClasificacionComponent,
     TarjetaEstadisticaComponent
   ],
@@ -49,14 +49,11 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
 })
 export class BacklogComponent implements OnInit {
   private readonly propuestaService = inject(PropuestaService);
-  private readonly catalogoService = inject(CatalogoService);
-  private readonly filtrosGuardados = inject(FiltrosGuardadosService);
-  private readonly filtrosUrl = inject(FiltrosUrlService);
-  private readonly olaService = inject(OlaService);
+  private readonly tabla = inject(TablaPropuestasService);
   private temporizadorBusqueda: ReturnType<typeof setTimeout> | null = null;
 
   readonly cargando = signal(true);
-  /** Indica que la exportacion CSV esta en curso. */
+  /** Indica que la exportación está en curso. */
   readonly exportando = signal(false);
   readonly propuestas = signal<Propuesta[]>([]);
   readonly resumen = signal<ResumenPropuestas | null>(null);
@@ -65,32 +62,12 @@ export class BacklogComponent implements OnInit {
   readonly pageSize = signal(25);
   readonly error = signal<string | null>(null);
 
-  // ---------------------------------------------------------------- Filtros
-  readonly busqueda = signal('');
-  readonly estado = signal('');
-  readonly caminoDecidido = signal('');
-  readonly criticidad = signal('');
-  readonly proceso = signal('');
-  readonly area = signal('');
-  readonly subarea = signal('');
-  readonly requiereAprobacion = signal<'' | 'true' | 'false'>('');
-  readonly horasMesMin = signal<number | null>(null);
-  readonly horasMesMax = signal<number | null>(null);
-  readonly desde = signal('');
-  readonly hasta = signal('');
-  readonly orden = signal<'fecha' | 'horas' | 'criticidad'>('fecha');
-  /** Filtra por ola (id). */
-  readonly olaId = signal<number | null>(null);
-  /** Agrupa las filas de la tabla por ola. */
-  readonly agruparPorOla = signal(false);
   /** Texto del buscador de la tabla (se aplica con retardo para no saturar la API). */
   readonly busquedaTabla = signal('');
-
-  readonly procesos = signal<CatalogoItem[]>([]);
-  readonly caminos = signal<CatalogoItem[]>([]);
-  readonly criticidades = signal<CatalogoItem[]>([]);
-  readonly areas = signal<AreaOrganizacion[]>([]);
-  readonly olas = signal<Ola[]>([]);
+  /** Agrupa las filas de la tabla por ola. */
+  readonly agruparPorOla = signal(false);
+  /** Grupos de duplicados disponibles para el filtro de la columna «Actividad». */
+  readonly gruposDuplicado = signal<GrupoDuplicado[]>([]);
 
   // ---------------------------------------------------------------- Selección
   readonly seleccionadas = signal<number[]>([]);
@@ -110,20 +87,123 @@ export class BacklogComponent implements OnInit {
     { valor: 'cerrada', texto: 'Cerrada' }
   ];
 
+  // ---------------------------------------------------------------- Catálogos (para los filtros de columna)
+
+  protected readonly procesos = this.tabla.procesos;
+  protected readonly caminos = this.tabla.caminos;
+  protected readonly criticidades = this.tabla.criticidades;
+  protected readonly areas = this.tabla.areas;
+  protected readonly olas = this.tabla.olas;
+
+  protected readonly orden = this.tabla.orden;
+  protected readonly direccion = this.tabla.direccion;
+
+  // ---------------------------------------------------------------- Filtros por columna
+
+  /** Opciones del filtro de la columna «Estado». */
+  protected readonly opcionesEstado = computed<OpcionFiltro[]>(() =>
+    this.tabla.estados().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `estado-${item.valor}`,
+      clave: 'estado'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Ola». */
+  protected readonly opcionesOla = computed<OpcionFiltro[]>(() =>
+    this.olas().map(ola => ({
+      valor: ola.idOla,
+      label: ola.nombre,
+      clave: 'olaId'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Camino». */
+  protected readonly opcionesCamino = computed<OpcionFiltro[]>(() =>
+    this.caminos().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `camino-${item.valor}`,
+      clave: 'caminoDecidido'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Proceso». */
+  protected readonly opcionesProceso = computed<OpcionFiltro[]>(() =>
+    this.procesos().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      clave: 'proceso'
+    }))
+  );
+
+  /** Opciones del filtro de la columna «Criticidad». */
+  protected readonly opcionesCriticidad = computed<OpcionFiltro[]>(() =>
+    this.criticidades().map(item => ({
+      valor: item.valor,
+      label: item.label,
+      badge: `criticidad-${item.valor}`,
+      clave: 'criticidad'
+    }))
+  );
+
   /**
-   * Subáreas de la fuente organizacional externa, filtradas por el área seleccionada.
-   * La relación es jerárquica: cada área trae sus subáreas.
+   * Opciones del filtro de la columna «Autor»: el área y la subárea del autor (vienen de
+   * la fuente organizacional externa) y si la propuesta requiere aprobación del jefe.
    */
-  readonly subareasVisibles = computed(() => {
-    const area = this.area();
-    if (!area) {
-      return this.areas().flatMap(item => item.subareas);
+  protected readonly opcionesAutor = computed<OpcionFiltro[]>(() => {
+    const opciones: OpcionFiltro[] = [];
+
+    for (const area of this.areas()) {
+      opciones.push({ valor: area.area, label: area.label, grupo: 'Área', clave: 'area' });
     }
 
-    return this.areas()
-      .find(item => item.area === area)
-      ?.subareas ?? [];
+    for (const subarea of this.tabla.subareasVisibles()) {
+      opciones.push({ valor: subarea.subarea, label: subarea.label, grupo: 'Subárea', clave: 'subarea' });
+    }
+
+    opciones.push({ valor: 'true', label: 'Sí', grupo: 'Requiere aprobación', clave: 'requiereAprobacion' });
+    opciones.push({ valor: 'false', label: 'No', grupo: 'Requiere aprobación', clave: 'requiereAprobacion' });
+
+    return opciones;
   });
+
+  /** Opciones del filtro de la columna «Actividad»: grupos de duplicados. */
+  protected readonly opcionesDuplicado = computed<OpcionFiltro[]>(() =>
+    this.gruposDuplicado().map(grupo => ({
+      valor: grupo.idGrupoDuplicado,
+      label: `${grupo.codigo} · ${grupo.nombre}`,
+      clave: 'grupoDuplicadoId'
+    }))
+  );
+
+  // ---------------------------------------------------------------- Valores activos de los filtros
+
+  protected readonly estadoFiltro = computed(() => this.tabla.estado() || null);
+  protected readonly caminoFiltro = computed(() => this.tabla.caminoDecidido() || null);
+  protected readonly criticidadFiltro = computed(() => this.tabla.criticidad() || null);
+  protected readonly procesoFiltro = computed(() => this.tabla.proceso() || null);
+  protected readonly olaFiltro = computed(() => this.tabla.olaId());
+  protected readonly grupoDuplicadoId = computed(() => this.tabla.grupoDuplicadoId());
+
+  /** El filtro de la columna «Autor» muestra el área, la subárea o la aprobación. */
+  protected readonly autorFiltro = computed(() => {
+    if (this.tabla.area()) return this.tabla.area();
+    if (this.tabla.subarea()) return this.tabla.subarea();
+    if (this.tabla.requiereAprobacion()) return this.tabla.requiereAprobacion();
+    return null;
+  });
+
+  protected readonly rangoHoras = computed(() => ({
+    min: this.tabla.horasMesMin(),
+    max: this.tabla.horasMesMax()
+  }));
+
+  protected readonly rangoFechas = computed(() => ({
+    desde: this.tabla.desde(),
+    hasta: this.tabla.hasta()
+  }));
 
   /**
    * Filas de la tabla agrupadas por ola (solo cuando el usuario activa la agrupación).
@@ -155,12 +235,6 @@ export class BacklogComponent implements OnInit {
 
     return Array.from(mapa.values());
   });
-
-  /** Etiqueta legible de una ola del catálogo. */
-  protected etiquetaOla(id: number | null): string {
-    if (id === null) return 'Sin ola asignada';
-    return this.olas().find(ola => ola.idOla === id)?.nombre ?? `Ola ${id}`;
-  }
 
   readonly indicadores = computed(() => {
     const resumen = this.resumen();
@@ -195,79 +269,21 @@ export class BacklogComponent implements OnInit {
         valor: resumen?.horasMesTotal ?? 0,
         icono: 'bi-clock-history',
         variante: 'info' as const
-      },
-      {
-        titulo: '% macroproyecto',
-        valor: resumen?.porcentajeMacroproyecto ?? 0,
-        icono: 'bi-diagram-3',
-        variante: 'secondary' as const
       }
     ];
   });
 
   ngOnInit(): void {
-    this.cargarCatalogos();
-    this.restaurarFiltrosDeUrl();
+    this.tabla.cargarCatalogos();
+    this.propuestaService.gruposDuplicados().subscribe(items => this.gruposDuplicado.set(items));
     this.cargar();
-  }
-
-  /**
-   * Restaura el corte de trabajo que viene en la URL (un enlace compartido con filtros).
-   */
-  private restaurarFiltrosDeUrl(): void {
-    const filtros = this.filtrosUrl.filtros();
-
-    if (filtros.busqueda !== undefined) this.busqueda.set(filtros.busqueda ?? '');
-    if (filtros.estado !== undefined) this.estado.set(filtros.estado ?? '');
-    if (filtros.caminoDecidido !== undefined) this.caminoDecidido.set(filtros.caminoDecidido ?? '');
-    if (filtros.criticidad !== undefined) this.criticidad.set(filtros.criticidad ?? '');
-    if (filtros.proceso !== undefined) this.proceso.set(filtros.proceso ?? '');
-    if (filtros.area !== undefined) this.area.set(filtros.area ?? '');
-    if (filtros.subarea !== undefined) this.subarea.set(filtros.subarea ?? '');
-    if (filtros.desde !== undefined) this.desde.set(filtros.desde ?? '');
-    if (filtros.hasta !== undefined) this.hasta.set(filtros.hasta ?? '');
-    if (filtros.orden !== undefined) this.orden.set(filtros.orden);
-    if (filtros.horasMesMin !== undefined) this.horasMesMin.set(filtros.horasMesMin);
-    if (filtros.horasMesMax !== undefined) this.horasMesMax.set(filtros.horasMesMax);
-
-    if (filtros.requiereAprobacion !== undefined) {
-      this.requiereAprobacion.set(filtros.requiereAprobacion ? 'true' : 'false');
-    }
-  }
-
-  private cargarCatalogos(): void {
-    this.catalogoService.listar('proceso').subscribe(items => this.procesos.set(items));
-    this.catalogoService.listar('camino').subscribe(items =>
-      this.caminos.set(items.filter(item => item.tipo === 'decidido'))
-    );
-    this.catalogoService.listar('criticidad').subscribe(items => this.criticidades.set(items));
-    this.catalogoService.areas().subscribe(items => this.areas.set(items));
-    this.olaService.listar().subscribe(items => this.olas.set(items));
   }
 
   protected cargar(): void {
     this.cargando.set(true);
     this.error.set(null);
 
-    const filtro = {
-      alcance: 'backlog' as const,
-      estado: this.estado() || null,
-      busqueda: this.busqueda() || null,
-      caminoDecidido: this.caminoDecidido() || null,
-      criticidad: this.criticidad() || null,
-      proceso: this.proceso() || null,
-      area: this.area() || null,
-      subarea: this.subarea() || null,
-      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
-      horasMesMin: this.horasMesMin(),
-      horasMesMax: this.horasMesMax(),
-      desde: this.desde() || null,
-      hasta: this.hasta() || null,
-      orden: this.orden(),
-      olaId: this.olaId(),
-      page: this.page(),
-      pageSize: this.pageSize()
-    };
+    const filtro = this.tabla.construirFiltro('backlog', this.page(), this.pageSize());
 
     this.propuestaService.listar(filtro).subscribe({
       next: respuesta => {
@@ -288,10 +304,34 @@ export class BacklogComponent implements OnInit {
     });
   }
 
+  /** Aplica un cambio (filtro, orden o rango) y vuelve a cargar la tabla. */
   protected aplicarFiltros(): void {
     this.page.set(1);
-    this.sincronizarUrl();
     this.cargar();
+  }
+
+  /** Cambia el orden de la tabla (clic en el encabezado). */
+  protected ordenar(evento: { columna: string; direccion: DireccionOrden }): void {
+    this.tabla.aplicarOrden(evento.columna, evento.direccion);
+    this.aplicarFiltros();
+  }
+
+  /** Aplica el filtro elegido en el desplegable de una columna. */
+  protected filtrar(evento: { clave: string; valor: string | number | boolean | null }): void {
+    this.tabla.aplicarFiltro(evento.clave, evento.valor);
+    this.aplicarFiltros();
+  }
+
+  /** Aplica el rango de horas al mes. */
+  protected aplicarRangoHoras(rango: { min: number | null; max: number | null }): void {
+    this.tabla.aplicarRangoHoras(rango);
+    this.aplicarFiltros();
+  }
+
+  /** Aplica el rango de fechas. */
+  protected aplicarRangoFechas(rango: { desde: string; hasta: string }): void {
+    this.tabla.aplicarRangoFechas(rango);
+    this.aplicarFiltros();
   }
 
   /**
@@ -306,7 +346,7 @@ export class BacklogComponent implements OnInit {
     }
 
     this.temporizadorBusqueda = setTimeout(() => {
-      this.busqueda.set(texto.trim());
+      this.tabla.busqueda.set(texto.trim());
       this.aplicarFiltros();
     }, 350);
   }
@@ -319,162 +359,29 @@ export class BacklogComponent implements OnInit {
     }
 
     this.busquedaTabla.set('');
-    this.busqueda.set('');
+    this.tabla.busqueda.set('');
     this.aplicarFiltros();
   }
 
-  /** Escribe el corte actual en la URL para poder compartirlo y conservarlo al recargar. */
-  private sincronizarUrl(): void {
-    this.filtrosUrl.escribir({
-      busqueda: this.busqueda(),
-      estado: this.estado(),
-      caminoDecidido: this.caminoDecidido(),
-      criticidad: this.criticidad(),
-      proceso: this.proceso(),
-      area: this.area(),
-      subarea: this.subarea(),
-      desde: this.desde(),
-      hasta: this.hasta(),
-      orden: this.orden(),
-      horasMesMin: this.horasMesMin(),
-      horasMesMax: this.horasMesMax(),
-      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
-      olaId: this.olaId()
-    });
-  }
-
+  /** Quita todos los filtros y el orden aplicados. */
   protected limpiarFiltros(): void {
-    this.busqueda.set('');
-    this.estado.set('');
-    this.caminoDecidido.set('');
-    this.criticidad.set('');
-    this.proceso.set('');
-    this.area.set('');
-    this.subarea.set('');
-    this.requiereAprobacion.set('');
-    this.horasMesMin.set(null);
-    this.horasMesMax.set(null);
-    this.desde.set('');
-    this.hasta.set('');
-    this.orden.set('fecha');
-    this.olaId.set(null);
+    this.tabla.limpiarTodo();
+    this.busquedaTabla.set('');
     this.aplicarFiltros();
-  }
-
-  // ---------------------------------------------------------------- Filtros guardados
-
-  /** Filtros guardados del usuario para el alcance del backlog. */
-  protected get guardados(): FiltroGuardado[] {
-    return this.filtrosGuardados.porAlcance('backlog');
-  }
-
-  /** Guarda el corte actual con un nombre. */
-  protected async guardarFiltro(): Promise<void> {
-    const { value: nombre } = await Swal.fire({
-      title: 'Guardar este filtro',
-      input: 'text',
-      inputPlaceholder: 'Ej.: Pendientes de alta criticidad',
-      showCancelButton: true,
-      confirmButtonText: 'Guardar',
-      cancelButtonText: 'Cancelar',
-      inputValidator: valor => (!valor || !valor.trim()) ? 'Escribe un nombre.' : undefined
-    });
-
-    if (!nombre || !nombre.trim()) {
-      return;
-    }
-
-    this.filtrosGuardados.guardar(nombre, 'backlog', this.filtrosActuales());
-    this.notificar('exito', 'Filtro guardado');
-  }
-
-  /** Aplica un filtro guardado. */
-  protected aplicarFiltroGuardado(guardado: FiltroGuardado): void {
-    const filtros = guardado.filtros;
-
-    this.busqueda.set(filtros.busqueda ?? '');
-    this.estado.set(filtros.estado ?? '');
-    this.caminoDecidido.set(filtros.caminoDecidido ?? '');
-    this.criticidad.set(filtros.criticidad ?? '');
-    this.proceso.set(filtros.proceso ?? '');
-    this.area.set(filtros.area ?? '');
-    this.subarea.set(filtros.subarea ?? '');
-    this.desde.set(filtros.desde ?? '');
-    this.hasta.set(filtros.hasta ?? '');
-    this.orden.set(filtros.orden ?? 'fecha');
-    this.horasMesMin.set(filtros.horasMesMin ?? null);
-    this.horasMesMax.set(filtros.horasMesMax ?? null);
-    this.requiereAprobacion.set(
-      filtros.requiereAprobacion === undefined ? '' : filtros.requiereAprobacion ? 'true' : 'false');
-    this.olaId.set((filtros['olaId'] as number | undefined) ?? null);
-
-    this.aplicarFiltros();
-  }
-
-  /** Elimina un filtro guardado. */
-  protected async eliminarFiltroGuardado(guardado: FiltroGuardado): Promise<void> {
-    const confirmacion = await Swal.fire({
-      title: `¿Eliminar el filtro «${guardado.nombre}»?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Eliminar',
-      cancelButtonText: 'Cancelar',
-      reverseButtons: true
-    });
-
-    if (!confirmacion.isConfirmed) {
-      return;
-    }
-
-    this.filtrosGuardados.eliminar(guardado.id);
-    this.notificar('exito', 'Filtro eliminado');
-  }
-
-  /** Filtros actuales, en el formato que se guarda. */
-  private filtrosActuales(): Record<string, unknown> {
-    return {
-      busqueda: this.busqueda(),
-      estado: this.estado(),
-      caminoDecidido: this.caminoDecidido(),
-      criticidad: this.criticidad(),
-      proceso: this.proceso(),
-      area: this.area(),
-      subarea: this.subarea(),
-      desde: this.desde(),
-      hasta: this.hasta(),
-      orden: this.orden(),
-      horasMesMin: this.horasMesMin(),
-      horasMesMax: this.horasMesMax(),
-      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
-      olaId: this.olaId()
-    };
   }
 
   // ---------------------------------------------------------------- Exportacion
 
-  /** Descarga el backlog filtrado en CSV. */
+  /** Descarga el backlog filtrado en Excel. */
   protected exportar(): void {
     this.exportando.set(true);
 
-    this.propuestaService.exportarCsv({
-      alcance: 'backlog',
-      estado: this.estado(),
-      busqueda: this.busqueda(),
-      caminoDecidido: this.caminoDecidido(),
-      criticidad: this.criticidad(),
-      proceso: this.proceso(),
-      area: this.area(),
-      subarea: this.subarea(),
-      desde: this.desde(),
-      hasta: this.hasta(),
-      horasMesMin: this.horasMesMin(),
-      horasMesMax: this.horasMesMax(),
-      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
-      olaId: this.olaId()
-    }).subscribe({
+    const filtro = this.tabla.construirFiltro('backlog', 1, this.pageSize());
+
+    this.propuestaService.exportarXlsx(filtro).subscribe({
       next: blob => {
         this.exportando.set(false);
-        this.descargarBlob(blob, `backlog-propodas-${new Date().toISOString().slice(0, 10)}.csv`);
+        this.descargarBlob(blob, `backlog-propuestas-${new Date().toISOString().slice(0, 10)}.xlsx`);
       },
       error: error => {
         this.exportando.set(false);

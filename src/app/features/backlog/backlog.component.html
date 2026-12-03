@@ -9,15 +9,12 @@
         @if (exportando()) {
           <span class="spinner spinner-sm me-1" aria-hidden="true"></span>
         } @else {
-          <i class="bi bi-download me-1"></i>
+          <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
         }
-        Exportar CSV
-      </button>
-      <button type="button" class="btn btn-outline-secondary" (click)="guardarFiltro()">
-        <i class="bi bi-bookmark me-1"></i>Guardar filtro
+        Exportar a Excel
       </button>
       <a routerLink="/propuesta/nueva" class="btn btn-primary">
-        <i class="bi bi-plus-lg me-1"></i>Nueva propuesta
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva propuesta
       </a>
     </div>
   </header>
@@ -37,162 +34,6 @@
   @if (error()) {
     <div class="alert alert-warning">{{ error() }}</div>
   }
-
-  <div class="card mb-3">
-    <div class="card-body py-3">
-      <div class="row g-2 align-items-end">
-        <div class="col-12 col-md-4 col-xl-3">
-          <label class="form-label small mb-1" for="bk-busqueda">Buscar en el backlog</label>
-          <div class="search-box-with-button">
-            <i class="bi bi-search search-icon" aria-hidden="true"></i>
-            <input id="bk-busqueda" type="search" class="form-control form-control-sm search-input"
-                   placeholder="Actividad o descripción…"
-                   [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)"
-                   (keyup.enter)="aplicarFiltros()">
-            @if (busquedaTabla()) {
-              <button type="button" class="btn btn-outline-secondary" (click)="limpiarBusqueda()"
-                      aria-label="Limpiar la búsqueda">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>
-              </button>
-            }
-          </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-estado">Estado</label>
-          <select id="bk-estado" class="form-select form-select-sm"
-                  [ngModel]="estado()" (ngModelChange)="estado.set($event)">
-            <option value="">Todos</option>
-            @for (item of estados; track item.valor) {
-              <option [value]="item.valor">{{ item.texto }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-camino">Camino decidido</label>
-          <select id="bk-camino" class="form-select form-select-sm"
-                  [ngModel]="caminoDecidido()" (ngModelChange)="caminoDecidido.set($event)">
-            <option value="">Todos</option>
-            @for (item of caminos(); track item.id) {
-              <option [value]="item.valor">{{ item.valor }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-criticidad">Criticidad</label>
-          <select id="bk-criticidad" class="form-select form-select-sm"
-                  [ngModel]="criticidad()" (ngModelChange)="criticidad.set($event)">
-            <option value="">Todas</option>
-            @for (item of criticidades(); track item.id) {
-              <option [value]="item.valor">{{ item.valor }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-proceso">Proceso</label>
-          <select id="bk-proceso" class="form-select form-select-sm"
-                  [ngModel]="proceso()" (ngModelChange)="proceso.set($event)">
-            <option value="">Todos</option>
-            @for (item of procesos(); track item.id) {
-              <option [value]="item.valor">{{ item.valor }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-area">Área</label>
-          <select id="bk-area" class="form-select form-select-sm"
-                  [ngModel]="area()" (ngModelChange)="area.set($event)">
-            <option value="">Todas</option>
-            @for (item of areas(); track item.area) {
-              <option [value]="item.area">{{ item.label }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-subarea">Subárea</label>
-          <select id="bk-subarea" class="form-select form-select-sm"
-                  [ngModel]="subarea()" (ngModelChange)="subarea.set($event)">
-            <option value="">Todas</option>
-            @for (item of subareasVisibles(); track item.subarea) {
-              <option [value]="item.subarea">{{ item.label }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-aprobacion">Requiere aprobación</label>
-          <select id="bk-aprobacion" class="form-select form-select-sm"
-                  [ngModel]="requiereAprobacion()" (ngModelChange)="requiereAprobacion.set($event)">
-            <option value="">Todas</option>
-            <option value="true">Sí</option>
-            <option value="false">No</option>
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-horas-min">Horas/mes (mín.)</label>
-          <input id="bk-horas-min" type="number" step="0.5" min="0" class="form-control form-control-sm"
-                 [ngModel]="horasMesMin()" (ngModelChange)="horasMesMin.set($event)">
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-horas-max">Horas/mes (máx.)</label>
-          <input id="bk-horas-max" type="number" step="0.5" min="0" class="form-control form-control-sm"
-                 [ngModel]="horasMesMax()" (ngModelChange)="horasMesMax.set($event)">
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-ola">Ola</label>
-          <select id="bk-ola" class="form-select form-select-sm"
-                  [ngModel]="olaId()" (ngModelChange)="olaId.set($event === '' ? null : +$event)">
-            <option value="">Todas</option>
-            @for (ola of olas(); track ola.idOla) {
-              <option [value]="ola.idOla">{{ ola.nombre }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-orden">Ordenar por</label>
-          <select id="bk-orden" class="form-select form-select-sm"
-                  [ngModel]="orden()" (ngModelChange)="orden.set($event)">
-            <option value="fecha">Fecha</option>
-            <option value="horas">Horas/mes</option>
-            <option value="criticidad">Criticidad</option>
-          </select>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-desde">Desde</label>
-          <input id="bk-desde" type="date" class="form-control form-control-sm"
-                 [ngModel]="desde()" (ngModelChange)="desde.set($event)">
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <label class="form-label small mb-1" for="bk-hasta">Hasta</label>
-          <input id="bk-hasta" type="date" class="form-control form-control-sm"
-                 [ngModel]="hasta()" (ngModelChange)="hasta.set($event)">
-        </div>
-        <div class="col-12 col-md-4 col-xl-3 d-flex gap-2">
-          <button type="button" class="btn btn-sm btn-primary" (click)="aplicarFiltros()">Filtrar</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="limpiarFiltros()">Limpiar</button>
-        </div>
-      </div>
-
-      @if (guardados.length > 0) {
-        <div class="mt-3 pt-3 border-top">
-          <span class="form-label small mb-2 d-block">Filtros guardados</span>
-          <div class="d-flex flex-wrap gap-2">
-            @for (guardado of guardados; track guardado.id) {
-              <span class="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-2">
-                <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none"
-                        (click)="aplicarFiltroGuardado(guardado)">
-                  {{ guardado.nombre }}
-                </button>
-                <button type="button" class="btn btn-sm btn-link p-0 text-danger"
-                        aria-label="Eliminar filtro guardado"
-                        (click)="eliminarFiltroGuardado(guardado)">
-                  <i class="bi bi-x-lg"></i>
-                </button>
-              </span>
-            }
-          </div>
-        </div>
-      }
-    </div>
-  </div>
 
   @if (seleccionadas().length > 0) {
     <div class="barra-masiva d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -224,12 +65,34 @@
         <span class="fw-semibold">Propuestas del backlog</span>
         <span class="badge rounded-pill text-bg-light border">{{ total() }}</span>
       </div>
-      <div class="form-check form-switch mb-0">
-        <input class="form-check-input" type="checkbox" role="switch" id="bk-agrupar"
-               [checked]="agruparPorOla()" (change)="agruparPorOla.set(!agruparPorOla())">
-        <label class="form-check-label small" for="bk-agrupar">Agrupar por ola</label>
+
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <div class="search-box-with-button">
+          <i class="bi bi-search search-icon" aria-hidden="true"></i>
+          <input type="search" class="form-control form-control-sm search-input"
+                 placeholder="Actividad, autor, descripción…"
+                 aria-label="Buscar en el backlog"
+                 [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)">
+          @if (busquedaTabla()) {
+            <button type="button" class="btn btn-outline-secondary" (click)="limpiarBusqueda()"
+                    aria-label="Limpiar la búsqueda">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          }
+        </div>
+
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="bk-agrupar"
+                 [checked]="agruparPorOla()" (change)="agruparPorOla.set(!agruparPorOla())">
+          <label class="form-check-label small" for="bk-agrupar">Agrupar por ola</label>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-link text-muted" (click)="limpiarFiltros()">
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Limpiar filtros
+        </button>
       </div>
     </div>
+
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0 tabla-backlog">
         <caption class="visually-hidden">Backlog global de propuestas de poda</caption>
@@ -240,15 +103,107 @@
                      [checked]="seleccionadas().length > 0 && seleccionadas().length === propuestas().length"
                      (change)="seleccionarTodas()">
             </th>
-            <th scope="col">Actividad o proceso</th>
-            <th scope="col">Autor</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Ola</th>
-            <th scope="col">Camino</th>
-            <th scope="col">Proceso</th>
-            <th scope="col">Criticidad</th>
-            <th scope="col" class="text-end">Horas/mes</th>
-            <th scope="col">Fecha</th>
+
+            <th scope="col" appColumna
+                titulo="Actividad o proceso"
+                [columna]="'actividad'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesDuplicado()"
+                [valorFiltro]="grupoDuplicadoId()"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Autor"
+                [columna]="'autor'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesAutor()"
+                [valorFiltro]="autorFiltro()"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Estado"
+                [columna]="'estado'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesEstado()"
+                [valorFiltro]="estadoFiltro()"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Ola"
+                [columna]="'ola'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesOla()"
+                [valorFiltro]="olaFiltro()"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Camino"
+                [columna]="'camino'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesCamino()"
+                [valorFiltro]="caminoFiltro()"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Proceso"
+                [columna]="'proceso'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesProceso()"
+                [valorFiltro]="procesoFiltro()"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Criticidad"
+                [columna]="'criticidad'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesCriticidad()"
+                [valorFiltro]="criticidadFiltro()"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Horas/mes"
+                [columna]="'horas'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [alineado]="'derecha'"
+                tipoRango="horas"
+                [rangoHoras]="rangoHoras()"
+                (ordenar)="ordenar($event)"
+                (aplicarRangoHoras)="aplicarRangoHoras($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Fecha"
+                [columna]="'fecha'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                tipoRango="fechas"
+                [rangoFechas]="rangoFechas()"
+                (ordenar)="ordenar($event)"
+                (aplicarRangoFechas)="aplicarRangoFechas($event)">
+            </th>
+
             <th scope="col" class="celda-acciones"><span class="visually-hidden">Acciones</span></th>
           </tr>
         </thead>
@@ -262,9 +217,7 @@
               @for (grupo of gruposPorOla(); track $index) {
                 <tr class="table-light">
                   <td colspan="11">
-                    <span class="ola-chip">
-                      <i class="bi bi-layers" aria-hidden="true"></i>{{ grupo.nombre }}
-                    </span>
+                    <app-ola-chip [olaId]="grupo.id" [olaNombre]="grupo.nombre" />
                     <span class="small text-muted ms-2">
                       {{ grupo.propuestas.length }} propuesta(s)
                     </span>
@@ -273,29 +226,22 @@
                 @for (propuesta of grupo.propuestas; track propuesta.idPropuesta) {
                   <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
                 }
-              } @empty {
-                <tr>
-                  <td colspan="11">
-                    <app-estado-vacio
-                      titulo="Backlog vacío"
-                      mensaje="No hay propuestas que coincidan con los filtros aplicados."
-                      icono="bi-kanban" />
-                  </td>
-                </tr>
               }
             } @else {
               @for (propuesta of propuestas(); track propuesta.idPropuesta) {
                 <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
-              } @empty {
-                <tr>
-                  <td colspan="11">
-                    <app-estado-vacio
-                      titulo="Backlog vacío"
-                      mensaje="No hay propuestas que coincidan con los filtros aplicados."
-                      icono="bi-kanban" />
-                  </td>
-                </tr>
               }
+            }
+
+            @if (!agruparPorOla() && propuestas().length === 0) {
+              <tr>
+                <td colspan="11">
+                  <app-estado-vacio
+                    titulo="Backlog vacío"
+                    mensaje="No hay propuestas que coincidan con los filtros aplicados."
+                    icono="bi-kanban" />
+                </td>
+              </tr>
             }
           }
         </tbody>
@@ -324,31 +270,49 @@
               }
             </td>
             <td class="small text-muted">{{ propuesta.nombreCreador ?? propuesta.idDocumentoCreador }}</td>
-            <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
+            <td>
+              <app-badge-valor [valor]="propuesta.estadoPropuesta"
+                               [label]="propuesta.estadoPropuestaLabel"
+                               tipo="estado" />
+            </td>
             <td>
               @if (propuesta.olaNombre) {
-                <span class="ola-chip" [title]="etiquetaOla(propuesta.olaId ?? null)">
-                  <i class="bi bi-layers" aria-hidden="true"></i>{{ propuesta.olaNombre }}
-                </span>
+                <app-ola-chip [olaId]="propuesta.olaId" [olaNombre]="propuesta.olaNombre" />
               } @else {
                 <span class="text-muted small">Sin ola</span>
               }
             </td>
-            <td class="small text-muted">
-              {{ propuesta.caminoDecididoLabel ?? propuesta.caminoSugeridoLabel ?? '—' }}
-            </td>
-            <td class="small text-muted">{{ propuesta.procesoLabel ?? '—' }}</td>
-            <td class="small">
-              @if (propuesta.criticidadLabel) {
-                <app-badge-estado [valor]="propuesta.criticidad" />
+            <td>
+              @if (propuesta.caminoDecididoLabel || propuesta.caminoSugeridoLabel) {
+                <app-badge-valor [valor]="propuesta.caminoDecidido ?? propuesta.caminoSugerido"
+                                 [label]="propuesta.caminoDecididoLabel ?? propuesta.caminoSugeridoLabel"
+                                 tipo="camino" />
               } @else {
-                <span class="text-muted">—</span>
+                <span class="text-muted small">—</span>
+              }
+            </td>
+            <td>
+              @if (propuesta.procesoLabel) {
+                <app-badge-valor [valor]="propuesta.proceso"
+                                 [label]="propuesta.procesoLabel"
+                                 tipo="proceso" />
+              } @else {
+                <span class="text-muted small">—</span>
+              }
+            </td>
+            <td>
+              @if (propuesta.criticidadLabel) {
+                <app-badge-valor [valor]="propuesta.criticidad"
+                                 [label]="propuesta.criticidadLabel"
+                                 tipo="criticidad" />
+              } @else {
+                <span class="text-muted small">—</span>
               }
             </td>
             <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
             <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
             <td class="text-end celda-acciones">
-              <div class="btn-group btn-group-sm">
+              <div class="acciones-celda">
                 <button type="button" class="btn btn-outline-secondary"
                         (click)="abrirClasificacion(propuesta)"
                         title="Clasificar la propuesta" aria-label="Clasificar la propuesta">
@@ -419,6 +383,9 @@
             [propuesta]="propuesta"
             (clasificada)="clasificacionGuardada($event)" />
         </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarClasificacion()">Cerrar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -439,15 +406,20 @@
           }
           <p class="small text-muted">{{ propuesta.actividadProceso }}</p>
 
-          <label class="form-label small" for="acc-texto">Acción</label>
-          <textarea id="acc-texto" rows="3" maxlength="2000" class="form-control form-control-sm"
-                    placeholder="Qué debe hacer el responsable"
-                    [ngModel]="accionTexto()" (ngModelChange)="accionTexto.set($event)"></textarea>
-
-          <label class="form-label small mt-3" for="acc-responsable">Responsable</label>
-          <input id="acc-responsable" type="text" maxlength="200" class="form-control form-control-sm"
-                 placeholder="Quién se hace cargo"
-                 [ngModel]="accionResponsable()" (ngModelChange)="accionResponsable.set($event)">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small" for="acc-texto">Acción</label>
+              <textarea id="acc-texto" rows="3" maxlength="2000" class="form-control form-control-sm"
+                        placeholder="Qué debe hacer el responsable"
+                        [ngModel]="accionTexto()" (ngModelChange)="accionTexto.set($event)"></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label small" for="acc-responsable">Responsable</label>
+              <input id="acc-responsable" type="text" maxlength="200" class="form-control form-control-sm"
+                     placeholder="Quién se hace cargo"
+                     [ngModel]="accionResponsable()" (ngModelChange)="accionResponsable.set($event)">
+            </div>
+          </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarAccion()">Cancelar</button>

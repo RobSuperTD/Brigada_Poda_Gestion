@@ -35,7 +35,7 @@
         }
       </div>
       <div class="d-flex flex-column align-items-end gap-2">
-        <app-badge-estado [valor]="data.propuesta.estadoPropuesta" />
+        <app-badge-valor [valor]="data.propuesta.estadoPropuesta" [label]="data.propuesta.estadoPropuestaLabel" tipo="estado" />
         @if (data.propuesta.requiereAprobacion) {
           <span class="badge rounded-pill text-bg-light border">
             <i class="bi bi-hourglass-split me-1"></i>En revisión del jefe
@@ -116,7 +116,7 @@
               <dt class="col-5 col-sm-4 text-muted fw-normal">Camino decidido</dt>
               <dd class="col-7 col-sm-8">
                 @if (data.propuesta.caminoDecidido) {
-                  <app-badge-estado [valor]="data.propuesta.caminoDecidido" />
+                  <app-badge-valor [valor]="data.propuesta.caminoDecidido" [label]="data.propuesta.caminoDecididoLabel" tipo="camino" />
                 } @else {
                   Pendiente del Comité
                 }
@@ -133,7 +133,7 @@
               <dt class="col-5 col-sm-4 text-muted fw-normal">Criticidad</dt>
               <dd class="col-7 col-sm-8">
                 @if (data.propuesta.criticidad) {
-                  <app-badge-estado [valor]="data.propuesta.criticidad" />
+                  <app-badge-valor [valor]="data.propuesta.criticidad" [label]="data.propuesta.criticidadLabel" tipo="criticidad" />
                   @if (data.propuesta.puntajeCriticidad !== null && data.propuesta.puntajeCriticidad !== undefined) {
                     <span class="small text-muted ms-1">puntaje {{ data.propuesta.puntajeCriticidad }}</span>
                   }
@@ -190,7 +190,7 @@
                 <div class="border rounded p-3 mb-2">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <div>
-                      <app-badge-estado [valor]="decision.decision" />
+                      <app-badge-valor [valor]="decision.decision" [label]="decision.decisionLabel" tipo="estado" />
                       @if (decision.nombreJefe) {
                         <span class="small text-muted ms-2">{{ decision.nombreJefe }}</span>
                       }

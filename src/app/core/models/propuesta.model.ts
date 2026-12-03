@@ -154,7 +154,10 @@ export interface FiltroPropuestas {
   horasMesMax?: number | null;
   desde?: string | null;
   hasta?: string | null;
-  orden?: 'fecha' | 'horas' | 'criticidad';
+  /** Columna por la que se ordena la tabla. */
+  orden?: 'fecha' | 'horas' | 'criticidad' | 'actividad' | 'autor' | 'estado' | 'camino' | 'proceso' | 'ola';
+  /** Dirección del orden: asc, desc o vacío (orden natural). */
+  direccion?: 'asc' | 'desc' | null;
   page?: number;
   pageSize?: number;
 }
@@ -208,6 +211,8 @@ export interface ResultadoAccionMasiva {
 export interface ResumenPropuestas {
   total: number;
   porEstado: Record<string, number>;
+  /** Etiqueta legible de cada estado (clave: código, valor: etiqueta). */
+  etiquetasEstado?: Record<string, string>;
   horasMesTotal: number;
   horasAnoTotal: number;
   requierenAprobacion: number;

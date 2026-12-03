@@ -5,7 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DetallePropuesta } from '../../../core/models/propuesta.model';
 import { PerfilService } from '../../../core/services/perfil.service';
 import { PropuestaService } from '../../../core/services/propuesta.service';
-import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
+import { BadgeValorComponent } from '../../../shared/components/badge-valor/badge-valor.component';
 import { LineaTiempoComponent } from '../../../shared/components/linea-tiempo/linea-tiempo.component';
 import { OlaChipComponent } from '../../../shared/components/ola-chip/ola-chip.component';
 import { PanelClasificacionComponent } from '../../../shared/components/panel-clasificacion/panel-clasificacion.component';
@@ -16,7 +16,7 @@ import { PanelClasificacionComponent } from '../../../shared/components/panel-cl
     RouterLink,
     DatePipe,
     DecimalPipe,
-    BadgeEstadoComponent,
+    BadgeValorComponent,
     LineaTiempoComponent,
     OlaChipComponent,
     PanelClasificacionComponent

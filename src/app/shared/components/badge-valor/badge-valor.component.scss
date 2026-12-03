@@ -1,0 +1,128 @@
+.badge-valor {
+  font-weight: 600;
+  font-size: 0.72rem;
+  padding: 0.35em 0.65em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+/* ------------------------------- Criticidad ------------------------------- */
+.criticidad-alta {
+  background: var(--danger-light);
+  color: var(--danger-dark);
+  border-color: rgba(180, 35, 24, 0.28);
+}
+
+.criticidad-media {
+  background: var(--warning-light);
+  color: var(--warning-dark);
+  border-color: rgba(178, 106, 0, 0.3);
+}
+
+.criticidad-baja,
+.criticidad-null {
+  background: var(--bg-tertiary);
+  color: var(--gray-600);
+  border-color: var(--border-color);
+}
+
+/* --------------------------------- Caminos -------------------------------- */
+.camino-eliminar {
+  background: var(--danger-light);
+  color: var(--danger-dark);
+  border-color: rgba(180, 35, 24, 0.28);
+}
+
+.camino-simplificar {
+  background: var(--accent-100);
+  color: var(--accent-700);
+  border-color: var(--accent-200);
+}
+
+.camino-automatizar {
+  background: var(--info-light);
+  color: var(--info-dark);
+  border-color: rgba(27, 75, 143, 0.25);
+}
+
+.camino-aclarar_procedimiento,
+.camino-pendiente {
+  background: var(--primary-50);
+  color: var(--primary-700);
+  border-color: var(--primary-200);
+}
+
+.camino-mantener,
+.camino-no_se,
+.camino-null {
+  background: var(--bg-tertiary);
+  color: var(--gray-600);
+  border-color: var(--border-color);
+}
+
+/* -------------------------------- Procesos -------------------------------- */
+.proceso-produccir,
+.proceso-producir {
+  background: var(--primary-50);
+  color: var(--primary-700);
+  border-color: var(--primary-200);
+}
+
+.proceso-null {
+  background: var(--bg-tertiary);
+  color: var(--gray-600);
+  border-color: var(--border-color);
+}
+
+/* --------------------------- Tipo de situación --------------------------- */
+.situacion-null {
+  background: var(--bg-tertiary);
+  color: var(--gray-600);
+  border-color: var(--border-color);
+}
+
+/* ------------------------------ Frecuencia ------------------------------- */
+.frecuencia-null {
+  background: var(--bg-tertiary);
+  color: var(--gray-600);
+  border-color: var(--border-color);
+}
+
+
+
+/* --------------------------------- Estados ola --------------------------- */
+.estado-programada {
+  background: var(--info-light);
+  color: var(--info-dark);
+  border-color: rgba(27, 75, 143, 0.25);
+}
+
+.estado-activa {
+  background: var(--success-light);
+  color: var(--success-dark);
+  border-color: rgba(24, 111, 74, 0.28);
+}
+
+.estado-cerrada {
+  background: var(--bg-tertiary);
+  color: var(--gray-600);
+  border-color: var(--border-color);
+}
+/* --------------------------------- Tonos --------------------------------- */
+.tono-neutro {
+  background: var(--bg-tertiary);
+  color: var(--gray-700);
+  border-color: var(--border-color);
+}
+
+.tono-info {
+  background: var(--info-light);
+  color: var(--info-dark);
+  border-color: rgba(27, 75, 143, 0.25);
+}
+
+.tono-acento {
+  background: var(--accent-100);
+  color: var(--accent-700);
+  border-color: var(--accent-200);
+}

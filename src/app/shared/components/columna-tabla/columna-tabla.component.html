@@ -1,0 +1,91 @@
+<div class="columna-cabecera">
+  <button type="button" class="columna-titulo"
+          [disabled]="!columna()"
+          [attr.aria-label]="etiquetaOrden()"
+          (click)="alternarOrden()">
+    <span>{{ titulo() }}</span>
+    <i class="bi {{ iconoOrden() }}" aria-hidden="true"></i>
+  </button>
+
+  @if (opciones().length > 0 || tipoRango()) {
+    <button type="button" class="columna-filtro"
+            [class.columna-filtro-activo]="tieneFiltro()"
+            [attr.aria-label]="'Filtrar por ' + titulo()"
+            [attr.aria-expanded]="panelAbierto()"
+            (click)="alternarPanel()">
+      <i class="bi bi-funnel" aria-hidden="true"></i>
+      @if (tieneFiltro()) {
+        <span class="columna-filtro-marca" aria-hidden="true"></span>
+      }
+    </button>
+  }
+</div>
+
+@if (panelAbierto()) {
+  <div class="columna-panel" role="dialog" [attr.aria-label]="'Filtros de ' + titulo()">
+    <div class="columna-panel-filtros">
+      @for (grupo of grupos(); track grupo.titulo) {
+        @if (grupo.titulo) {
+          <span class="columna-panel-grupo">{{ grupo.titulo }}</span>
+        }
+        @for (opcion of grupo.opciones; track opcion.label + '|' + opcion.valor) {
+          <button type="button"
+                  class="columna-panel-opcion"
+                  [class.opcion-activa]="opcion.valor === valorFiltro()"
+                  (click)="seleccionar(opcion)">
+            @if (opcion.badge) {
+              <span class="estado-badge estado-{{ opcion.badge }}">{{ opcion.label }}</span>
+            } @else {
+              <span>{{ opcion.label }}</span>
+            }
+            @if (opcion.valor === valorFiltro()) {
+              <i class="bi bi-check-lg ms-auto" aria-hidden="true"></i>
+            }
+          </button>
+        }
+      }
+    </div>
+
+    @if (tipoRango() === 'horas') {
+      <div class="columna-panel-rango">
+        <label class="form-label small mb-1" [attr.for]="'rango-min-' + titulo()">Mínimo</label>
+        <input [id]="'rango-min-' + titulo()" type="number" step="0.5" min="0"
+               class="form-control form-control-sm"
+               [ngModel]="rangoHorasLocal().min"
+               (ngModelChange)="actualizarRangoHoras('min', $event)">
+
+        <label class="form-label small mb-1 mt-2" [attr.for]="'rango-max-' + titulo()">Máximo</label>
+        <input [id]="'rango-max-' + titulo()" type="number" step="0.5" min="0"
+               class="form-control form-control-sm"
+               [ngModel]="rangoHorasLocal().max"
+               (ngModelChange)="actualizarRangoHoras('max', $event)">
+
+        <button type="button" class="btn btn-sm btn-primary w-100 mt-2" (click)="aplicarHoras()">
+          Aplicar
+        </button>
+      </div>
+    }
+
+    @if (tipoRango() === 'fechas') {
+      <div class="columna-panel-rango">
+        <label class="form-label small mb-1" [attr.for]="'rango-desde-' + titulo()">Desde</label>
+        <input [id]="'rango-desde-' + titulo()" type="date" class="form-control form-control-sm"
+               [ngModel]="rangoFechasLocal().desde"
+               (ngModelChange)="actualizarRangoFechas('desde', $event)">
+
+        <label class="form-label small mb-1 mt-2" [attr.for]="'rango-hasta-' + titulo()">Hasta</label>
+        <input [id]="'rango-hasta-' + titulo()" type="date" class="form-control form-control-sm"
+               [ngModel]="rangoFechasLocal().hasta"
+               (ngModelChange)="actualizarRangoFechas('hasta', $event)">
+
+        <button type="button" class="btn btn-sm btn-primary w-100 mt-2" (click)="aplicarFechas()">
+          Aplicar
+        </button>
+      </div>
+    }
+
+    <button type="button" class="columna-panel-limpiar" (click)="limpiar()">
+      <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar filtro
+    </button>
+  </div>
+}

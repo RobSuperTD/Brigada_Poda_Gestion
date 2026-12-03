@@ -128,8 +128,8 @@ export class PropuestaService {
     return this.http.delete<void>(`${this.baseUrl}/propuestas/grupos-duplicados/${id}`);
   }
 
-  /** Exporta el backlog filtrado en CSV (el mismo corte que el listado). */
-  exportarCsv(filtro: FiltroPropuestas): Observable<Blob> {
+  /** Exporta el backlog filtrado en Excel (el mismo corte que el listado). */
+  exportarXlsx(filtro: FiltroPropuestas): Observable<Blob> {
     const params = this.construirParams(filtro, false);
 
     return this.http.get(`${this.baseUrl}/propuestas/exportar`, {
@@ -168,6 +168,7 @@ export class PropuestaService {
     if (filtro.desde) params = params.set('desde', filtro.desde);
     if (filtro.hasta) params = params.set('hasta', filtro.hasta);
     if (filtro.orden) params = params.set('orden', filtro.orden);
+    if (filtro.direccion) params = params.set('direccion', filtro.direccion);
 
     return params;
   }

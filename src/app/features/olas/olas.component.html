@@ -57,8 +57,18 @@
                   {{ ola.fechaInicio | date: 'dd/MM/yyyy' }} →
                   {{ ola.fechaFin | date: 'dd/MM/yyyy' }}
                 </td>
-                <td class="small text-muted">{{ resumenPoblacion(ola) }}</td>
-                <td><app-badge-estado [valor]="ola.estado" /></td>
+                <td class="small text-muted">
+                  @if (ola.poblacionFoco.length) {
+                    @for (filtro of ola.poblacionFoco; track $index) {
+                      <span class="badge rounded-pill text-bg-light border me-1 mb-1">
+                        {{ filtro.tipoLabel ?? filtro.tipo }}@if (filtro.valorLabel || filtro.valor) {: {{ filtro.valorLabel ?? filtro.valor }}}
+                      </span>
+                    }
+                  } @else {
+                    Toda la organización
+                  }
+                </td>
+                <td><app-badge-valor [valor]="ola.estado" [label]="ola.estadoLabel" tipo="estadoOla" /></td>
                 <td class="text-end">{{ ola.cantidadPropuestas }}</td>
                 <td class="text-end">
                   <div class="btn-group btn-group-sm">
@@ -185,7 +195,7 @@
                           (ngModelChange)="actualizarFiltro($index, 'valor', $event)">
                           <option value="">Seleccione…</option>
                           @for (item of valoresFiltro(filtro.tipo); track item.id) {
-                            <option [value]="item.valor">{{ item.valor }}</option>
+                            <option [value]="item.valor">{{ item.label }}</option>
                           }
                         </select>
                       } @else {

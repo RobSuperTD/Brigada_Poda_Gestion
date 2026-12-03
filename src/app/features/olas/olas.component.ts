@@ -8,7 +8,7 @@ import { CrearOlaPayload, EditarOlaPayload, Ola, PoblacionFoco } from '../../cor
 import { CatalogoService } from '../../core/services/catalogo.service';
 import { OlaService } from '../../core/services/ola.service';
 import { extraerErrorApi, valorDetalle } from '../../core/utils/error-api.util';
-import { BadgeEstadoComponent } from '../../shared/components/badge-estado/badge-estado.component';
+import { BadgeValorComponent } from '../../shared/components/badge-valor/badge-valor.component';
 import { EstadoVacioComponent } from '../../shared/components/estado-vacio/estado-vacio.component';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
@@ -18,7 +18,7 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
  */
 @Component({
   selector: 'app-olas',
-  imports: [FormsModule, DatePipe, BadgeEstadoComponent, EstadoVacioComponent, TarjetaEstadisticaComponent],
+  imports: [FormsModule, DatePipe, BadgeValorComponent, EstadoVacioComponent, TarjetaEstadisticaComponent],
   templateUrl: './olas.component.html',
   styleUrl: './olas.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
