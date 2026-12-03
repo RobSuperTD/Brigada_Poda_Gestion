@@ -179,7 +179,7 @@
               </button>
               <button type="submit" class="btn btn-primary" [disabled]="guardando()">
                 @if (guardando()) {
-                  <span class="spinner-border spinner-border-sm me-2"></span>Guardando...
+                  <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Guardando…
                 } @else if (paso() === 4) {
                   <i class="bi bi-send me-1"></i>Enviar propuesta
                 } @else {

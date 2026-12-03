@@ -39,7 +39,7 @@
   background: var(--bg-secondary);
   border: 1.5px solid var(--border-color);
   border-radius: 12px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 
   &:focus-within {
     border-color: var(--primary-500);
@@ -69,6 +69,11 @@
   font-size: 0.95rem;
   color: var(--gray-800, #1e293b);
   outline: none;
+
+  &:focus-visible {
+    outline: 3px solid var(--accent-400);
+    outline-offset: 2px;
+  }
   border-radius: 12px;
 
   &::placeholder {
@@ -116,7 +121,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 
   &:hover {
     background: var(--gray-200);
@@ -134,7 +139,7 @@
   color: white;
   background: linear-gradient(135deg, var(--primary-500) 0%, var(--primary-600) 50%, var(--primary-700) 100%);
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1), color 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: var(--shadow-primary);
   display: inline-flex;
   align-items: center;

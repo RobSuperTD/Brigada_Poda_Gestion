@@ -1,6 +1,6 @@
 <section class="step-content">
   <h2 class="step-title">Selecciona el canal</h2>
-  <p class="step-subtitle">Elige por donde quieres recibir tu codigo de verificacion</p>
+  <p class="step-subtitle">Elige por dónde quieres recibir tu código de verificación</p>
 
   <form [formGroup]="formulario" (ngSubmit)="enviarInfo()" class="options-form">
     @if (correoPersonal) {
@@ -41,11 +41,11 @@
 
     <div class="actions">
       <button type="button" class="btn-back" (click)="cerrarModal()">
-        <i class="bi bi-arrow-left"></i> Atras
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Atrás
       </button>
       <button type="submit" class="btn-continue" [disabled]="cargando">
         @if (cargando) {
-          <span class="spinner"></span> Enviando...
+          <span class="spinner" aria-hidden="true"></span> Enviando…
         } @else {
           Enviar codigo
         }

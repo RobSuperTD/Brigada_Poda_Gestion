@@ -40,7 +40,7 @@
         @case (1) {
           <section class="login-step">
             <h2 class="step-title">Iniciar sesion</h2>
-            <p class="step-subtitle">Ingresa tu numero de documento para continuar</p>
+            <p class="step-subtitle">Ingresa tu número de documento para continuar</p>
 
             <form [formGroup]="formulario" (ngSubmit)="validar()" class="login-form">
               <div class="field">
@@ -78,7 +78,7 @@
 
               <button type="submit" class="btn-continue" [disabled]="formulario.invalid || cargando">
                 @if (cargando) {
-                  <span class="spinner"></span> Validando...
+                  <span class="spinner" aria-hidden="true"></span> Validando…
                 } @else {
                   Continuar
                 }

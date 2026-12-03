@@ -183,7 +183,7 @@
                           class="form-select form-select-sm"
                           [ngModel]="filtro.valor"
                           (ngModelChange)="actualizarFiltro($index, 'valor', $event)">
-                          <option value="">Seleccione...</option>
+                          <option value="">Seleccione…</option>
                           @for (item of valoresFiltro(filtro.tipo); track item.id) {
                             <option [value]="item.valor">{{ item.valor }}</option>
                           }

@@ -1,6 +1,6 @@
 <section class="step-content">
   <h2 class="step-title">Verificacion</h2>
-  <p class="step-subtitle">Ingresa el codigo de 6 digitos que recibiste</p>
+  <p class="step-subtitle">Ingresa el código de 6 dígitos que recibiste</p>
 
   <form [formGroup]="formulario" (ngSubmit)="enviarCodigo()" class="token-form">
     <div class="field">
@@ -11,6 +11,7 @@
           inputmode="numeric"
           autocomplete="one-time-code"
           maxlength="6"
+          spellcheck="false"
           formControlName="token"
           placeholder="000000"
           class="field-input token-input"
@@ -19,7 +20,7 @@
       @if (formulario.controls['token'].invalid && formulario.controls['token'].touched) {
         <div class="field-errors">
           @if (formulario.controls['token'].hasError('required')) {
-            <small>El codigo es obligatorio</small>
+            <small>El código es obligatorio</small>
           }
           @if (formulario.controls['token'].hasError('minlength') || formulario.controls['token'].hasError('maxlength')) {
             <small>Debe tener exactamente 6 caracteres</small>
@@ -30,11 +31,11 @@
 
     <div class="actions">
       <button type="button" class="btn-back" (click)="volverAtras()">
-        <i class="bi bi-arrow-left"></i> Atras
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Atrás
       </button>
       <button type="submit" class="btn-continue" [disabled]="formulario.invalid || cargando || bloqueado">
         @if (cargando) {
-          <span class="spinner"></span> Verificando...
+          <span class="spinner" aria-hidden="true"></span> Verificando…
         } @else {
           Confirmar
         }
@@ -52,7 +53,7 @@
           }
         </button>
       }
-      <button type="button" class="resend-link" (click)="volverAtras()">Cambiar metodo</button>
+      <button type="button" class="resend-link" (click)="volverAtras()">Cambiar método</button>
     </p>
   </form>
 </section>
