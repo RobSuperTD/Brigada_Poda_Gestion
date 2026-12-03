@@ -53,6 +53,10 @@ export class LocationBarComponent {
         return 'Nueva propuesta';
       case 'backlog':
         return 'Backlog';
+      case 'olas':
+        return 'Olas';
+      case 'aprobaciones':
+        return 'Aprobaciones';
       case 'bi':
         return 'Analítica';
       case 'login':

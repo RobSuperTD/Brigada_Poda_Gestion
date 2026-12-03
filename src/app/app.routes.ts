@@ -36,6 +36,17 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'olas',
+    loadComponent: () => import('./features/olas/olas.component').then(m => m.OlasComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'aprobaciones',
+    loadComponent: () =>
+      import('./features/aprobaciones/aprobaciones.component').then(m => m.AprobacionesComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: 'bi',
     loadComponent: () => import('./features/bi/bi.component').then(m => m.BiComponent),
     canActivate: [authGuard]

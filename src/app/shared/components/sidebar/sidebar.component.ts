@@ -59,6 +59,8 @@ export class SidebarComponent implements OnInit {
         const items: ItemMenu[] = [
           { ruta: '/propuesta/mias', etiqueta: 'Mis propuestas', icono: 'bi-clipboard-data' },
           { ruta: '/backlog', etiqueta: 'Backlog', icono: 'bi-kanban', soloComite: true },
+          { ruta: '/olas', etiqueta: 'Olas', icono: 'bi-layers', soloComite: true },
+          { ruta: '/aprobaciones', etiqueta: 'Aprobaciones', icono: 'bi-check2-square', soloJefe: true },
           { ruta: '/bi', etiqueta: 'Analítica (BI)', icono: 'bi-graph-up-arrow' }
         ];
 

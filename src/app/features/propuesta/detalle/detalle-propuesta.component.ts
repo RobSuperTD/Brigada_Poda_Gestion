@@ -3,13 +3,22 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { DetallePropuesta } from '../../../core/models/propuesta.model';
+import { PerfilService } from '../../../core/services/perfil.service';
 import { PropuestaService } from '../../../core/services/propuesta.service';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { LineaTiempoComponent } from '../../../shared/components/linea-tiempo/linea-tiempo.component';
+import { PanelClasificacionComponent } from '../../../shared/components/panel-clasificacion/panel-clasificacion.component';
 
 @Component({
   selector: 'app-detalle-propuesta',
-  imports: [RouterLink, DatePipe, DecimalPipe, BadgeEstadoComponent, LineaTiempoComponent],
+  imports: [
+    RouterLink,
+    DatePipe,
+    DecimalPipe,
+    BadgeEstadoComponent,
+    LineaTiempoComponent,
+    PanelClasificacionComponent
+  ],
   templateUrl: './detalle-propuesta.component.html',
   styleUrl: './detalle-propuesta.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -17,10 +26,15 @@ import { LineaTiempoComponent } from '../../../shared/components/linea-tiempo/li
 export class DetallePropuestaComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly propuestaService = inject(PropuestaService);
+  private readonly perfilService = inject(PerfilService);
 
   readonly cargando = signal(true);
   readonly detalle = signal<DetallePropuesta | null>(null);
   readonly error = signal<string | null>(null);
+
+  /** El Comité puede clasificar la propuesta desde el detalle. */
+  readonly esComite = signal(false);
+  readonly mostrarClasificacion = signal(false);
 
   async ngOnInit(): Promise<void> {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -30,6 +44,11 @@ export class DetallePropuestaComponent implements OnInit {
       this.cargando.set(false);
       return;
     }
+
+    this.perfilService.cargar().subscribe({
+      next: perfil => this.esComite.set(perfil.esMiembroComite),
+      error: () => this.esComite.set(false)
+    });
 
     this.propuestaService.obtener(id).subscribe({
       next: detalle => {
@@ -41,5 +60,9 @@ export class DetallePropuestaComponent implements OnInit {
         this.cargando.set(false);
       }
     });
+  }
+
+  protected alternarClasificacion(): void {
+    this.mostrarClasificacion.update(valor => !valor);
   }
 }

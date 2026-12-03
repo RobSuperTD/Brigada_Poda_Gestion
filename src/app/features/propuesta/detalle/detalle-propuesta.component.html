@@ -112,11 +112,65 @@
                 }
               </dd>
 
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Proceso</dt>
+              <dd class="col-7 col-sm-8">
+                {{ data.propuesta.proceso ?? 'Sin clasificar' }}
+                @if (data.propuesta.tipoProceso) {
+                  <span class="small text-muted">({{ data.propuesta.tipoProceso }})</span>
+                }
+              </dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Criticidad</dt>
+              <dd class="col-7 col-sm-8">
+                @if (data.propuesta.criticidad) {
+                  <app-badge-estado [valor]="data.propuesta.criticidad" />
+                  @if (data.propuesta.puntajeCriticidad !== null && data.propuesta.puntajeCriticidad !== undefined) {
+                    <span class="small text-muted ms-1">puntaje {{ data.propuesta.puntajeCriticidad }}</span>
+                  }
+                } @else {
+                  Sin clasificar
+                }
+              </dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Grupo de duplicados</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.grupoDuplicado ?? '—' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Macroproyecto / proyecto</dt>
+              <dd class="col-7 col-sm-8">
+                @if (data.propuesta.categorias.length) {
+                  {{ data.propuesta.categorias.join(', ') }}
+                } @else {
+                  —
+                }
+              </dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Responsable</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.responsable ?? '—' }}</dd>
+
+              <dt class="col-5 col-sm-4 text-muted fw-normal">Análisis del Comité</dt>
+              <dd class="col-7 col-sm-8">{{ data.propuesta.analisisInformacion ?? '—' }}</dd>
+
               <dt class="col-5 col-sm-4 text-muted fw-normal">Idea de mejora</dt>
               <dd class="col-7 col-sm-8">{{ data.propuesta.ideaMejora ?? '—' }}</dd>
             </dl>
           </div>
         </div>
+
+        @if (esComite()) {
+          <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Clasificación del Comité</span>
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="alternarClasificacion()">
+                {{ mostrarClasificacion() ? 'Ocultar' : 'Clasificar' }}
+              </button>
+            </div>
+            @if (mostrarClasificacion()) {
+              <div class="card-body">
+                <app-panel-clasificacion [propuesta]="data.propuesta" />
+              </div>
+            }
+          </div>
+        }
 
         @if (data.decisiones.length) {
           <div class="card mb-4">
@@ -125,7 +179,12 @@
               @for (decision of data.decisiones; track decision.idDecision) {
                 <div class="border rounded p-3 mb-2">
                   <div class="d-flex justify-content-between align-items-center mb-1">
-                    <app-badge-estado [valor]="decision.decision" />
+                    <div>
+                      <app-badge-estado [valor]="decision.decision" />
+                      @if (decision.nombreJefe) {
+                        <span class="small text-muted ms-2">{{ decision.nombreJefe }}</span>
+                      }
+                    </div>
                     <span class="small text-muted">{{ decision.fechaDecision | date: 'dd/MM/yyyy HH:mm' }}</span>
                   </div>
                   <p class="mb-0 small">{{ decision.justificacion }}</p>

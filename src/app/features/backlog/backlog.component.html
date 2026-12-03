@@ -21,29 +21,148 @@
     }
   </div>
 
+  @if (error()) {
+    <div class="alert alert-warning">{{ error() }}</div>
+  }
+
   <div class="card mb-3">
     <div class="card-body py-3">
       <div class="row g-2 align-items-end">
-        <div class="col-12 col-md-4">
-          <label class="form-label small mb-1" for="busqueda">Buscar</label>
-          <input id="busqueda" type="search" class="form-control" placeholder="Actividad o descripción"
-                 [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" (keyup.enter)="aplicarFiltros()">
+        <div class="col-12 col-md-4 col-xl-3">
+          <label class="form-label small mb-1" for="bk-busqueda">Buscar</label>
+          <input id="bk-busqueda" type="search" class="form-control form-control-sm"
+                 placeholder="Actividad o descripción"
+                 [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)"
+                 (keyup.enter)="aplicarFiltros()">
         </div>
-        <div class="col-12 col-md-3">
-          <label class="form-label small mb-1" for="estado">Estado</label>
-          <select id="estado" class="form-select" [ngModel]="estado()" (ngModelChange)="estado.set($event)">
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-estado">Estado</label>
+          <select id="bk-estado" class="form-select form-select-sm"
+                  [ngModel]="estado()" (ngModelChange)="estado.set($event)">
             <option value="">Todos</option>
             @for (item of estados; track item.valor) {
               <option [value]="item.valor">{{ item.texto }}</option>
             }
           </select>
         </div>
-        <div class="col-12 col-md-2">
-          <button type="button" class="btn btn-primary btn-sm" (click)="aplicarFiltros()">Filtrar</button>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-camino">Camino decidido</label>
+          <select id="bk-camino" class="form-select form-select-sm"
+                  [ngModel]="caminoDecidido()" (ngModelChange)="caminoDecidido.set($event)">
+            <option value="">Todos</option>
+            @for (item of caminos(); track item.id) {
+              <option [value]="item.valor">{{ item.valor }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-criticidad">Criticidad</label>
+          <select id="bk-criticidad" class="form-select form-select-sm"
+                  [ngModel]="criticidad()" (ngModelChange)="criticidad.set($event)">
+            <option value="">Todas</option>
+            @for (item of criticidades(); track item.id) {
+              <option [value]="item.valor">{{ item.valor }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-proceso">Proceso</label>
+          <select id="bk-proceso" class="form-select form-select-sm"
+                  [ngModel]="proceso()" (ngModelChange)="proceso.set($event)">
+            <option value="">Todos</option>
+            @for (item of procesos(); track item.id) {
+              <option [value]="item.valor">{{ item.valor }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-area">Área</label>
+          <select id="bk-area" class="form-select form-select-sm"
+                  [ngModel]="area()" (ngModelChange)="area.set($event)">
+            <option value="">Todas</option>
+            @for (item of areas(); track item.id) {
+              <option [value]="item.valor">{{ item.valor }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-subarea">Subárea</label>
+          <select id="bk-subarea" class="form-select form-select-sm"
+                  [ngModel]="subarea()" (ngModelChange)="subarea.set($event)">
+            <option value="">Todas</option>
+            @for (item of subareasVisibles(); track item.id) {
+              <option [value]="item.valor">{{ item.valor }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-aprobacion">Requiere aprobación</label>
+          <select id="bk-aprobacion" class="form-select form-select-sm"
+                  [ngModel]="requiereAprobacion()" (ngModelChange)="requiereAprobacion.set($event)">
+            <option value="">Todas</option>
+            <option value="true">Sí</option>
+            <option value="false">No</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-horas-min">Horas/mes (mín.)</label>
+          <input id="bk-horas-min" type="number" step="0.5" min="0" class="form-control form-control-sm"
+                 [ngModel]="horasMesMin()" (ngModelChange)="horasMesMin.set($event)">
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-horas-max">Horas/mes (máx.)</label>
+          <input id="bk-horas-max" type="number" step="0.5" min="0" class="form-control form-control-sm"
+                 [ngModel]="horasMesMax()" (ngModelChange)="horasMesMax.set($event)">
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-orden">Ordenar por</label>
+          <select id="bk-orden" class="form-select form-select-sm"
+                  [ngModel]="orden()" (ngModelChange)="orden.set($event)">
+            <option value="fecha">Fecha</option>
+            <option value="horas">Horas/mes</option>
+            <option value="criticidad">Criticidad</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-desde">Desde</label>
+          <input id="bk-desde" type="date" class="form-control form-control-sm"
+                 [ngModel]="desde()" (ngModelChange)="desde.set($event)">
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="form-label small mb-1" for="bk-hasta">Hasta</label>
+          <input id="bk-hasta" type="date" class="form-control form-control-sm"
+                 [ngModel]="hasta()" (ngModelChange)="hasta.set($event)">
+        </div>
+        <div class="col-12 col-md-4 col-xl-3 d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-primary" (click)="aplicarFiltros()">Filtrar</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="limpiarFiltros()">Limpiar</button>
         </div>
       </div>
     </div>
   </div>
+
+  @if (seleccionadas().length > 0) {
+    <div class="barra-masiva d-flex flex-wrap align-items-center gap-2 mb-3">
+      <span class="small fw-semibold">{{ seleccionadas().length }} seleccionadas</span>
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-outline-secondary" (click)="accionMasivaEstado('revisada')">
+          Marcar revisada
+        </button>
+        <button type="button" class="btn btn-outline-secondary" (click)="accionMasivaEstado('en_progreso')">
+          Marcar en progreso
+        </button>
+        <button type="button" class="btn btn-outline-secondary" (click)="accionMasivaEstado('ejecutada')">
+          Marcar ejecutada
+        </button>
+        <button type="button" class="btn btn-outline-primary" (click)="accionMasivaAprobacion()">
+          Solicitar aprobación
+        </button>
+      </div>
+      <button type="button" class="btn btn-sm btn-link text-muted ms-auto" (click)="seleccionadas.set([])">
+        Limpiar selección
+      </button>
+    </div>
+  }
 
   <div class="card">
     <div class="table-responsive">
@@ -51,10 +170,17 @@
         <caption class="visually-hidden">Backlog global de propuestas de poda</caption>
         <thead class="table-light">
           <tr>
+            <th scope="col" class="w-px">
+              <input type="checkbox" class="form-check-input" aria-label="Seleccionar todo"
+                     [checked]="seleccionadas().length > 0 && seleccionadas().length === propuestas().length"
+                     (change)="seleccionarTodas()">
+            </th>
             <th scope="col">Actividad o proceso</th>
             <th scope="col">Autor</th>
             <th scope="col">Estado</th>
             <th scope="col">Camino</th>
+            <th scope="col">Proceso</th>
+            <th scope="col">Criticidad</th>
             <th scope="col" class="text-end">Horas/mes</th>
             <th scope="col">Fecha</th>
             <th scope="col"><span class="visually-hidden">Acciones</span></th>
@@ -63,30 +189,73 @@
         <tbody>
           @if (cargando()) {
             @for (i of [1, 2, 3, 4, 5]; track i) {
-              <tr><td colspan="7"><div class="placeholder col-12"></div></td></tr>
+              <tr><td colspan="10"><div class="placeholder col-12"></div></td></tr>
             }
           } @else {
             @for (propuesta of propuestas(); track propuesta.idPropuesta) {
-              <tr>
+              <tr [class.fila-seleccionada]="estaSeleccionada(propuesta.idPropuesta)">
+                <td>
+                  <input type="checkbox" class="form-check-input"
+                         [checked]="estaSeleccionada(propuesta.idPropuesta)"
+                         (change)="alternarSeleccion(propuesta.idPropuesta)"
+                         [attr.aria-label]="'Seleccionar ' + propuesta.actividadProceso">
+                </td>
                 <td>
                   <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold">
                     {{ propuesta.actividadProceso }}
                   </a>
+                  @if (propuesta.accionATomar) {
+                    <div class="small text-warning-emphasis">
+                      <i class="bi bi-list-task me-1"></i>{{ propuesta.accionATomar }}
+                    </div>
+                  }
+                  @if (propuesta.grupoDuplicado && propuesta.grupoDuplicado !== 'Sin duplicado') {
+                    <span class="badge rounded-pill text-bg-light border">{{ propuesta.grupoDuplicado }}</span>
+                  }
                 </td>
                 <td class="small text-muted">{{ propuesta.nombreCreador ?? propuesta.idDocumentoCreador }}</td>
                 <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
                 <td class="small text-muted">{{ propuesta.caminoDecidido ?? propuesta.caminoSugerido ?? '—' }}</td>
+                <td class="small text-muted">{{ propuesta.proceso ?? '—' }}</td>
+                <td class="small">{{ propuesta.criticidad ?? '—' }}</td>
                 <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
                 <td class="small text-muted">{{ propuesta.fechaCreacion | date: 'dd/MM/yyyy' }}</td>
                 <td class="text-end">
-                  <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-sm btn-outline-secondary">
-                    Gestionar
-                  </a>
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" (click)="abrirClasificacion(propuesta)">
+                      Clasificar
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="abrirAccion(propuesta)">
+                      Acción
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="solicitarAprobacion(propuesta)"
+                            [disabled]="propuesta.requiereAprobacion">
+                      Aprobar
+                    </button>
+                    <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="btn btn-outline-secondary">
+                      Ver
+                    </a>
+                    <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                            aria-expanded="false" title="Cambiar estado">
+                      <i class="bi bi-arrow-repeat"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                      @for (item of estados; track item.valor) {
+                        @if (item.valor !== propuesta.estadoPropuesta) {
+                          <li>
+                            <button type="button" class="dropdown-item" (click)="cambiarEstado(propuesta, item.valor)">
+                              {{ item.texto }}
+                            </button>
+                          </li>
+                        }
+                      }
+                    </ul>
+                  </div>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="7">
+                <td colspan="10">
                   <app-estado-vacio
                     titulo="Backlog vacío"
                     mensaje="No hay propuestas que coincidan con los filtros aplicados."
@@ -112,3 +281,57 @@
     }
   </div>
 </section>
+
+@if (clasificando(); as propuesta) {
+  <div class="modal d-block" tabindex="-1" role="dialog" (click)="cerrarClasificacion()">
+    <div class="modal-dialog modal-lg modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 mb-0">Clasificar propuesta</h2>
+          <button type="button" class="btn-close" (click)="cerrarClasificacion()" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">{{ propuesta.actividadProceso }}</p>
+          <app-panel-clasificacion
+            [propuesta]="propuesta"
+            (clasificada)="clasificacionGuardada($event)" />
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop show"></div>
+}
+
+@if (asignandoAccion(); as propuesta) {
+  <div class="modal d-block" tabindex="-1" role="dialog" (click)="cerrarAccion()">
+    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 mb-0">Acción a tomar</h2>
+          <button type="button" class="btn-close" (click)="cerrarAccion()" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          @if (errorPanel()) {
+            <div class="alert alert-warning py-2 small">{{ errorPanel() }}</div>
+          }
+          <p class="small text-muted">{{ propuesta.actividadProceso }}</p>
+
+          <label class="form-label small" for="acc-texto">Acción</label>
+          <textarea id="acc-texto" rows="3" maxlength="2000" class="form-control form-control-sm"
+                    placeholder="Qué debe hacer el responsable"
+                    [ngModel]="accionTexto()" (ngModelChange)="accionTexto.set($event)"></textarea>
+
+          <label class="form-label small mt-3" for="acc-responsable">Responsable</label>
+          <input id="acc-responsable" type="text" maxlength="200" class="form-control form-control-sm"
+                 placeholder="Quién se hace cargo"
+                 [ngModel]="accionResponsable()" (ngModelChange)="accionResponsable.set($event)">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarAccion()">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" (click)="guardarAccion()">Guardar acción</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop show"></div>
+}

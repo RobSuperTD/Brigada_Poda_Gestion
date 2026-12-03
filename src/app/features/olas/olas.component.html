@@ -1,0 +1,226 @@
+<section class="olas">
+  <header class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    <div>
+      <h1 class="page-title mb-1">Olas de recolección</h1>
+      <p class="page-subtitle mb-0">Convocatorias de propuestas por período y población</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="abrirEditor(null)">
+      <i class="bi bi-plus-lg me-1"></i>Nueva ola
+    </button>
+  </header>
+
+  <div class="row g-3 mb-4">
+    @for (indicador of indicadores(); track indicador.titulo) {
+      <div class="col-12 col-sm-6 col-xl">
+        <app-tarjeta-estadistica
+          [titulo]="indicador.titulo"
+          [valor]="indicador.valor"
+          [icono]="indicador.icono"
+          [variante]="indicador.variante" />
+      </div>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-warning">{{ error() }}</div>
+  }
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <caption class="visually-hidden">Listado de olas de recolección</caption>
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Ola</th>
+            <th scope="col">Período</th>
+            <th scope="col">Población foco</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Propuestas</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando()) {
+            @for (i of [1, 2, 3]; track i) {
+              <tr><td colspan="6"><div class="placeholder col-12"></div></td></tr>
+            }
+          } @else {
+            @for (ola of olas(); track ola.idOla) {
+              <tr [class.ola-activa]="ola.estado === 'activa'">
+                <td>
+                  <div class="fw-semibold">{{ ola.nombre }}</div>
+                  @if (ola.descripcion) {
+                    <div class="small text-muted">{{ ola.descripcion }}</div>
+                  }
+                </td>
+                <td class="small text-nowrap">
+                  {{ ola.fechaInicio | date: 'dd/MM/yyyy' }} →
+                  {{ ola.fechaFin | date: 'dd/MM/yyyy' }}
+                </td>
+                <td class="small text-muted">{{ resumenPoblacion(ola) }}</td>
+                <td><app-badge-estado [valor]="ola.estado" /></td>
+                <td class="text-end">{{ ola.cantidadPropuestas }}</td>
+                <td class="text-end">
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" (click)="abrirEditor(ola)">
+                      Editar
+                    </button>
+                    @if (ola.estado !== 'cerrada') {
+                      <button type="button" class="btn btn-outline-danger" (click)="cerrar(ola)">
+                        Cerrar
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <app-estado-vacio
+                    titulo="Sin olas"
+                    mensaje="Todavía no hay olas de recolección registradas."
+                    icono="bi-layers" />
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+@if (editorAbierto()) {
+  <div class="modal d-block" tabindex="-1" role="dialog" (click)="cerrarEditor()">
+    <div class="modal-dialog modal-lg modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 mb-0">
+            {{ editando() ? 'Editar ola' : 'Nueva ola' }}
+          </h2>
+          <button type="button" class="btn-close" (click)="cerrarEditor()" aria-label="Cerrar"></button>
+        </div>
+
+        <div class="modal-body">
+          @if (errorFormulario()) {
+            <div class="alert alert-warning py-2 small">{{ errorFormulario() }}</div>
+          }
+
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small" for="ola-nombre">Nombre</label>
+              <input
+                id="ola-nombre"
+                type="text"
+                maxlength="200"
+                class="form-control form-control-sm"
+                placeholder="Ola de recolección - Q1"
+                [ngModel]="formulario().nombre"
+                (ngModelChange)="actualizar('nombre', $event)" />
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label small" for="ola-inicio">Fecha de inicio</label>
+              <input
+                id="ola-inicio"
+                type="date"
+                class="form-control form-control-sm"
+                [ngModel]="formulario().fechaInicio"
+                (ngModelChange)="actualizar('fechaInicio', $event)" />
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label small" for="ola-fin">Fecha de fin</label>
+              <input
+                id="ola-fin"
+                type="date"
+                class="form-control form-control-sm"
+                [ngModel]="formulario().fechaFin"
+                (ngModelChange)="actualizar('fechaFin', $event)" />
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small" for="ola-descripcion">Descripción</label>
+              <textarea
+                id="ola-descripcion"
+                rows="2"
+                maxlength="1000"
+                class="form-control form-control-sm"
+                placeholder="Objetivo de la ola (opcional)"
+                [ngModel]="formulario().descripcion"
+                (ngModelChange)="actualizar('descripcion', $event)"></textarea>
+            </div>
+
+            <div class="col-12">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label small mb-0">Población foco</label>
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="agregarFiltro()">
+                  <i class="bi bi-plus-lg me-1"></i>Agregar filtro
+                </button>
+              </div>
+
+              @if (poblacionFoco().length === 0) {
+                <p class="small text-muted mb-0">
+                  Sin población foco: la ola aplica a toda la organización.
+                </p>
+              } @else {
+                @for (filtro of poblacionFoco(); track $index) {
+                  <div class="row g-2 align-items-center mb-2">
+                    <div class="col-12 col-md-4">
+                      <select
+                        class="form-select form-select-sm"
+                        [ngModel]="filtro.tipo"
+                        (ngModelChange)="actualizarFiltro($index, 'tipo', $event)">
+                        <option value="area">Área</option>
+                        <option value="subarea">Subárea</option>
+                        <option value="nivel">Nivel</option>
+                        <option value="miembro_comite">Solo miembros del Comité</option>
+                      </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                      @if (requiereValor(filtro.tipo)) {
+                        <select
+                          class="form-select form-select-sm"
+                          [ngModel]="filtro.valor"
+                          (ngModelChange)="actualizarFiltro($index, 'valor', $event)">
+                          <option value="">Seleccione...</option>
+                          @for (item of valoresFiltro(filtro.tipo); track item.id) {
+                            <option [value]="item.valor">{{ item.valor }}</option>
+                          }
+                        </select>
+                      } @else {
+                        <div class="small text-muted py-2">
+                          La ola aplica solo a miembros del Comité.
+                        </div>
+                      }
+                    </div>
+                    <div class="col-12 col-md-2 text-end">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        (click)="quitarFiltro($index)"
+                        aria-label="Quitar filtro">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarEditor()">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" (click)="guardar()" [disabled]="guardando()">
+            @if (guardando()) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            {{ editando() ? 'Guardar cambios' : 'Crear ola' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop show"></div>
+}

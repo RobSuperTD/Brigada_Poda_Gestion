@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 
-import { Propuesta } from '../../core/models/propuesta.model';
+import { Propuesta, ResumenPropuestas } from '../../core/models/propuesta.model';
 import { PropuestaService } from '../../core/services/propuesta.service';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
@@ -23,21 +23,35 @@ export class BiComponent implements OnInit {
 
   readonly cargando = signal(true);
   readonly propuestas = signal<Propuesta[]>([]);
+  readonly resumen = signal<ResumenPropuestas | null>(null);
   readonly alcance = signal<'mio' | 'backlog'>('mio');
 
   readonly indicadores = computed(() => {
+    const resumen = this.resumen();
     const items = this.propuestas();
-    const horasMes = items.reduce((total, p) => total + (p.horasMesTotal ?? 0), 0);
-    const horasAnio = items.reduce((total, p) => total + (p.horasAnoTotal ?? 0), 0);
-    const promedio = items.length ? horasMes / items.length : 0;
-    const conAccion = items.filter(p => !!p.accionATomar).length;
 
     return [
-      { titulo: 'Propuestas', valor: items.length, icono: 'bi-clipboard-data', variante: 'primary' as const },
-      { titulo: 'Horas/mes', valor: horasMes, icono: 'bi-clock-history', variante: 'info' as const },
-      { titulo: 'Horas/año', valor: horasAnio, icono: 'bi-calendar3', variante: 'secondary' as const },
-      { titulo: 'Promedio por propuesta', valor: promedio, icono: 'bi-graph-up', variante: 'secondary' as const },
-      { titulo: 'Con acción requerida', valor: conAccion, icono: 'bi-list-task', variante: 'warning' as const }
+      { titulo: 'Propuestas', valor: resumen?.total ?? items.length, icono: 'bi-clipboard-data', variante: 'primary' as const },
+      { titulo: 'Horas/mes', valor: resumen?.horasMesTotal ?? 0, icono: 'bi-clock-history', variante: 'info' as const },
+      { titulo: 'Horas/año', valor: resumen?.horasAnoTotal ?? 0, icono: 'bi-calendar3', variante: 'secondary' as const },
+      {
+        titulo: 'Sin clasificar',
+        valor: resumen?.sinClasificar ?? 0,
+        icono: 'bi-inbox',
+        variante: 'warning' as const
+      },
+      {
+        titulo: 'Por aprobar',
+        valor: resumen?.requierenAprobacion ?? 0,
+        icono: 'bi-hourglass-split',
+        variante: 'warning' as const
+      },
+      {
+        titulo: '% macroproyecto',
+        valor: resumen?.porcentajeMacroproyecto ?? 0,
+        icono: 'bi-diagram-3',
+        variante: 'secondary' as const
+      }
     ];
   });
 
@@ -57,15 +71,20 @@ export class BiComponent implements OnInit {
   private cargar(): void {
     this.cargando.set(true);
 
-    this.propuestaService
-      .listar({ alcance: this.alcance(), page: 1, pageSize: 500 })
-      .subscribe({
-        next: respuesta => {
-          this.propuestas.set(respuesta.items);
-          this.cargando.set(false);
-        },
-        error: () => this.cargando.set(false)
-      });
+    const filtro = { alcance: this.alcance(), page: 1, pageSize: 500 };
+
+    this.propuestaService.listar(filtro).subscribe({
+      next: respuesta => {
+        this.propuestas.set(respuesta.items);
+        this.cargando.set(false);
+      },
+      error: () => this.cargando.set(false)
+    });
+
+    this.propuestaService.resumen(filtro).subscribe({
+      next: resumen => this.resumen.set(resumen),
+      error: () => this.resumen.set(null)
+    });
   }
 
   private distribuir(campo: keyof Propuesta, campoAlterno?: keyof Propuesta): BarraGrafica[] {

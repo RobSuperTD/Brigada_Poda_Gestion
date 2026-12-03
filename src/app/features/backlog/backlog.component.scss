@@ -10,3 +10,19 @@ td a {
     text-decoration: underline;
   }
 }
+
+.w-px {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.fila-seleccionada {
+  background: var(--primary-50);
+}
+
+.barra-masiva {
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+}

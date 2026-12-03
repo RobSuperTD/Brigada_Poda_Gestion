@@ -65,6 +65,8 @@ export interface DecisionJefe {
   decision: string;
   justificacion: string;
   fechaDecision: string;
+  /** Nombre del jefe que decidió (visible para el autor y el Comité). */
+  nombreJefe?: string | null;
 }
 
 export interface DetallePropuesta {
@@ -113,13 +115,104 @@ export interface EditarPropuestaPayload {
   borrador?: boolean;
 }
 
+/** Filtros combinables del backlog (US-CM-01). */
 export interface FiltroPropuestas {
   alcance?: 'mio' | 'equipo' | 'backlog';
   estado?: string | null;
   busqueda?: string | null;
+  caminoDecidido?: string | null;
+  caminoSugerido?: string | null;
+  criticidad?: string | null;
+  proceso?: string | null;
+  area?: string | null;
+  subarea?: string | null;
+  grupoDuplicadoId?: number | null;
   requiereAprobacion?: boolean | null;
+  horasMesMin?: number | null;
+  horasMesMax?: number | null;
   desde?: string | null;
   hasta?: string | null;
+  orden?: 'fecha' | 'horas' | 'criticidad';
   page?: number;
   pageSize?: number;
+}
+
+/** Payload del panel de clasificación del Comité (US-CM-02). */
+export interface ClasificarPropuestaPayload {
+  procesoId?: number | null;
+  tipoProceso?: string | null;
+  caminoDecididoId?: number | null;
+  criticidadId?: number | null;
+  puntajeCriticidad?: number | null;
+  grupoDuplicadoId?: number | null;
+  macroproyectoId?: number | null;
+  proyectoOrganizacionalId?: number | null;
+  responsable?: string | null;
+  analisisInformacion?: string | null;
+}
+
+export interface AccionPropuestaPayload {
+  accion: string;
+  responsable?: string | null;
+}
+
+export interface CambiarEstadoPayload {
+  estado: EstadoPropuesta;
+  motivo?: string | null;
+}
+
+export interface DecisionJefePayload {
+  decision: 'aprobada' | 'rechazada';
+  justificacion: string;
+}
+
+/** Acción en bloque sobre varias propuestas del backlog. */
+export interface AccionMasivaPayload {
+  idsPropuesta: number[];
+  accion: 'estado' | 'accion' | 'aprobacion';
+  estado?: string | null;
+  accionATomar?: string | null;
+  responsable?: string | null;
+  motivo?: string | null;
+}
+
+export interface ResultadoAccionMasiva {
+  idPropuesta: number;
+  exitosa: boolean;
+  mensaje?: string | null;
+}
+
+/** Resumen estadístico del alcance (tarjetas del backlog y la analítica). */
+export interface ResumenPropuestas {
+  total: number;
+  porEstado: Record<string, number>;
+  horasMesTotal: number;
+  horasAnoTotal: number;
+  requierenAprobacion: number;
+  sinClasificar: number;
+  conProceso: number;
+  conDuplicado: number;
+  conMacroproyecto: number;
+  porcentajeMacroproyecto: number;
+}
+
+/** Grupo de duplicados con sus horas reportadas vs. sin duplicar (R-DUP). */
+export interface GrupoDuplicadoResumen {
+  idGrupoDuplicado: number;
+  nombre: string;
+  descripcion?: string | null;
+  cantidadPropuestas: number;
+  horasMesReportadas: number;
+  horasMesSinDuplicar: number;
+  horasAnoReportadas: number;
+  idsPropuesta: number[];
+}
+
+/** Solicitud de aprobación pendiente dirigida al jefe (US-JE-01). */
+export interface SolicitudAprobacionPendiente {
+  idSolicitud: number;
+  idPropuesta: number;
+  comentario?: string | null;
+  fechaSolicitud: string;
+  propuesta: PropuestaJefe;
 }

@@ -795,6 +795,38 @@ textarea.form-control {
   border-color: var(--primary-100);
 }
 
+/* Estados de las olas */
+.estado-programada {
+  background: var(--info-light);
+  color: var(--info-dark);
+  border-color: #bae6fd;
+}
+
+.estado-activa {
+  background: var(--success-light);
+  color: var(--success-dark);
+  border-color: #bbf7d0;
+}
+
+/* Criticidades */
+.estado-alta {
+  background: var(--danger-light);
+  color: var(--danger-dark);
+  border-color: #fecaca;
+}
+
+.estado-media {
+  background: var(--warning-light);
+  color: var(--warning-dark);
+  border-color: #fde68a;
+}
+
+.estado-baja {
+  background: var(--bg-tertiary);
+  color: var(--gray-600);
+  border-color: var(--gray-200);
+}
+
 /* ==========================================================================
    Layout: barra lateral + area de contenido
    ========================================================================== */

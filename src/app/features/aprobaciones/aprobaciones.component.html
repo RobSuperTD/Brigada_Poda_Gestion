@@ -1,0 +1,203 @@
+<section class="aprobaciones">
+  <header class="mb-4">
+    <h1 class="page-title mb-1">Aprobaciones de mi equipo</h1>
+    <p class="page-subtitle mb-0">
+      Las propuestas se muestran de forma anónima: usted decide sin conocer quién las radicó
+    </p>
+  </header>
+
+  <div class="row g-3 mb-4">
+    @for (indicador of indicadores(); track indicador.titulo) {
+      <div class="col-12 col-sm-6 col-xl">
+        <app-tarjeta-estadistica
+          [titulo]="indicador.titulo"
+          [valor]="indicador.valor"
+          [icono]="indicador.icono"
+          [variante]="indicador.variante" />
+      </div>
+    }
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body py-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label small mb-1" for="apr-busqueda">Buscar</label>
+          <input
+            id="apr-busqueda"
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Actividad o descripción"
+            [ngModel]="busqueda()"
+            (ngModelChange)="busqueda.set($event)"
+            (keyup.enter)="aplicarFiltros()" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1" for="apr-estado">Estado</label>
+          <select
+            id="apr-estado"
+            class="form-select form-select-sm"
+            [ngModel]="filtroEstado()"
+            (ngModelChange)="filtroEstado.set($event)">
+            <option value="">Todos</option>
+            @for (item of estados; track item.valor) {
+              <option [value]="item.valor">{{ item.texto }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1" for="apr-criticidad">Criticidad</label>
+          <select
+            id="apr-criticidad"
+            class="form-select form-select-sm"
+            [ngModel]="filtroCriticidad()"
+            (ngModelChange)="filtroCriticidad.set($event)">
+            <option value="">Todas</option>
+            @for (item of criticidades(); track item.id) {
+              <option [value]="item.valor">{{ item.valor }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-12 col-md-2">
+          <button type="button" class="btn btn-sm btn-primary" (click)="aplicarFiltros()">Filtrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-warning">{{ error() }}</div>
+  }
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <caption class="visually-hidden">Propuestas de su equipo pendientes de decisión</caption>
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Autor</th>
+            <th scope="col">Actividad o proceso</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Camino decidido</th>
+            <th scope="col">Criticidad</th>
+            <th scope="col" class="text-end">Horas/mes</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando()) {
+            @for (i of [1, 2, 3, 4]; track i) {
+              <tr><td colspan="7"><div class="placeholder col-12"></div></td></tr>
+            }
+          } @else {
+            @for (propuesta of equipo(); track propuesta.idPropuesta) {
+              <tr>
+                <td class="text-muted small">
+                  <i class="bi bi-incognito me-1"></i>{{ propuesta.autor }}
+                </td>
+                <td>
+                  <div class="fw-semibold">{{ propuesta.actividadProceso }}</div>
+                  @if (pendienteDe(propuesta.idPropuesta); as pendiente) {
+                    <div class="small text-warning-emphasis">
+                      <i class="bi bi-hourglass-split me-1"></i>Aprobación pendiente
+                      @if (pendiente.comentario) {
+                        · {{ pendiente.comentario }}
+                      }
+                    </div>
+                  }
+                </td>
+                <td><app-badge-estado [valor]="propuesta.estadoPropuesta" /></td>
+                <td class="small text-muted">{{ propuesta.caminoDecidido ?? propuesta.caminoSugerido ?? '—' }}</td>
+                <td class="small">{{ propuesta.criticidad ?? '—' }}</td>
+                <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
+                <td class="text-end">
+                  @if (pendienteDe(propuesta.idPropuesta)) {
+                    <button type="button" class="btn btn-sm btn-primary" (click)="abrirDecision(propuesta)">
+                      Decidir
+                    </button>
+                  } @else {
+                    <span class="small text-muted">—</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7">
+                  <app-estado-vacio
+                    titulo="Sin propuestas por revisar"
+                    mensaje="No hay propuestas de su equipo que requieran aprobación."
+                    icono="bi-inbox" />
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+@if (enDecision(); as propuesta) {
+  <div class="modal d-block" tabindex="-1" role="dialog" (click)="cerrarDecision()">
+    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 mb-0">Decisión sobre la propuesta</h2>
+          <button type="button" class="btn-close" (click)="cerrarDecision()" aria-label="Cerrar"></button>
+        </div>
+
+        <div class="modal-body">
+          <dl class="row small mb-3">
+            <dt class="col-4 col-sm-3 text-muted fw-normal">Autor</dt>
+            <dd class="col-8 col-sm-9">{{ propuesta.autor }}</dd>
+
+            <dt class="col-4 col-sm-3 text-muted fw-normal">Actividad</dt>
+            <dd class="col-8 col-sm-9">{{ propuesta.actividadProceso }}</dd>
+
+            <dt class="col-4 col-sm-3 text-muted fw-normal">Horas/mes</dt>
+            <dd class="col-8 col-sm-9">{{ propuesta.horasMesTotal | number: '1.0-2' }}</dd>
+          </dl>
+
+          @if (errorDecision()) {
+            <div class="alert alert-warning py-2 small">{{ errorDecision() }}</div>
+          }
+
+          <label class="form-label small" for="apr-justificacion">
+            Justificación <span class="text-danger">*</span>
+          </label>
+          <textarea
+            id="apr-justificacion"
+            rows="4"
+            maxlength="1000"
+            class="form-control form-control-sm"
+            placeholder="Explique el motivo de su decisión (mínimo 10 caracteres)"
+            [ngModel]="justificacion()"
+            (ngModelChange)="justificacion.set($event)"></textarea>
+          <div class="form-text">La justificación es obligatoria y queda visible para el autor y el Comité.</div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarDecision()">Cancelar</button>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-danger"
+            (click)="decidir(propuesta, 'rechazada')"
+            [disabled]="decidiendo()">
+            Rechazar
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            (click)="decidir(propuesta, 'aprobada')"
+            [disabled]="decidiendo()">
+            @if (decidiendo()) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            Aprobar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop show"></div>
+}

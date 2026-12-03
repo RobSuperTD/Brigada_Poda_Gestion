@@ -26,8 +26,10 @@ src/app/
 ├── features/
 │   ├── login/                     # flujo de login con SuperIdentity (ya implementado)
 │   │   └── modal/{token-modal,verificacion-modal}
-│   ├── redirect/                  # entrada por rol: comité -> backlog, colaborador -> sus propuestas
-│   ├── backlog/                   # backlog global del Comité de Poda
+│   ├── redirect/                  # entrada por rol: comité -> backlog, jefe -> aprobaciones
+│   ├── backlog/                   # backlog del Comité: filtros, clasificación y acciones
+│   ├── olas/                      # gestión de olas (editor + cierre confirmable)
+│   ├── aprobaciones/              # aprobaciones del jefe inmediato (vista anónima)
 │   ├── bi/                        # analítica: tarjetas detalladas y gráficas
 │   └── propuesta/                 # módulo del colaborador
 │       ├── nueva/                 # formulario de poda en 4 pasos
@@ -35,8 +37,9 @@ src/app/
 │       └── detalle/               # detalle + línea de tiempo + feedback del jefe
 ├── shared/
 │   └── components/
-│       ├── sidebar/               # navegación lateral + usuario
+│       ├── sidebar/               # navegación lateral colapsable + usuario
 │       ├── location-bar/          # dónde estamos (migas de navegación)
+│       ├── panel-clasificacion/   # panel de clasificación del Comité
 │       ├── tarjeta-estadistica/   # KPI card
 │       ├── badge-estado/          # badge por estado/camino
 │       ├── linea-tiempo/          # timeline de eventos
@@ -46,21 +49,37 @@ src/app/
 
 ## Layout
 
-- **Navegación lateral** a la izquierda (sin barra superior): marca de casa, menú por rol y usuario
-  con cierre de sesión.
-- **Location bar** siempre visible: indica dónde estamos parados.
-- **No hay página de inicio**: la entrada depende del rol (Comité → backlog global; colaborador →
-  sus propuestas). "Nueva propuesta" se accede solo con el botón, no desde el menú.
+- **Navegación lateral** a la izquierda (sin barra superior), **colapsable**: en estado contraído
+  (por defecto) solo muestra iconos; el botón hamburguesa expande y contrae. En estado expandido
+  muestra el ícono de hamburguesa + el nombre de la app, el menú por rol y el usuario.
+- **Location bar** integrada en la página (sin panel propio ni borde): indica dónde estamos.
+- **No hay página de inicio**: la entrada depende del rol (Comité → backlog global; jefe →
+  aprobaciones; colaborador → sus propuestas). "Nueva propuesta" se accede solo con el botón.
 
-## Pantallas (Fase 2)
+## Pantallas
 
-| Ruta | Pantalla | Descripción |
-|---|---|---|
-| `/propuesta/mias` | Mis propuestas | Tarjetas de estadísticas (una línea) + tabla con filtros y paginación |
-| `/propuesta/nueva` | Nueva propuesta | Wizard de 4 pasos (Rama seca, Cuánto pesa, A quién afecta, Tu idea) con cálculo de horas en vivo. Los datos del autor (área, cargo, nivel) se toman de la base corporativa, no se preguntan |
-| `/propuesta/:id` | Detalle | Datos capturados, estado, camino, feedback del jefe y línea de tiempo |
-| `/backlog` | Backlog (Comité) | Tarjetas de estadísticas + tabla global de propuestas |
-| `/bi` | Analítica | Tarjetas detalladas y gráficas por estado, camino y frecuencia |
+| Ruta | Pantalla | Rol | Descripción |
+|---|---|---|---|
+| `/propuesta/mias` | Mis propuestas | todos | Tarjetas de estadísticas (una línea) + tabla con filtros y paginación |
+| `/propuesta/nueva` | Nueva propuesta | todos | Wizard de 4 pasos (Rama seca, Cuánto pesa, A quién afecta, Tu idea) con cálculo de horas en vivo. Los datos del autor (área, cargo, nivel) se toman de la base corporativa, no se preguntan |
+| `/propuesta/:id` | Detalle | todos | Datos capturados, clasificación, estado, feedback del jefe y línea de tiempo |
+| `/backlog` | Backlog | Comité | Tarjetas + filtros combinables + selección múltiple con acciones masivas + panel de clasificación |
+| `/olas` | Olas | Comité | Listado, editor con población foco y cierre con confirmación |
+| `/aprobaciones` | Aprobaciones | Jefe | Backlog **anónimo** del equipo, con aprobar/rechazar y justificación obligatoria |
+| `/bi` | Analítica | todos | Tarjetas detalladas y gráficas por estado, camino y frecuencia |
+
+### Panel de clasificación del Comité
+
+Modal reutilizable (backlog y detalle) con proceso, camino decidido, criticidad y puntaje,
+macroproyecto, proyecto organizacional, grupo de duplicados, responsable y análisis. Al guardar,
+el backend persiste y registra el evento `clasificacion`; si se cambia la criticidad, el backend
+recalcula el puntaje con las reglas `R-CRIT`.
+
+### Acciones masivas
+
+En el backlog se pueden seleccionar varias propuestas (checkbox de la cabecera) y aplicar en
+bloque: marcar revisada / en progreso / ejecutada, o solicitar la aprobación del jefe. La API
+responde el resultado **por propuesta**, así que un fallo puntual no revierte las demás.
 
 ## Integración con la API
 
@@ -68,10 +87,13 @@ Los servicios de `core/services` consumen la API del backend (`environment.apis.
 
 | Servicio | Endpoints |
 |---|---|
-| `PropuestaService` | `GET/POST /api/propuestas`, `GET/PATCH /api/propuestas/{id}`, `GET /api/propuestas/{id}/eventos` |
-| `OlaService` | `GET /api/olas`, `GET /api/olas/activas` |
+| `PropuestaService` | Listado por alcance, resumen, detalle, eventos, crear, editar, clasificar, acciones, estado, solicitud/decision de aprobación, duplicados y acciones masivas |
+| `OlaService` | `GET /api/olas`, `GET /api/olas/activas`, `POST /api/olas`, `PATCH /api/olas/{id}`, `PATCH /api/olas/{id}/cerrar` |
 | `CatalogoService` | `GET /api/catalogos/{tipo}` (con cache en memoria) |
 | `PerfilService` | `GET /api/me` (perfil, atributos y permisos) |
+
+Los errores se normalizan con `core/utils/error-api.util.ts` (`extraerErrorApi`), que traduce el
+envoltorio `{ error: { code, message, details } }` a un mensaje presentable.
 
 ### Modo simulado (desarrollo local)
 
@@ -84,6 +106,9 @@ documento desde la consola del navegador:
 localStorage.setItem('brigada-documento-simulado', '1000000304'); // jefe inmediato
 location.reload();
 ```
+
+También se puede forzar el actor con el query param `?documento=1000000304` (útil para revisar
+cada rol sin abrir la consola).
 
 Documentos de prueba del backend local: `1000000301` (colaborador), `1000000304` (comité y jefe).
 

@@ -2,13 +2,28 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import Swal from 'sweetalert2';
 
-import { EstadoPropuesta, Propuesta } from '../../core/models/propuesta.model';
+import { CatalogoItem } from '../../core/models/catalogo.model';
+import {
+  AccionMasivaPayload,
+  EstadoPropuesta,
+  Propuesta,
+  ResumenPropuestas
+} from '../../core/models/propuesta.model';
+import { CatalogoService } from '../../core/services/catalogo.service';
 import { PropuestaService } from '../../core/services/propuesta.service';
+import { extraerErrorApi } from '../../core/utils/error-api.util';
 import { BadgeEstadoComponent } from '../../shared/components/badge-estado/badge-estado.component';
 import { EstadoVacioComponent } from '../../shared/components/estado-vacio/estado-vacio.component';
+import { PanelClasificacionComponent } from '../../shared/components/panel-clasificacion/panel-clasificacion.component';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 
+/**
+ * Backlog del Comité de Poda (ÉPICA D): tabla con filtros combinables, resumen estadístico,
+ * panel de clasificación, acciones masivas, acción a tomar, cambio de estado y solicitud de
+ * aprobación del jefe inmediato.
+ */
 @Component({
   selector: 'app-backlog',
   imports: [
@@ -18,6 +33,7 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
     DecimalPipe,
     BadgeEstadoComponent,
     EstadoVacioComponent,
+    PanelClasificacionComponent,
     TarjetaEstadisticaComponent
   ],
   templateUrl: './backlog.component.html',
@@ -26,15 +42,46 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
 })
 export class BacklogComponent implements OnInit {
   private readonly propuestaService = inject(PropuestaService);
+  private readonly catalogoService = inject(CatalogoService);
 
   readonly cargando = signal(true);
   readonly propuestas = signal<Propuesta[]>([]);
+  readonly resumen = signal<ResumenPropuestas | null>(null);
   readonly total = signal(0);
   readonly page = signal(1);
   readonly pageSize = signal(25);
+  readonly error = signal<string | null>(null);
 
+  // ---------------------------------------------------------------- Filtros
   readonly busqueda = signal('');
   readonly estado = signal('');
+  readonly caminoDecidido = signal('');
+  readonly criticidad = signal('');
+  readonly proceso = signal('');
+  readonly area = signal('');
+  readonly subarea = signal('');
+  readonly requiereAprobacion = signal<'' | 'true' | 'false'>('');
+  readonly horasMesMin = signal<number | null>(null);
+  readonly horasMesMax = signal<number | null>(null);
+  readonly desde = signal('');
+  readonly hasta = signal('');
+  readonly orden = signal<'fecha' | 'horas' | 'criticidad'>('fecha');
+
+  readonly procesos = signal<CatalogoItem[]>([]);
+  readonly caminos = signal<CatalogoItem[]>([]);
+  readonly criticidades = signal<CatalogoItem[]>([]);
+  readonly areas = signal<CatalogoItem[]>([]);
+  readonly subareas = signal<CatalogoItem[]>([]);
+
+  // ---------------------------------------------------------------- Selección
+  readonly seleccionadas = signal<number[]>([]);
+
+  // ---------------------------------------------------------------- Paneles
+  readonly clasificando = signal<Propuesta | null>(null);
+  readonly asignandoAccion = signal<Propuesta | null>(null);
+  readonly accionTexto = signal('');
+  readonly accionResponsable = signal('');
+  readonly errorPanel = signal<string | null>(null);
 
   readonly estados: { valor: EstadoPropuesta; texto: string }[] = [
     { valor: 'nueva', texto: 'Nueva' },
@@ -44,44 +91,115 @@ export class BacklogComponent implements OnInit {
     { valor: 'cerrada', texto: 'Cerrada' }
   ];
 
-  /** Indicadores del backlog (una sola linea de tarjetas). */
+  /** Subáreas filtradas por el área seleccionada (el catálogo expone `idArea`). */
+  readonly subareasVisibles = computed(() => {
+    const area = this.area();
+    if (!area) return this.subareas();
+
+    const idArea = this.areas().find(item => item.valor === area)?.id;
+    if (!idArea) return this.subareas();
+
+    return this.subareas().filter(item => item.idArea === idArea);
+  });
+
   readonly indicadores = computed(() => {
-    const items = this.propuestas();
-    const porEstado = (estado: EstadoPropuesta) => items.filter(p => p.estadoPropuesta === estado).length;
-    const horas = items.reduce((total, p) => total + (p.horasMesTotal ?? 0), 0);
+    const resumen = this.resumen();
 
     return [
-      { titulo: 'Propuestas', valor: items.length, icono: 'bi-clipboard-data', variante: 'primary' as const },
-      { titulo: 'Pendientes', valor: porEstado('nueva'), icono: 'bi-inbox', variante: 'secondary' as const },
-      { titulo: 'En progreso', valor: porEstado('en_progreso'), icono: 'bi-hourglass-split', variante: 'warning' as const },
-      { titulo: 'Ejecutadas', valor: porEstado('ejecutada'), icono: 'bi-check2-circle', variante: 'success' as const },
-      { titulo: 'Horas/mes', valor: horas, icono: 'bi-clock-history', variante: 'info' as const }
+      {
+        titulo: 'Propuestas',
+        valor: resumen?.total ?? this.total(),
+        icono: 'bi-clipboard-data',
+        variante: 'primary' as const
+      },
+      {
+        titulo: 'Sin clasificar',
+        valor: resumen?.sinClasificar ?? 0,
+        icono: 'bi-inbox',
+        variante: 'secondary' as const
+      },
+      {
+        titulo: 'Por aprobar',
+        valor: resumen?.requierenAprobacion ?? 0,
+        icono: 'bi-hourglass-split',
+        variante: 'warning' as const
+      },
+      {
+        titulo: 'Ejecutadas',
+        valor: resumen?.porEstado?.['ejecutada'] ?? 0,
+        icono: 'bi-check2-circle',
+        variante: 'success' as const
+      },
+      {
+        titulo: 'Horas/mes',
+        valor: resumen?.horasMesTotal ?? 0,
+        icono: 'bi-clock-history',
+        variante: 'info' as const
+      },
+      {
+        titulo: '% macroproyecto',
+        valor: resumen?.porcentajeMacroproyecto ?? 0,
+        icono: 'bi-diagram-3',
+        variante: 'secondary' as const
+      }
     ];
   });
 
   ngOnInit(): void {
+    this.cargarCatalogos();
     this.cargar();
+  }
+
+  private cargarCatalogos(): void {
+    this.catalogoService.listar('proceso').subscribe(items => this.procesos.set(items));
+    this.catalogoService.listar('camino').subscribe(items =>
+      this.caminos.set(items.filter(item => item.tipo === 'decidido'))
+    );
+    this.catalogoService.listar('criticidad').subscribe(items => this.criticidades.set(items));
+    this.catalogoService.listar('area').subscribe(items => this.areas.set(items));
+    this.catalogoService.listar('subarea').subscribe(items => this.subareas.set(items));
   }
 
   protected cargar(): void {
     this.cargando.set(true);
+    this.error.set(null);
 
-    this.propuestaService
-      .listar({
-        alcance: 'backlog',
-        estado: this.estado() || null,
-        busqueda: this.busqueda() || null,
-        page: this.page(),
-        pageSize: this.pageSize()
-      })
-      .subscribe({
-        next: respuesta => {
-          this.propuestas.set(respuesta.items);
-          this.total.set(respuesta.total);
-          this.cargando.set(false);
-        },
-        error: () => this.cargando.set(false)
-      });
+    const filtro = {
+      alcance: 'backlog' as const,
+      estado: this.estado() || null,
+      busqueda: this.busqueda() || null,
+      caminoDecidido: this.caminoDecidido() || null,
+      criticidad: this.criticidad() || null,
+      proceso: this.proceso() || null,
+      area: this.area() || null,
+      subarea: this.subarea() || null,
+      requiereAprobacion: this.requiereAprobacion() === '' ? null : this.requiereAprobacion() === 'true',
+      horasMesMin: this.horasMesMin(),
+      horasMesMax: this.horasMesMax(),
+      desde: this.desde() || null,
+      hasta: this.hasta() || null,
+      orden: this.orden(),
+      page: this.page(),
+      pageSize: this.pageSize()
+    };
+
+    this.propuestaService.listar(filtro).subscribe({
+      next: respuesta => {
+        this.propuestas.set(respuesta.items);
+        this.total.set(respuesta.total);
+        this.seleccionadas.set([]);
+        this.cargando.set(false);
+      },
+      error: error => {
+        this.error.set(extraerErrorApi(error).mensaje);
+        this.cargando.set(false);
+      }
+    });
+
+    this.propuestaService.resumen(filtro).subscribe({
+      next: resumen => this.resumen.set(resumen),
+      error: () => this.resumen.set(null)
+    });
   }
 
   protected aplicarFiltros(): void {
@@ -89,8 +207,25 @@ export class BacklogComponent implements OnInit {
     this.cargar();
   }
 
+  protected limpiarFiltros(): void {
+    this.busqueda.set('');
+    this.estado.set('');
+    this.caminoDecidido.set('');
+    this.criticidad.set('');
+    this.proceso.set('');
+    this.area.set('');
+    this.subarea.set('');
+    this.requiereAprobacion.set('');
+    this.horasMesMin.set(null);
+    this.horasMesMax.set(null);
+    this.desde.set('');
+    this.hasta.set('');
+    this.orden.set('fecha');
+    this.aplicarFiltros();
+  }
+
   protected cambiarPagina(pagina: number): void {
-    const totalPaginas = Math.max(1, Math.ceil(this.total() / this.pageSize()));
+    const totalPaginas = this.totalPaginas;
     if (pagina < 1 || pagina > totalPaginas) return;
     this.page.set(pagina);
     this.cargar();
@@ -98,5 +233,207 @@ export class BacklogComponent implements OnInit {
 
   protected get totalPaginas(): number {
     return Math.max(1, Math.ceil(this.total() / this.pageSize()));
+  }
+
+  // ---------------------------------------------------------------- Selección
+
+  protected alternarSeleccion(id: number): void {
+    this.seleccionadas.update(actual =>
+      actual.includes(id) ? actual.filter(item => item !== id) : [...actual, id]
+    );
+  }
+
+  protected estaSeleccionada(id: number): boolean {
+    return this.seleccionadas().includes(id);
+  }
+
+  protected seleccionarTodas(): void {
+    const ids = this.propuestas().map(p => p.idPropuesta);
+    this.seleccionadas.set(this.seleccionadas().length === ids.length ? [] : ids);
+  }
+
+  // ---------------------------------------------------------------- Clasificación
+
+  protected abrirClasificacion(propuesta: Propuesta): void {
+    this.errorPanel.set(null);
+    this.clasificando.set(propuesta);
+  }
+
+  protected cerrarClasificacion(): void {
+    this.clasificando.set(null);
+  }
+
+  protected clasificacionGuardada(propuesta: Propuesta): void {
+    this.propuestas.update(items =>
+      items.map(item => (item.idPropuesta === propuesta.idPropuesta ? { ...item, ...propuesta } : item))
+    );
+    this.clasificando.set(null);
+    this.cargar();
+  }
+
+  // ---------------------------------------------------------------- Acción a tomar
+
+  protected abrirAccion(propuesta: Propuesta): void {
+    this.errorPanel.set(null);
+    this.accionTexto.set(propuesta.accionATomar ?? '');
+    this.accionResponsable.set(propuesta.responsable ?? '');
+    this.asignandoAccion.set(propuesta);
+  }
+
+  protected cerrarAccion(): void {
+    this.asignandoAccion.set(null);
+  }
+
+  protected guardarAccion(): void {
+    const propuesta = this.asignandoAccion();
+    if (!propuesta) return;
+
+    if (!this.accionTexto().trim()) {
+      this.errorPanel.set('La acción a tomar es obligatoria.');
+      return;
+    }
+
+    this.propuestaService
+      .asignarAccion(propuesta.idPropuesta, {
+        accion: this.accionTexto().trim(),
+        responsable: this.accionResponsable().trim() || null
+      })
+      .subscribe({
+        next: () => {
+          this.asignandoAccion.set(null);
+          this.cargar();
+          this.notificar('exito', 'Acción asignada');
+        },
+        error: error => this.errorPanel.set(extraerErrorApi(error).mensaje)
+      });
+  }
+
+  // ---------------------------------------------------------------- Cambio de estado
+
+  protected async cambiarEstado(propuesta: Propuesta, estado: EstadoPropuesta): Promise<void> {
+    const confirmacion = await Swal.fire({
+      title: `¿Marcar como «${estado.replace('_', ' ')}»?`,
+      text: propuesta.actividadProceso,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Cambiar estado',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true
+    });
+
+    if (!confirmacion.isConfirmed) {
+      return;
+    }
+
+    this.propuestaService.cambiarEstado(propuesta.idPropuesta, { estado }).subscribe({
+      next: () => {
+        this.cargar();
+        this.notificar('exito', 'Estado actualizado');
+      },
+      error: error => this.notificar('error', extraerErrorApi(error).mensaje)
+    });
+  }
+
+  // ---------------------------------------------------------------- Solicitar aprobación
+
+  protected async solicitarAprobacion(propuesta: Propuesta): Promise<void> {
+    const confirmacion = await Swal.fire({
+      title: '¿Solicitar aprobación del jefe inmediato?',
+      html: `La propuesta «${propuesta.actividadProceso}» se enviará al jefe inmediato de su autor.<br><small>El autor no se expone ante el jefe: se presenta de forma anónima.</small>`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Solicitar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true
+    });
+
+    if (!confirmacion.isConfirmed) {
+      return;
+    }
+
+    this.propuestaService.solicitarAprobacion(propuesta.idPropuesta).subscribe({
+      next: () => {
+        this.cargar();
+        this.notificar('exito', 'Aprobación solicitada');
+      },
+      error: error => this.notificar('error', extraerErrorApi(error).mensaje)
+    });
+  }
+
+  // ---------------------------------------------------------------- Acciones masivas
+
+  protected async accionMasivaEstado(estado: EstadoPropuesta): Promise<void> {
+    const ids = this.seleccionadas();
+    if (ids.length === 0) return;
+
+    const confirmacion = await Swal.fire({
+      title: `¿Cambiar ${ids.length} propuesta(s) a «${estado.replace('_', ' ')}»?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Aplicar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true
+    });
+
+    if (!confirmacion.isConfirmed) {
+      return;
+    }
+
+    this.ejecutarAccionMasiva({ idsPropuesta: ids, accion: 'estado', estado });
+  }
+
+  protected async accionMasivaAprobacion(): Promise<void> {
+    const ids = this.seleccionadas();
+    if (ids.length === 0) return;
+
+    const confirmacion = await Swal.fire({
+      title: `¿Solicitar aprobación para ${ids.length} propuesta(s)?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Solicitar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true
+    });
+
+    if (!confirmacion.isConfirmed) {
+      return;
+    }
+
+    this.ejecutarAccionMasiva({ idsPropuesta: ids, accion: 'aprobacion' });
+  }
+
+  private ejecutarAccionMasiva(payload: AccionMasivaPayload): void {
+    this.propuestaService.accionesMasivas(payload).subscribe({
+      next: resultados => {
+        const fallidas = resultados.filter(r => !r.exitosa);
+        this.cargar();
+
+        if (fallidas.length === 0) {
+          this.notificar('exito', `${resultados.length} propuesta(s) actualizadas`);
+          return;
+        }
+
+        Swal.fire({
+          icon: 'warning',
+          title: `${resultados.length - fallidas.length} aplicada(s), ${fallidas.length} con error`,
+          text: fallidas.map(f => `• ${f.mensaje}`).join('\n'),
+          confirmButtonText: 'Entendido'
+        });
+      },
+      error: error => this.notificar('error', extraerErrorApi(error).mensaje)
+    });
+  }
+
+  // ---------------------------------------------------------------- Utilidades
+
+  protected async notificar(icono: 'exito' | 'error', texto: string): Promise<void> {
+    await Swal.fire({
+      icon: icono === 'exito' ? 'success' : 'error',
+      title: texto,
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 2500
+    });
   }
 }

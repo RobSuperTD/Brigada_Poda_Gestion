@@ -231,14 +231,33 @@ export class AuthService {
     return true;
   }
 
-  /** Documento del actor simulado (solo desarrollo local). */
+  /**
+   * Documento del actor simulado (solo desarrollo local).
+   * Se puede forzar con el query param `?documento=123` para cambiar de rol sin tocar el
+   * localStorage: útil para revisar el Comité, el jefe o un colaborador.
+   */
   getDocumentoSimulado(): string {
+    const deUrl = this.leerDocumentoDeUrl();
+    if (deUrl) {
+      this.setDocumentoSimulado(deUrl);
+      return deUrl;
+    }
+
     const guardada = localStorage.getItem('brigada-documento-simulado');
     return guardada || environment.auth.documentoSimulado;
   }
 
   setDocumentoSimulado(documento: string): void {
     localStorage.setItem('brigada-documento-simulado', documento);
+  }
+
+  private leerDocumentoDeUrl(): string | null {
+    try {
+      const parametro = new URL(window.location.href).searchParams.get('documento');
+      return parametro && parametro.trim() ? parametro.trim() : null;
+    } catch {
+      return null;
+    }
   }
 
   restoreSession(): Promise<boolean> {
