@@ -3,15 +3,13 @@ export const environment = {
   auth: {
     enabled: true,
     loginRoute: '/login',
-    homeRoute: '/inicio',
+    // La ruta inicial es la redireccion por rol (comite -> backlog, jefe -> aprobaciones).
+    homeRoute: '/',
     permissionsClaim: 'permisos',
     // Modo fake: contra el backend local con el proveedor de autenticacion fake
-    // (`Auth:Proveedor = fake`, solo en desarrollo). Permite cambiar de actor con la
-    // cabecera `X-Usuario-Fake` o con el query param `?documento=1000000309`.
+    // (`Auth:Proveedor = fake`, solo en desarrollo). El login es por cedula, sin
+    // contrasena ni codigo de doble factor, y la sesion viaja como token.
     fake: true,
-    documentoFake: '1000000309',
-    /** Cabecera con la que el backend elige el usuario simulado. */
-    cabeceraUsuarioFake: 'X-Usuario-Fake',
   },
   apis: {
     // En desarrollo la API se llama por la misma origen y el servidor de desarrollo

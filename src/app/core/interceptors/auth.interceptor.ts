@@ -18,12 +18,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (!environment.auth.enabled) return next(req);
 
-  // Modo fake (desarrollo local): el backend autentica con el usuario simulado.
-  if (environment.auth.fake) {
-    const documento = auth.getDocumentoFake();
-    return next(req.clone({ setHeaders: { [environment.auth.cabeceraUsuarioFake]: documento } }));
-  }
-
   const isAuthRoute = req.url.includes('/auth/');
   const isOwnApiRoute = isOwnApi(req.url);
   const token = auth.getAccessToken();

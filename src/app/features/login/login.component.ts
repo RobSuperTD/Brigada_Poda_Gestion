@@ -21,6 +21,8 @@ type LoginStep = 1 | 2 | 3;
 })
 export class LoginComponent implements OnInit, OnDestroy {
   protected readonly authEnabled = environment.auth.enabled;
+  /** Proveedor fake: se entra solo con el documento, sin contacto ni código de verificación. */
+  protected readonly modoFake = environment.auth.fake;
   protected readonly appName = environment.appName;
   protected readonly tagline = environment.tagline;
 
@@ -81,24 +83,19 @@ export class LoginComponent implements OnInit, OnDestroy {
         if (response?.data?.accessToken) {
           this.authService.login(response.data.accessToken);
           this.router.navigate([environment.auth.homeRoute]);
+        } else if (this.modoFake) {
+          this.mostrarAccesoDenegado();
         } else {
           this.iniciarFlujoOtp(documento);
         }
       },
       error: (error) => {
         this.cargando = false;
-        if (error.status === 401) {
+        // En modo fake no hay flujo de doble factor: cualquier rechazo es acceso denegado.
+        if (error.status === 401 && !this.modoFake) {
           this.iniciarFlujoOtp(documento);
         } else {
-          const mensaje =
-            error?.error?.mensaje ??
-            'No fue posible iniciar sesion. Verifica tu documento o contacta al administrador.';
-          Swal.fire({
-            title: 'Acceso denegado',
-            text: mensaje,
-            icon: 'error',
-            confirmButtonText: 'Aceptar'
-          });
+          this.mostrarAccesoDenegado(error?.error?.mensaje);
         }
       }
     });
@@ -126,6 +123,15 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   protected toggleTheme(): void {
     this.theme.toggle();
+  }
+
+  private mostrarAccesoDenegado(mensaje?: string): void {
+    Swal.fire({
+      title: 'Acceso denegado',
+      text: mensaje ?? 'No fue posible iniciar sesion. Verifica tu documento o contacta al administrador.',
+      icon: 'error',
+      confirmButtonText: 'Aceptar'
+    });
   }
 
   private iniciarFlujoOtp(documento: string): void {

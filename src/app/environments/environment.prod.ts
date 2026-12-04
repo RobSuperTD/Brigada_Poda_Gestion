@@ -7,11 +7,10 @@ export const environment = {
   auth: {
     enabled: true,
     loginRoute: '/login',
-    homeRoute: '/inicio',
+    // La ruta inicial es la redireccion por rol (comite -> backlog, jefe -> aprobaciones).
+    homeRoute: '/',
     permissionsClaim: 'permisos',
     fake: false,
-    documentoFake: '',
-    cabeceraUsuarioFake: 'X-Usuario-Fake',
   },
   apis: {
     backend: `${apiBaseUrl}${apiPrefix}`,

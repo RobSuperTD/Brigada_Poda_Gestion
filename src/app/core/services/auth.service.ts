@@ -25,6 +25,9 @@ export class AuthService {
 
   private static readonly RENEWAL_BUFFER_SECONDS = 120;
 
+  /** Clave donde se guarda el token de sesion del proveedor fake (para no perderlo al recargar). */
+  private static readonly CLAVE_TOKEN_FAKE = 'brigada-token-fake';
+
   private readonly sessionExpiredSubject = new Subject<void>();
   readonly sessionExpired$ = this.sessionExpiredSubject.asObservable();
 
@@ -35,6 +38,11 @@ export class AuthService {
     private readonly http: HttpClient,
     private readonly router: Router
   ) {
+    // En modo fake la sesion se guarda en el navegador: se restaura al abrir la aplicacion.
+    if (environment.auth.fake) {
+      this.accessToken = this.leerTokenFakeGuardado();
+    }
+
     if (environment.auth.enabled) {
       this.startPeriodicVerification();
     }
@@ -61,6 +69,10 @@ export class AuthService {
     this.accessToken = token;
     this.authenticatedSubject.next(true);
 
+    if (environment.auth.fake) {
+      localStorage.setItem(AuthService.CLAVE_TOKEN_FAKE, token);
+    }
+
     if (environment.auth.enabled && !this.checkInterval) {
       this.startPeriodicVerification();
     }
@@ -77,6 +89,10 @@ export class AuthService {
   clearToken(): void {
     this.accessToken = null;
     this.authenticatedSubject.next(false);
+
+    if (environment.auth.fake) {
+      localStorage.removeItem(AuthService.CLAVE_TOKEN_FAKE);
+    }
   }
 
   eliminarToken(): void {
@@ -85,7 +101,6 @@ export class AuthService {
 
   isAuthenticated(): boolean {
     if (!environment.auth.enabled) return true;
-    if (environment.auth.fake) return true;
     if (!this.accessToken) return false;
 
     try {
@@ -231,38 +246,10 @@ export class AuthService {
     return true;
   }
 
-  /**
-   * Documento del usuario simulado (solo desarrollo local, proveedor de autenticacion fake).
-   * Se puede forzar con el query param `?documento=1000000309` para cambiar de actor sin
-   * tocar el localStorage: útil para revisar el Comité, el jefe o un colaborador.
-   */
-  getDocumentoFake(): string {
-    const deUrl = this.leerDocumentoDeUrl();
-    if (deUrl) {
-      this.setDocumentoFake(deUrl);
-      return deUrl;
-    }
-
-    const guardada = localStorage.getItem('brigada-documento-simulado');
-    return guardada || environment.auth.documentoFake;
-  }
-
-  setDocumentoFake(documento: string): void {
-    localStorage.setItem('brigada-documento-simulado', documento);
-  }
-
-  private leerDocumentoDeUrl(): string | null {
-    try {
-      const parametro = new URL(window.location.href).searchParams.get('documento');
-      return parametro && parametro.trim() ? parametro.trim() : null;
-    } catch {
-      return null;
-    }
-  }
-
   restoreSession(): Promise<boolean> {
     if (!environment.auth.enabled) return Promise.resolve(true);
-    if (environment.auth.fake) return Promise.resolve(true);
+    // En modo fake la sesion es el token guardado en el navegador: no hay refresh remoto.
+    if (environment.auth.fake) return Promise.resolve(this.isAuthenticated());
     if (this.restoreSessionInProgress) return this.restoreSessionInProgress;
 
     this.restoreSessionInProgress = this.doRestoreSession().finally(() => {
@@ -319,6 +306,14 @@ export class AuthService {
       return false;
     } catch {
       return false;
+    }
+  }
+
+  private leerTokenFakeGuardado(): string | null {
+    try {
+      return localStorage.getItem(AuthService.CLAVE_TOKEN_FAKE);
+    } catch {
+      return null;
     }
   }
 

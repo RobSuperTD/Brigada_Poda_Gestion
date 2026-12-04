@@ -26,21 +26,6 @@
     }
   </nav>
 
-  @if (fakeHabilitado()) {
-    <div class="sidebar-usuarios-fake">
-      <label class="sidebar-texto" for="selector-usuario-fake">Usuario simulado</label>
-      <select id="selector-usuario-fake" class="form-select form-select-sm"
-              [ngModel]="documentoActual()"
-              (ngModelChange)="cambiarUsuario($event)">
-        @for (usuario of usuariosFake(); track usuario.documento) {
-          <option [value]="usuario.documento">
-            {{ usuario.nombre }}{{ etiquetaRol(usuario.rol) }}
-          </option>
-        }
-      </select>
-    </div>
-  }
-
   <div class="sidebar-usuario">
     <span class="usuario-iniciales" [title]="usuario().nombre">{{ usuario().iniciales }}</span>
     <div class="usuario-datos sidebar-texto">
