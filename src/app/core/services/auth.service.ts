@@ -85,7 +85,7 @@ export class AuthService {
 
   isAuthenticated(): boolean {
     if (!environment.auth.enabled) return true;
-    if (environment.auth.simulado) return true;
+    if (environment.auth.fake) return true;
     if (!this.accessToken) return false;
 
     try {
@@ -232,22 +232,22 @@ export class AuthService {
   }
 
   /**
-   * Documento del actor simulado (solo desarrollo local).
-   * Se puede forzar con el query param `?documento=123` para cambiar de rol sin tocar el
-   * localStorage: útil para revisar el Comité, el jefe o un colaborador.
+   * Documento del usuario simulado (solo desarrollo local, proveedor de autenticacion fake).
+   * Se puede forzar con el query param `?documento=1000000309` para cambiar de actor sin
+   * tocar el localStorage: útil para revisar el Comité, el jefe o un colaborador.
    */
-  getDocumentoSimulado(): string {
+  getDocumentoFake(): string {
     const deUrl = this.leerDocumentoDeUrl();
     if (deUrl) {
-      this.setDocumentoSimulado(deUrl);
+      this.setDocumentoFake(deUrl);
       return deUrl;
     }
 
     const guardada = localStorage.getItem('brigada-documento-simulado');
-    return guardada || environment.auth.documentoSimulado;
+    return guardada || environment.auth.documentoFake;
   }
 
-  setDocumentoSimulado(documento: string): void {
+  setDocumentoFake(documento: string): void {
     localStorage.setItem('brigada-documento-simulado', documento);
   }
 
@@ -262,7 +262,7 @@ export class AuthService {
 
   restoreSession(): Promise<boolean> {
     if (!environment.auth.enabled) return Promise.resolve(true);
-    if (environment.auth.simulado) return Promise.resolve(true);
+    if (environment.auth.fake) return Promise.resolve(true);
     if (this.restoreSessionInProgress) return this.restoreSessionInProgress;
 
     this.restoreSessionInProgress = this.doRestoreSession().finally(() => {

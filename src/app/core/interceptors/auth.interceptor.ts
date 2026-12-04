@@ -18,10 +18,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (!environment.auth.enabled) return next(req);
 
-  // Modo simulado (desarrollo local): el backend autentica con el actor simulado.
-  if (environment.auth.simulado) {
-    const documento = auth.getDocumentoSimulado();
-    return next(req.clone({ setHeaders: { 'X-Usuario-Simulado': documento } }));
+  // Modo fake (desarrollo local): el backend autentica con el usuario simulado.
+  if (environment.auth.fake) {
+    const documento = auth.getDocumentoFake();
+    return next(req.clone({ setHeaders: { [environment.auth.cabeceraUsuarioFake]: documento } }));
   }
 
   const isAuthRoute = req.url.includes('/auth/');
@@ -121,7 +121,8 @@ function closeSessionAndRedirect(auth: AuthService, router: Router): void {
 
 function isOwnApi(url: string): boolean {
   try {
-    const apiUrl = new URL(environment.apis.backend);
+    // La base puede ser relativa (`/api` en desarrollo): se resuelve contra el origen actual.
+    const apiUrl = new URL(environment.apis.backend, window.location.origin);
     const baseUrl = new URL(url, window.location.origin);
     return baseUrl.host === apiUrl.host;
   } catch {

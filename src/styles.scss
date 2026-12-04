@@ -574,6 +574,19 @@ h6 {
 }
 
 /* ==========================================================================
+   Capa de superposición: los popovers (filtros de columna, menús de acciones)
+   se montan aquí, por encima de las tablas y de la barra lateral.
+   ========================================================================== */
+.cdk-overlay-container {
+  z-index: 1040;
+}
+
+.cdk-overlay-pane.panel-flotante {
+  max-width: none;
+  max-height: none;
+}
+
+/* ==========================================================================
    Superficies: tarjetas, paneles y tablas
    ========================================================================== */
 .card {
@@ -1132,8 +1145,37 @@ app-sidebar.contraido {
   line-height: 1.2;
 }
 
-.acciones-celda .dropdown-menu {
-  z-index: 40;
+/*
+  Menú de cambio de estado: se monta en la capa de superposición, fuera de la tabla.
+  No se reutilizan las clases `.dropdown-menu` / `.dropdown-item` de Bootstrap porque estas
+  vienen con `display: none` (solo se muestran dentro de un `.dropdown` con `.show`).
+*/
+.acciones-menu {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+  min-width: 100%;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.acciones-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg-tertiary);
+  }
 }
 
 .tabla-backlog .celda-texto {

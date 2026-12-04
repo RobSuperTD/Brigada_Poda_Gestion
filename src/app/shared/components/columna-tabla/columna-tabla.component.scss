@@ -66,11 +66,11 @@
   }
 }
 
+// El panel se monta en la capa de superposición: ya no necesita posicionamiento propio,
+// solo sus dimensiones y su aspecto.
 .columna-panel {
-  position: absolute;
-  z-index: 30;
-  top: 100%;
-  left: 0;
+  position: relative;
+  width: 100%;
   min-width: 230px;
   max-width: 320px;
   background: var(--bg-primary);

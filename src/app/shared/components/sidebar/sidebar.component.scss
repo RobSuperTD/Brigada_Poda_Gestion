@@ -204,3 +204,22 @@
     }
   }
 }
+
+/* Selector de usuario simulado (solo en desarrollo, proveedor fake). */
+.sidebar-usuarios-fake {
+  padding: 0.6rem 0.85rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+
+  label {
+    display: block;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+    margin-bottom: 0.3rem;
+  }
+
+  select {
+    font-size: 0.75rem;
+  }
+}

@@ -1,5 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  TemplateRef,
+  ViewContainerRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
+
+import { PanelFlotanteService } from '../../../core/services/panel-flotante.service';
 
 /** Opción de un filtro de columna. */
 export interface OpcionFiltro {
@@ -26,6 +41,10 @@ export type DireccionOrden = 'asc' | 'desc' | null;
  *   (ascendente → descendente → sin orden).
  * - El icono de filtro va a la **derecha** y abre un desplegable con las opciones del
  *   catálogo. Los filtros de catálogo son múltiples: se pueden elegir varias opciones.
+ *
+ * El desplegable se monta fuera de la tabla (capa de superposición) para que no lo
+ * recorten los contenedores con `overflow: hidden` y para que quede por encima del
+ * resto de la tabla. Solo puede haber uno abierto a la vez.
  */
 @Component({
   selector: 'th[appColumna]',
@@ -95,8 +114,20 @@ export class ColumnaTablaComponent {
   /** Emite el rango de fechas seleccionado. */
   readonly aplicarRangoFechas = output<{ desde: string; hasta: string }>();
 
+  private readonly paneles = inject(PanelFlotanteService);
+  private readonly vista = inject(ViewContainerRef);
+
+  /** Identificador único de esta columna: permite que solo un filtro esté abierto. */
+  private readonly id = this.paneles.nuevoId('columna');
+
+  /** Plantilla con el contenido del desplegable de filtros. */
+  readonly plantillaPanel = viewChild.required<TemplateRef<unknown>>('panel');
+
+  /** Botón que abre el desplegable: ancla del panel flotante. */
+  readonly botonFiltro = viewChild<ElementRef<HTMLButtonElement>>('botonFiltro');
+
   /** Estado del desplegable de filtros. */
-  readonly panelAbierto = signal(false);
+  readonly panelAbierto = computed(() => this.paneles.estaAbierto(this.id));
 
   constructor() {
     // El rango se edita en una copia local: al aplicar se devuelve al componente padre.
@@ -197,7 +228,23 @@ export class ColumnaTablaComponent {
 
   /** Abre o cierra el desplegable de filtros. */
   alternarPanel(): void {
-    this.panelAbierto.update(abierto => !abierto);
+    if (this.panelAbierto()) {
+      this.paneles.cerrar();
+      return;
+    }
+
+    const boton = this.botonFiltro()?.nativeElement;
+    if (!boton) {
+      return;
+    }
+
+    this.paneles.abrir(
+      this.id,
+      this.plantillaPanel(),
+      {},
+      { origen: boton, ancho: 280 },
+      this.vista
+    );
   }
 
   /** Selecciona una opción del filtro (o la quita si ya estaba activa). */
@@ -216,7 +263,7 @@ export class ColumnaTablaComponent {
       valor: actual === opcion.valor ? null : opcion.valor
     });
 
-    this.panelAbierto.set(false);
+    this.paneles.cerrar();
   }
 
   /** Quita todos los filtros de la columna. */
@@ -240,7 +287,7 @@ export class ColumnaTablaComponent {
       this.aplicarRangoFechas.emit({ desde: '', hasta: '' });
     }
 
-    this.panelAbierto.set(false);
+    this.paneles.cerrar();
   }
 
   /** Actualiza un extremo del rango de horas en la copia local. */

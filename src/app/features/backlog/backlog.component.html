@@ -367,21 +367,12 @@
                    title="Ver el detalle" aria-label="Ver el detalle">
                   <i class="bi bi-eye" aria-hidden="true"></i>
                 </a>
-                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
-                        aria-expanded="false" title="Cambiar estado" aria-label="Cambiar el estado">
+                <button #botonEstado type="button" class="btn btn-outline-secondary"
+                        [attr.aria-expanded]="menuEstadoAbierto(propuesta.idPropuesta)"
+                        title="Cambiar estado" aria-label="Cambiar el estado"
+                        (click)="alternarMenuEstado(propuesta, botonEstado)">
                   <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
                 </button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                  @for (item of estados; track item.valor) {
-                    @if (item.valor !== propuesta.estadoPropuesta) {
-                      <li>
-                        <button type="button" class="dropdown-item" (click)="cambiarEstado(propuesta, item.valor)">
-                          {{ item.texto }}
-                        </button>
-                      </li>
-                    }
-                  }
-                </ul>
               </div>
             </td>
           </tr>
@@ -392,6 +383,25 @@
         <app-loader variante="tabla" texto="Cargando propuestas…" />
       }
     </div>
+
+
+<!--
+  Menú de cambio de estado: se declara como plantilla y se monta en la capa de
+  superposición para que no lo recorte la tarjeta de la tabla.
+-->
+<ng-template #menuEstado let-propuesta="propuesta">
+  <ul class="acciones-menu">
+    @for (item of estados; track item.valor) {
+      @if (item.valor !== propuesta.estadoPropuesta) {
+        <li>
+          <button type="button" class="acciones-menu-item" (click)="cambiarEstado(propuesta, item.valor)">
+            {{ item.texto }}
+          </button>
+        </li>
+      }
+    }
+  </ul>
+</ng-template>
 
     @if (total() > 0) {
       <div class="card-footer d-flex justify-content-between align-items-center small">

@@ -10,7 +10,7 @@
   <span class="columna-titulo">{{ titulo() }}</span>
 
   @if (opciones().length > 0 || tipoRango()) {
-    <button type="button" class="columna-filtro"
+    <button #botonFiltro type="button" class="columna-filtro"
             [class.columna-filtro-activo]="tieneFiltro()"
             [attr.aria-label]="'Filtrar por ' + titulo()"
             [attr.aria-expanded]="panelAbierto()"
@@ -23,7 +23,11 @@
   }
 </div>
 
-@if (panelAbierto()) {
+<!--
+  El desplegable se declara como plantilla: se monta en la capa de superposición
+  (fuera de la tabla) para que no lo recorte el contenedor y quede por encima.
+-->
+<ng-template #panel>
   <div class="columna-panel" role="dialog" [attr.aria-label]="'Filtros de ' + titulo()">
     <div class="columna-panel-filtros">
       @for (grupo of grupos(); track grupo.titulo) {
@@ -93,4 +97,4 @@
       <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar filtro
     </button>
   </div>
-}
+</ng-template>

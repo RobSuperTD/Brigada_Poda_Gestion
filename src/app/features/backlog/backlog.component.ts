@@ -1,5 +1,15 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  TemplateRef,
+  ViewContainerRef,
+  computed,
+  inject,
+  signal,
+  viewChild
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
@@ -13,6 +23,7 @@ import {
   Propuesta,
   ResumenPropuestas
 } from '../../core/models/propuesta.model';
+import { PanelFlotanteService } from '../../core/services/panel-flotante.service';
 import { PerfilService } from '../../core/services/perfil.service';
 import { PropuestaService } from '../../core/services/propuesta.service';
 import { TablaPropuestasService } from '../../core/services/tabla-propuestas.service';
@@ -55,6 +66,8 @@ export class BacklogComponent implements OnInit {
   private readonly propuestaService = inject(PropuestaService);
   private readonly perfilService = inject(PerfilService);
   private readonly tabla = inject(TablaPropuestasService);
+  private readonly paneles = inject(PanelFlotanteService);
+  private readonly vista = inject(ViewContainerRef);
   private temporizadorBusqueda: ReturnType<typeof setTimeout> | null = null;
 
   readonly cargando = signal(true);
@@ -78,6 +91,18 @@ export class BacklogComponent implements OnInit {
   // ---------------------------------------------------------------- Paneles
   readonly clasificando = signal<Propuesta | null>(null);
   readonly errorPanel = signal<string | null>(null);
+
+  /** Plantilla con el menú de cambio de estado (se monta en la capa de superposición). */
+  readonly plantillaMenuEstado = viewChild.required<TemplateRef<unknown>>('menuEstado');
+
+  /**
+   * Indica si el menú de estado de una propuesta está abierto. Se deriva del servicio de
+   * paneles, que es la única fuente de verdad: el menú se cierra también con un clic fuera
+   * o con la tecla Escape.
+   */
+  protected menuEstadoAbierto(idPropuesta: number): boolean {
+    return this.paneles.estaAbierto(`estado-${idPropuesta}`);
+  }
 
   /** Campos por los que se puede agrupar el backlog. */
   protected readonly camposAgrupacion: CampoAgrupacion[] = [
@@ -491,7 +516,27 @@ export class BacklogComponent implements OnInit {
 
   // ---------------------------------------------------------------- Cambio de estado
 
+  /** Abre o cierra el menú de cambio de estado de una fila. */
+  protected alternarMenuEstado(propuesta: Propuesta, origen: HTMLElement): void {
+    const id = `estado-${propuesta.idPropuesta}`;
+
+    if (this.paneles.estaAbierto(id)) {
+      this.paneles.cerrar();
+      return;
+    }
+
+    this.paneles.abrir(
+      id,
+      this.plantillaMenuEstado(),
+      { propuesta },
+      { origen, alineacion: 'fin', ancho: 200 },
+      this.vista
+    );
+  }
+
   protected async cambiarEstado(propuesta: Propuesta, estado: EstadoPropuesta): Promise<void> {
+    this.paneles.cerrar();
+
     const confirmacion = await Swal.fire({
       title: `¿Marcar como «${estado.replace('_', ' ')}»?`,
       text: propuesta.actividadProceso,
