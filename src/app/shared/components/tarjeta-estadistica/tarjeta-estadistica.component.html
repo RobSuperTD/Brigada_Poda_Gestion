@@ -1,4 +1,6 @@
-<div class="card h-100 tarjeta-estadistica" [class]="'variante-' + variante()">
+<div class="card h-100 tarjeta-estadistica"
+     [class.tarjeta-estadistica--compacta]="compacta()"
+     [class]="'variante-' + variante()">
   <div class="card-body d-flex align-items-center gap-3">
     <div class="tarjeta-icono">
       <i class="bi" [class]="icono()"></i>

@@ -3,20 +3,9 @@ import { computed, inject, Injectable, signal, WritableSignal } from '@angular/c
 import { AreaOrganizacion, CatalogoItem } from '../models/catalogo.model';
 import { FiltroPropuestas } from '../models/propuesta.model';
 import { Ola } from '../models/ola.model';
+import { CampoAgrupacion } from '../utils/agrupacion-tabla.util';
 import { CatalogoService } from './catalogo.service';
 import { OlaService } from './ola.service';
-
-/**
- * Campos por los que se puede agrupar el backlog. Cada tabla declara los suyos.
- */
-export type CampoAgrupacion =
-  | 'autor'
-  | 'estado'
-  | 'ola'
-  | 'caminosugerido'
-  | 'caminodecidido'
-  | 'criticidad'
-  | 'proceso';
 
 /**
  * Estado de las tablas de propuestas (backlog global, mis propuestas y aprobaciones).
@@ -42,6 +31,10 @@ export class TablaPropuestasService {
   readonly procesosSel = signal<string[]>([]);
   /** Olas seleccionadas (filtro de catálogo múltiple). */
   readonly olasSel = signal<number[]>([]);
+  /** Responsables de Comité seleccionados (filtro de catálogo múltiple). */
+  readonly responsablesSel = signal<number[]>([]);
+  /** Grupos de duplicados seleccionados (filtro de catálogo múltiple). */
+  readonly gruposDuplicadoSel = signal<number[]>([]);
 
   readonly criticidad = signal('');
   readonly proceso = signal('');
@@ -52,7 +45,9 @@ export class TablaPropuestasService {
   readonly horasMesMax = signal<number | null>(null);
   readonly desde = signal('');
   readonly hasta = signal('');
-  readonly grupoDuplicadoId = signal<number | null>(null);
+
+  /** Deja solo las propuestas cuyo responsable es el usuario en sesión. */
+  readonly soloMiResponsable = signal(false);
 
   // ---------------------------------------------------------------- Orden, búsqueda y agrupación
 
@@ -159,8 +154,11 @@ export class TablaPropuestasService {
         this.area.set('');
         this.subarea.set('');
         break;
+      case 'responsableId':
+        this.alternar(this.responsablesSel, valor === null ? null : Number(valor));
+        break;
       case 'grupoDuplicadoId':
-        this.grupoDuplicadoId.set(valor === null ? null : Number(valor));
+        this.alternar(this.gruposDuplicadoSel, valor === null ? null : Number(valor));
         break;
       default:
         break;
@@ -206,7 +204,9 @@ export class TablaPropuestasService {
     this.horasMesMax.set(null);
     this.desde.set('');
     this.hasta.set('');
-    this.grupoDuplicadoId.set(null);
+    this.responsablesSel.set([]);
+    this.gruposDuplicadoSel.set([]);
+    this.soloMiResponsable.set(false);
     this.orden.set('fecha');
     this.direccion.set(null);
     this.agruparPor.set('');
@@ -236,7 +236,9 @@ export class TablaPropuestasService {
       desde: this.desde() || null,
       hasta: this.hasta() || null,
       olaIds: this.olasSel().length ? this.olasSel() : null,
-      grupoDuplicadoId: this.grupoDuplicadoId(),
+      grupoDuplicadoIds: this.gruposDuplicadoSel().length ? this.gruposDuplicadoSel() : null,
+      responsableIds: this.responsablesSel().length ? this.responsablesSel() : null,
+      soloMiResponsable: this.soloMiResponsable() ? true : null,
       orden: this.orden() as FiltroPropuestas['orden'],
       direccion: this.direccion(),
       page,

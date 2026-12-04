@@ -8,7 +8,8 @@ export type CampoAgrupacion =
   | 'caminosugerido'
   | 'caminodecidido'
   | 'criticidad'
-  | 'proceso';
+  | 'proceso'
+  | 'responsable';
 
 /** Etiquetas legibles de los campos de agrupación. */
 export const ETIQUETAS_AGRUPACION: Record<CampoAgrupacion, string> = {
@@ -18,7 +19,8 @@ export const ETIQUETAS_AGRUPACION: Record<CampoAgrupacion, string> = {
   caminosugerido: 'Camino sugerido',
   caminodecidido: 'Camino decidido',
   criticidad: 'Criticidad',
-  proceso: 'Proceso'
+  proceso: 'Proceso',
+  responsable: 'Responsable'
 };
 
 /** Un grupo de filas dentro de la tabla. */
@@ -94,6 +96,10 @@ function valorGrupo(fila: Propuesta | PropuestaJefe, campo: CampoAgrupacion): { 
       return fila.proceso
         ? { clave: fila.proceso, etiqueta: fila.procesoLabel ?? fila.proceso }
         : { clave: '', etiqueta: 'Sin proceso' };
+    case 'responsable':
+      return fila.responsable
+        ? { clave: fila.responsable, etiqueta: fila.responsable }
+        : { clave: '', etiqueta: 'Sin responsable' };
     default:
       return { clave: '', etiqueta: 'Sin agrupar' };
   }

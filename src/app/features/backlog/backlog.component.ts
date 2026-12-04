@@ -13,6 +13,7 @@ import {
   Propuesta,
   ResumenPropuestas
 } from '../../core/models/propuesta.model';
+import { PerfilService } from '../../core/services/perfil.service';
 import { PropuestaService } from '../../core/services/propuesta.service';
 import { TablaPropuestasService } from '../../core/services/tabla-propuestas.service';
 import { CampoAgrupacion, ETIQUETAS_AGRUPACION, agruparFilas } from '../../core/utils/agrupacion-tabla.util';
@@ -52,6 +53,7 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
 })
 export class BacklogComponent implements OnInit {
   private readonly propuestaService = inject(PropuestaService);
+  private readonly perfilService = inject(PerfilService);
   private readonly tabla = inject(TablaPropuestasService);
   private temporizadorBusqueda: ReturnType<typeof setTimeout> | null = null;
 
@@ -84,7 +86,8 @@ export class BacklogComponent implements OnInit {
     'estado',
     'caminosugerido',
     'caminodecidido',
-    'proceso'
+    'proceso',
+    'responsable'
   ];
 
   /** Etiquetas legibles de los campos de agrupación. */
@@ -160,6 +163,15 @@ export class BacklogComponent implements OnInit {
     }))
   );
 
+  /** Opciones del filtro de la columna «Responsable» (miembros del Comité). */
+  protected readonly opcionesResponsable = computed<OpcionFiltro[]>(() =>
+    this.miembrosComite().map(item => ({
+      valor: item.id,
+      label: item.label,
+      clave: 'responsableId'
+    }))
+  );
+
   /** Opciones del filtro de la columna «Criticidad». */
   protected readonly opcionesCriticidad = computed<OpcionFiltro[]>(() =>
     this.criticidades().map(item => ({
@@ -191,7 +203,7 @@ export class BacklogComponent implements OnInit {
     return opciones;
   });
 
-  /** Opciones del filtro de la columna «Actividad»: grupos de duplicados. */
+  /** Opciones del filtro de la columna «Grupo Duplicados». */
   protected readonly opcionesDuplicado = computed<OpcionFiltro[]>(() =>
     this.gruposDuplicado().map(grupo => ({
       valor: grupo.idGrupoDuplicado,
@@ -208,7 +220,8 @@ export class BacklogComponent implements OnInit {
   protected readonly procesoFiltro = computed(() => this.tabla.procesosSel());
   protected readonly olaFiltro = computed(() => this.tabla.olasSel());
   protected readonly criticidadFiltro = computed(() => this.tabla.criticidad() || null);
-  protected readonly grupoDuplicadoId = computed(() => this.tabla.grupoDuplicadoId());
+  protected readonly responsableFiltro = computed(() => this.tabla.responsablesSel());
+  protected readonly grupoDuplicadoFiltro = computed(() => this.tabla.gruposDuplicadoSel());
 
   /** El filtro de la columna «Autor» muestra el área, la subárea o la aprobación. */
   protected readonly autorFiltro = computed(() => {
@@ -230,6 +243,28 @@ export class BacklogComponent implements OnInit {
 
   /** Campo de agrupación elegido. */
   protected readonly agruparPor = this.tabla.agruparPor;
+
+  /** Deja la tabla solo con las propuestas que tengo asignadas como responsable. */
+  protected readonly soloMisResponsables = this.tabla.soloMiResponsable;
+
+  /**
+   * El interruptor solo se muestra si el usuario en sesion esta en el catalogo de
+   * responsables (`persona_rol`): si no, el filtro no devolveria nada.
+   */
+  protected readonly puedeFiltrarPorResponsable = computed(() => {
+    const documento = this.perfilService.perfil()?.documento;
+    if (!documento) {
+      return false;
+    }
+
+    return this.miembrosComite().some(miembro => miembro.valor === documento);
+  });
+
+  /** Activa o desactiva el filtro de «solo mis responsables». */
+  protected cambiarSoloMisResponsables(valor: boolean): void {
+    this.tabla.soloMiResponsable.set(valor);
+    this.aplicarFiltros();
+  }
 
   /** Filas agrupadas por el campo elegido (sobre la página actual). */
   protected readonly grupos = computed(() =>

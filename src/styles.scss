@@ -1054,6 +1054,49 @@ app-sidebar.contraido {
    ========================================================================== */
 .tabla-backlog {
   font-size: 0.82rem;
+  // La tabla toma el ancho de su contenido y, si no cabe, se desplaza en horizontal
+  // dentro del contenedor (`.table-responsive`). Asi las tablas cortas no llevan scroll
+  // y las largas mantienen todas sus columnas legibles.
+  width: max-content;
+  min-width: 100%;
+}
+
+/* La columna de acciones queda siempre visible en el extremo derecho de la tabla,
+   aunque el resto de columnas se desplace en horizontal. */
+.tabla-backlog .celda-acciones {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--bg-primary);
+  box-shadow: -7px 0 9px -9px rgba(15, 23, 42, 0.55);
+}
+
+.tabla-backlog thead th.celda-acciones {
+  position: sticky;
+  right: 0;
+  z-index: 3;
+  background: var(--bg-secondary);
+}
+
+.tabla-backlog tbody tr:hover .celda-acciones {
+  background: var(--primary-50);
+}
+
+[data-bs-theme="dark"] .tabla-backlog tbody tr:hover .celda-acciones {
+  background: rgba(76, 139, 240, 0.1);
+}
+
+/* Resumen de la pagina: las tarjetas de indicadores a la izquierda y las acciones
+   (nueva propuesta, exportar) a su derecha, sin hueco entre el encabezado y las tarjetas. */
+.resumen-tarjetas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.resumen-acciones {
+  margin-left: auto;
 }
 
 .tabla-backlog th,

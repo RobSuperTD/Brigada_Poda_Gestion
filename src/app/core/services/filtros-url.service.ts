@@ -87,6 +87,19 @@ export class FiltrosUrlService {
       return items.length ? items : undefined;
     };
 
+    // Las listas numericas viajan separadas por comas.
+    const listaNumerica = (clave: string): number[] | undefined => {
+      const valor = texto(clave);
+      if (!valor) return undefined;
+
+      const numeros = valor
+        .split(',')
+        .map(item => Number(item.trim()))
+        .filter(item => Number.isFinite(item));
+
+      return numeros.length ? numeros : undefined;
+    };
+
     const alcance = texto('alcance');
     if (alcance === 'mio' || alcance === 'equipo' || alcance === 'backlog') {
       filtros.alcance = alcance;
@@ -108,7 +121,8 @@ export class FiltrosUrlService {
       filtros.orden = orden;
     }
 
-    filtros.grupoDuplicadoId = numerico('grupoDuplicadoId');
+    filtros.grupoDuplicadoIds = listaNumerica('grupoDuplicadoIds');
+    filtros.responsableIds = listaNumerica('responsableIds');
     filtros.olaId = numerico('olaId');
     filtros.horasMesMin = numerico('horasMesMin');
     filtros.horasMesMax = numerico('horasMesMax');

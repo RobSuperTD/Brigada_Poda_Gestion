@@ -152,7 +152,12 @@ export interface FiltroPropuestas {
   proceso?: string[] | null;
   area?: string | null;
   subarea?: string | null;
-  grupoDuplicadoId?: number | null;
+  /** Filtra por varios grupos de duplicados a la vez (filtro de catálogo múltiple). */
+  grupoDuplicadoIds?: number[] | null;
+  /** Filtra por varios responsables del Comité a la vez (filtro de catálogo múltiple). */
+  responsableIds?: number[] | null;
+  /** Deja solo las propuestas cuyo responsable es el usuario en sesión. */
+  soloMiResponsable?: boolean | null;
   requiereAprobacion?: boolean | null;
   horasMesMin?: number | null;
   horasMesMax?: number | null;
@@ -169,7 +174,9 @@ export interface FiltroPropuestas {
     | 'caminosugerido'
     | 'caminodecidido'
     | 'proceso'
-    | 'ola';
+    | 'ola'
+    | 'responsable'
+    | 'grupoduplicado';
   /** Dirección del orden: asc, desc o vacío (orden natural). */
   direccion?: 'asc' | 'desc' | null;
   page?: number;

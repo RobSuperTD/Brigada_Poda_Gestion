@@ -67,6 +67,28 @@ describe('TablaPropuestasService', () => {
     expect(filtro.olaIds).toBeNull();
   });
 
+  it('acumula los responsables seleccionados', () => {
+    servicio.aplicarFiltro('responsableId', 3);
+    servicio.aplicarFiltro('responsableId', 5);
+
+    expect(servicio.responsablesSel()).toEqual([3, 5]);
+  });
+
+  it('acumula los grupos de duplicados seleccionados', () => {
+    servicio.aplicarFiltro('grupoDuplicadoId', 1);
+    servicio.aplicarFiltro('grupoDuplicadoId', 2);
+
+    expect(servicio.gruposDuplicadoSel()).toEqual([1, 2]);
+  });
+
+  it('envía al backend el filtro de solo mis responsables', () => {
+    servicio.soloMiResponsable.set(true);
+
+    const filtro = servicio.construirFiltro('backlog', 1, 15);
+
+    expect(filtro.soloMiResponsable).toBeTrue();
+  });
+
   it('limpia filtros, orden, agrupación y búsqueda', () => {
     servicio.aplicarFiltro('estado', 'nueva');
     servicio.aplicarOrden('horas', 'desc');
@@ -80,5 +102,17 @@ describe('TablaPropuestasService', () => {
     expect(servicio.direccion()).toBeNull();
     expect(servicio.agruparPor()).toBe('');
     expect(servicio.busqueda()).toBe('');
+  });
+
+  it('limpia los filtros de responsable, grupo de duplicados y solo mis responsables', () => {
+    servicio.aplicarFiltro('responsableId', 3);
+    servicio.aplicarFiltro('grupoDuplicadoId', 1);
+    servicio.soloMiResponsable.set(true);
+
+    servicio.limpiarTodo();
+
+    expect(servicio.responsablesSel()).toEqual([]);
+    expect(servicio.gruposDuplicadoSel()).toEqual([]);
+    expect(servicio.soloMiResponsable()).toBeFalse();
   });
 });

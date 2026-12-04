@@ -152,7 +152,7 @@ export class PropuestaService {
     if (filtro.criticidad) params = params.set('criticidad', filtro.criticidad);
     if (filtro.area) params = params.set('area', filtro.area);
     if (filtro.subarea) params = params.set('subarea', filtro.subarea);
-    if (filtro.grupoDuplicadoId) params = params.set('grupoDuplicadoId', filtro.grupoDuplicadoId);
+    if (filtro.soloMiResponsable) params = params.set('soloMiResponsable', 'true');
 
     // Los filtros de catálogo múltiple viajan como parámetros repetidos.
     for (const estado of filtro.estado ?? []) {
@@ -169,6 +169,12 @@ export class PropuestaService {
     }
     for (const ola of filtro.olaIds ?? []) {
       params = params.append('olaId', String(ola));
+    }
+    for (const grupo of filtro.grupoDuplicadoIds ?? []) {
+      params = params.append('grupoDuplicadoId', String(grupo));
+    }
+    for (const responsable of filtro.responsableIds ?? []) {
+      params = params.append('responsableId', String(responsable));
     }
     if (filtro.olaId) params = params.set('olaId', filtro.olaId);
     if (filtro.requiereAprobacion !== null && filtro.requiereAprobacion !== undefined) {

@@ -1,14 +1,17 @@
 <section class="aprobaciones">
-  <div class="row g-3 mb-4">
-    @for (indicador of indicadores(); track indicador.titulo) {
-      <div class="col-12 col-sm-6 col-xl">
-        <app-tarjeta-estadistica
-          [titulo]="indicador.titulo"
-          [valor]="indicador.valor"
-          [icono]="indicador.icono"
-          [variante]="indicador.variante" />
-      </div>
-    }
+  <div class="resumen-tarjetas mb-4">
+    <div class="row g-2 flex-grow-1">
+      @for (indicador of indicadores(); track indicador.titulo) {
+        <div class="col-6 col-sm-4 col-xl-2">
+          <app-tarjeta-estadistica
+            [titulo]="indicador.titulo"
+            [valor]="indicador.valor"
+            [icono]="indicador.icono"
+            [variante]="indicador.variante"
+            [compacta]="true" />
+        </div>
+      }
+    </div>
   </div>
 
   @if (error()) {

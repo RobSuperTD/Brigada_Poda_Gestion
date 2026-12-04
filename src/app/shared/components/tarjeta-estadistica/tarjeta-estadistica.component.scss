@@ -4,6 +4,30 @@
   }
 }
 
+/* Variante compacta: la misma informacion en menos espacio, para las filas de resumen
+   que comparten sitio con los botones de la pagina. */
+.tarjeta-estadistica--compacta {
+  .card-body {
+    padding: 0.6rem 0.75rem;
+    gap: 0.6rem !important;
+  }
+
+  .tarjeta-icono {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 0.95rem;
+  }
+
+  .tarjeta-valor {
+    font-size: 1.15rem;
+  }
+
+  .tarjeta-titulo {
+    font-size: 0.74rem;
+  }
+}
+
 .tarjeta-icono {
   width: 44px;
   height: 44px;

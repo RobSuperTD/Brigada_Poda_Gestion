@@ -1,29 +1,32 @@
 <section class="backlog">
-  <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mb-3">
-    <button type="button" class="btn btn-outline-secondary" (click)="exportar()" [disabled]="exportando()">
-      @if (exportando()) {
-        <app-loader variante="boton" />
-        Exportando
-      } @else {
-        <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
-        Exportar a Excel
+  <div class="resumen-tarjetas mb-4">
+    <div class="row g-2 flex-grow-1">
+      @for (indicador of indicadores(); track indicador.titulo) {
+        <div class="col-6 col-sm-4 col-xl-2">
+          <app-tarjeta-estadistica
+            [titulo]="indicador.titulo"
+            [valor]="indicador.valor"
+            [icono]="indicador.icono"
+            [variante]="indicador.variante"
+            [compacta]="true" />
+        </div>
       }
-    </button>
-    <a routerLink="/propuesta/nueva" class="btn btn-primary">
-      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva propuesta
-    </a>
-  </div>
+    </div>
 
-  <div class="row g-3 mb-4">
-    @for (indicador of indicadores(); track indicador.titulo) {
-      <div class="col-12 col-sm-6 col-xl">
-        <app-tarjeta-estadistica
-          [titulo]="indicador.titulo"
-          [valor]="indicador.valor"
-          [icono]="indicador.icono"
-          [variante]="indicador.variante" />
-      </div>
-    }
+    <div class="resumen-acciones d-flex flex-wrap align-items-center gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="exportar()" [disabled]="exportando()">
+        @if (exportando()) {
+          <app-loader variante="boton" />
+          Exportando
+        } @else {
+          <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
+          Exportar a Excel
+        }
+      </button>
+      <a routerLink="/propuesta/nueva" class="btn btn-sm btn-primary">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva propuesta
+      </a>
+    </div>
   </div>
 
   @if (error()) {
@@ -88,6 +91,17 @@
           </select>
         </div>
 
+        <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
+          <input class="form-check-input mt-0" type="checkbox" role="switch"
+                 id="bk-solo-mis-responsables"
+                 [disabled]="!puedeFiltrarPorResponsable()"
+                 [ngModel]="soloMisResponsables()" (ngModelChange)="cambiarSoloMisResponsables($event)">
+          <label class="form-check-label small mb-0 text-muted text-nowrap" for="bk-solo-mis-responsables"
+                 [title]="puedeFiltrarPorResponsable() ? 'Ver solo las propuestas que tengo asignadas' : 'No eres responsable de ninguna propuesta'">
+            Solo mis responsables
+          </label>
+        </div>
+
         <button type="button" class="btn btn-sm btn-link text-muted" (click)="limpiarFiltros()">
           <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Limpiar filtros
         </button>
@@ -132,10 +146,7 @@
                 [columna]="'actividad'"
                 [orden]="orden()"
                 [direccion]="direccion()"
-                [opciones]="opcionesDuplicado()"
-                [valorFiltro]="grupoDuplicadoId()"
-                (ordenar)="ordenar($event)"
-                (filtrar)="filtrar($event)">
+                (ordenar)="ordenar($event)">
             </th>
 
             <th scope="col" appColumna
@@ -145,6 +156,18 @@
                 [direccion]="direccion()"
                 [opciones]="opcionesOla()"
                 [valoresFiltro]="olaFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Responsable"
+                [columna]="'responsable'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesResponsable()"
+                [valoresFiltro]="responsableFiltro()"
                 [multiple]="true"
                 (ordenar)="ordenar($event)"
                 (filtrar)="filtrar($event)">
@@ -210,19 +233,31 @@
                 (aplicarRangoHoras)="aplicarRangoHoras($event)">
             </th>
 
+            <th scope="col" appColumna
+                titulo="Grupo Duplicados"
+                [columna]="'grupoduplicado'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesDuplicado()"
+                [valoresFiltro]="grupoDuplicadoFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
             <th scope="col" class="celda-acciones"><span class="visually-hidden">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
           @if (cargando()) {
             @for (i of [1, 2, 3, 4, 5]; track i) {
-              <tr><td colspan="11"><div class="placeholder col-12"></div></td></tr>
+              <tr><td colspan="13"><div class="placeholder col-12"></div></td></tr>
             }
           } @else {
             @if (grupos().length > 0) {
               @for (grupo of grupos(); track grupo.clave) {
                 <tr class="table-light">
-                  <td colspan="11">
+                  <td colspan="13">
                     <span class="fw-semibold">{{ grupo.etiqueta }}</span>
                     <span class="small text-muted ms-2">{{ grupo.filas.length }} propuesta(s)</span>
                   </td>
@@ -239,7 +274,7 @@
 
             @if (propuestas().length === 0) {
               <tr>
-                <td colspan="11">
+                <td colspan="13">
                   <app-estado-vacio
                     titulo="Backlog vacío"
                     mensaje="No hay propuestas que coincidan con los filtros aplicados."
@@ -264,22 +299,19 @@
               <a [routerLink]="['/propuesta', propuesta.idPropuesta]" class="fw-semibold" [title]="propuesta.actividadProceso">
                 {{ propuesta.actividadProceso }}
               </a>
-              @if (propuesta.grupoDuplicadoLabel) {
-                <span class="badge rounded-pill text-bg-light border" title="Grupo de duplicados">
-                  <i class="bi bi-files me-1" aria-hidden="true"></i>{{ propuesta.grupoDuplicadoLabel }}
-                </span>
-              }
-              @if (propuesta.responsable) {
-                <div class="small text-muted">
-                  <i class="bi bi-person-badge me-1" aria-hidden="true"></i>{{ propuesta.responsable }}
-                </div>
-              }
             </td>
             <td>
               @if (propuesta.olaNombre) {
                 <app-ola-chip [olaId]="propuesta.olaId" [olaNombre]="propuesta.olaNombre" />
               } @else {
                 <span class="text-muted small">Sin ola</span>
+              }
+            </td>
+            <td>
+              @if (propuesta.responsable) {
+                <span class="small">{{ propuesta.responsable }}</span>
+              } @else {
+                <span class="text-muted small">Sin responsable</span>
               }
             </td>
             <td>
@@ -315,6 +347,15 @@
               }
             </td>
             <td class="text-end">{{ propuesta.horasMesTotal | number: '1.0-2' }}</td>
+            <td>
+              @if (propuesta.grupoDuplicadoLabel) {
+                <span class="badge rounded-pill text-bg-light border">
+                  {{ propuesta.grupoDuplicadoLabel }}
+                </span>
+              } @else {
+                <span class="text-muted small">—</span>
+              }
+            </td>
             <td class="text-end celda-acciones">
               <div class="acciones-celda">
                 <button type="button" class="btn btn-outline-secondary"

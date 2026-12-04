@@ -12,4 +12,6 @@ export class TarjetaEstadisticaComponent {
   readonly icono = input('bi-clipboard-data');
   readonly variante = input<'primary' | 'success' | 'warning' | 'info' | 'secondary'>('primary');
   readonly detalle = input<string | null>(null);
+  /** Variante compacta: menos padding y tipografía más pequeña. */
+  readonly compacta = input(false);
 }

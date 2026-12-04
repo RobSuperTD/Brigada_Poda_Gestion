@@ -71,6 +71,21 @@ describe('agruparFilas', () => {
     expect(decididos.find(g => g.clave === '')?.etiqueta).toBe('Sin camino decidido');
   });
 
+  it('agrupa por responsable', () => {
+    const filas = [
+      propuesta({ idPropuesta: 1, responsable: 'Brigada Sintética Ocho' }),
+      propuesta({ idPropuesta: 2, responsable: 'Brigada Sintética Ocho' }),
+      propuesta({ idPropuesta: 3, responsable: 'Brigada Sintética Dos' }),
+      propuesta({ idPropuesta: 4, responsable: null })
+    ];
+
+    const grupos = agruparFilas(filas, 'responsable');
+
+    expect(grupos.length).toBe(3);
+    expect(grupos.find(g => g.clave === 'Brigada Sintética Ocho')?.filas.length).toBe(2);
+    expect(grupos.find(g => g.clave === '')?.etiqueta).toBe('Sin responsable');
+  });
+
   it('conserva el orden de la tabla dentro de cada grupo', () => {
     const filas = [
       propuesta({ idPropuesta: 1, estadoPropuesta: 'nueva' }),
