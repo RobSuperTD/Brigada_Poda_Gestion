@@ -59,6 +59,14 @@ export class LocationBarComponent {
         return 'Aprobaciones';
       case 'bi':
         return 'Analítica';
+      case 'mis-decisiones':
+        return 'Mis decisiones';
+      case 'calendario':
+        return 'Calendario';
+      case 'configuracion':
+        return 'Configuración';
+      case 'proyectos':
+        return 'Proyectos';
       case 'login':
         return 'Iniciar sesión';
       default:

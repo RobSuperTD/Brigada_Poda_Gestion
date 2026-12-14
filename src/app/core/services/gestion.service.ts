@@ -1,0 +1,119 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { environment } from '../../environments/environment';
+import {
+  EventoGestion,
+  FiltroGestion,
+  ListaGestion,
+  PropuestaDetalleGestion,
+  ResultadoEnBloque
+} from '../models/gestion.model';
+
+/** API de gestión de propuestas (flujo nuevo). El `id` es el ID de respuesta de Forms. */
+@Injectable({ providedIn: 'root' })
+export class GestionService {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${environment.apis.backend}/propuestas`;
+
+  listar(filtro: FiltroGestion): Observable<ListaGestion> {
+    return this.http.get<ListaGestion>(this.base, { params: this.params(filtro) });
+  }
+
+  obtener(id: number): Observable<PropuestaDetalleGestion> {
+    return this.http.get<PropuestaDetalleGestion>(`${this.base}/${id}`);
+  }
+
+  eventos(id: number, tipos: string[] = []): Observable<{ items: EventoGestion[]; total: number }> {
+    let params = new HttpParams();
+    tipos.forEach(tipo => (params = params.append('tipos', tipo)));
+    return this.http.get<{ items: EventoGestion[]; total: number }>(`${this.base}/${id}/eventos`, { params });
+  }
+
+  decisionBrigada(id: number, camino: string): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/decision-brigada`, { camino });
+  }
+
+  decisionLider(id: number, camino: string): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/decision-lider`, { camino });
+  }
+
+  confirmar(id: number, camino: string): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/confirmacion`, { camino });
+  }
+
+  impacto(id: number, cantidadPersonas: number, horasMes: number): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/impacto`, { cantidadPersonas, horasMes });
+  }
+
+  cerrar(id: number): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/cerrar`, {});
+  }
+
+  responsable(id: number, documento: string): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/responsable`, { documento });
+  }
+
+  lider(id: number, documento: string): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/lider`, { documento });
+  }
+
+  proyectos(id: number, idsProyecto: number[]): Observable<PropuestaDetalleGestion> {
+    return this.http.put<PropuestaDetalleGestion>(`${this.base}/${id}/proyectos`, { idsProyecto });
+  }
+
+  comentar(id: number, comentario: string): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/comentarios`, { comentario });
+  }
+
+  /** Acción en bloque: cada propuesta va en su propia transacción y el resultado dice cuáles salieron bien. */
+  enBloque(
+    accion: 'responsable' | 'proyectos' | 'decision-brigada',
+    cuerpo: { ids: number[]; documento?: string; camino?: string; idsProyecto?: number[] }
+  ): Observable<{ resultados: ResultadoEnBloque[] }> {
+    return this.http.post<{ resultados: ResultadoEnBloque[] }>(`${this.base}/bulk/${accion}`, cuerpo);
+  }
+
+  /** Invalida el caché de Snowflake y vuelve a leer (solo la brigada). */
+  refrescar(): Observable<{ filas: number; fichasHuerfanas: number }> {
+    return this.http.post<{ filas: number; fichasHuerfanas: number }>(
+      `${environment.apis.backend}/admin/propuestas/refrescar`,
+      {}
+    );
+  }
+
+  private params(filtro: FiltroGestion): HttpParams {
+    let params = new HttpParams();
+    const simples: [string, unknown][] = [
+      ['alcance', filtro.alcance],
+      ['busqueda', filtro.busqueda],
+      ['sinGestionar', filtro.sinGestionar],
+      ['desde', filtro.desde],
+      ['hasta', filtro.hasta],
+      ['orden', filtro.orden],
+      ['direccion', filtro.direccion],
+      ['page', filtro.page],
+      ['pageSize', filtro.pageSize]
+    ];
+    for (const [clave, valor] of simples) {
+      if (valor !== undefined && valor !== null && valor !== '') params = params.set(clave, String(valor));
+    }
+
+    const listas: [string, (string | number)[] | undefined][] = [
+      ['estado', filtro.estado],
+      ['decisionUsuario', filtro.decisionUsuario],
+      ['decisionBrigada', filtro.decisionBrigada],
+      ['decisionLider', filtro.decisionLider],
+      ['decisionFinal', filtro.decisionFinal],
+      ['lider', filtro.lider],
+      ['responsable', filtro.responsable],
+      ['proyecto', filtro.proyecto]
+    ];
+    for (const [clave, valores] of listas) {
+      valores?.forEach(valor => (params = params.append(clave, String(valor))));
+    }
+
+    return params;
+  }
+}

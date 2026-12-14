@@ -1,0 +1,102 @@
+<section class="calendario">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="page-title mb-0">Calendario</h1>
+      <p class="page-subtitle mb-0">
+        @if (esBrigada()) { Seguimientos de propuestas y de proyectos. } @else { Seguimientos de los proyectos de brigada que usted lidera. }
+      </p>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Vista del calendario">
+      <button type="button" class="btn" [class.btn-primary]="vista() === 'mes'" [class.btn-outline-secondary]="vista() !== 'mes'" (click)="cambiarVista('mes')">Mes</button>
+      <button type="button" class="btn" [class.btn-primary]="vista() === 'semana'" [class.btn-outline-secondary]="vista() !== 'semana'" (click)="cambiarVista('semana')">Semana</button>
+      <button type="button" class="btn" [class.btn-primary]="vista() === 'lista'" [class.btn-outline-secondary]="vista() !== 'lista'" (click)="cambiarVista('lista')">Lista</button>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="mover(-1)" aria-label="Anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="hoy()">Hoy</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="mover(1)" aria-label="Siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      <strong class="ms-2 text-capitalize">{{ titulo() }}</strong>
+    </div>
+
+    <div class="card-body position-relative">
+      @if (cargando()) { <app-loader variante="tabla" /> }
+
+      @if (vista() !== 'lista') {
+        <div class="rejilla" role="grid" aria-label="Calendario de seguimientos">
+          @for (d of diasSemana; track d) { <div class="encabezado" role="columnheader">{{ d }}</div> }
+          @for (dia of dias(); track dia.clave) {
+            <div role="gridcell" [class.fuera]="!dia.delMes" [class.hoy]="dia.esHoy">
+              <span class="numero">{{ dia.fecha.getDate() }}</span>
+              @for (s of delDia(dia); track s.id) {
+                <button type="button" class="evento" [class.realizado]="s.estado === 'realizado'" [class.cancelado]="s.estado === 'cancelado'"
+                        [title]="s.titulo + (s.proyecto ? ' · ' + s.proyecto : '')" (click)="abrir(s)">
+                  {{ s.fechaProgramada | date: 'HH:mm' }} {{ s.titulo }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <ul class="list-group list-group-flush">
+          @for (s of items(); track s.id) {
+            <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div>
+                <button type="button" class="btn btn-link p-0 fw-semibold" (click)="abrir(s)">{{ s.titulo }}</button>
+                <app-badge-estado [valor]="s.estado" [label]="s.estado === 'programado' ? 'Programado' : s.estado === 'realizado' ? 'Realizado' : 'Cancelado'" class="ms-1" />
+                <div class="small text-muted">
+                  {{ s.fechaProgramada | date: 'EEEE d MMM, HH:mm' }} ·
+                  @if (s.idPropuesta) { Propuesta <a [routerLink]="['/propuesta', s.idPropuesta]">#{{ s.idPropuesta }}</a> } @else { Proyecto {{ s.proyecto }} }
+                  · {{ s.nombreResponsable || s.documentoResponsable }}
+                </div>
+              </div>
+            </li>
+          } @empty {
+            @if (!cargando()) { <li class="list-group-item"><app-estado-vacio titulo="Sin seguimientos" mensaje="No hay seguimientos programados." icono="bi-calendar-event" /></li> }
+          }
+        </ul>
+      }
+    </div>
+  </div>
+
+  @if (proyectosProgramables().length > 0) {
+    <div class="card">
+      <div class="card-header fw-semibold">Programar un seguimiento de proyecto</div>
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-3">
+            <label class="form-label small mb-1" for="cal-proyecto">Proyecto</label>
+            <select id="cal-proyecto" class="form-select form-select-sm" [(ngModel)]="segProyecto">
+              <option [ngValue]="null">Elegir…</option>
+              @for (p of proyectosProgramables(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
+            </select>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label small mb-1" for="cal-titulo">Título</label>
+            <input id="cal-titulo" class="form-control form-control-sm" maxlength="200" [(ngModel)]="segTitulo">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="cal-fecha">Fecha y hora</label>
+            <input id="cal-fecha" type="datetime-local" class="form-control form-control-sm" [(ngModel)]="segFecha">
+          </div>
+          @if (esBrigada()) {
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1" for="cal-resp">Responsable</label>
+              <select id="cal-resp" class="form-select form-select-sm" [(ngModel)]="segResponsable">
+                <option value="">Yo</option>
+                @for (m of miembros(); track m.documento) { <option [value]="m.documento">{{ m.nombre }}</option> }
+              </select>
+            </div>
+          }
+          <div class="col-12 col-md-2"><button type="button" class="btn btn-sm btn-primary w-100" (click)="programar()">Programar</button></div>
+          <div class="col-12">
+            <label class="form-label small mb-1" for="cal-desc">Descripción (opcional)</label>
+            <input id="cal-desc" class="form-control form-control-sm" maxlength="4000" [(ngModel)]="segDescripcion">
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</section>

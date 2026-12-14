@@ -10,5 +10,8 @@ export interface Perfil {
   esMiembroComite: boolean;
   esJefeInmediato: boolean;
   cantidadColaboradores: number;
+  /** Códigos de permiso de SuperIdentity (GESTIONAR_PROPUESTAS_PODA…) más los internos del modo heredado. */
   permisos: string[];
+  /** Nombres de rol (informativos: las pantallas se deciden por permisos). */
+  roles?: string[];
 }

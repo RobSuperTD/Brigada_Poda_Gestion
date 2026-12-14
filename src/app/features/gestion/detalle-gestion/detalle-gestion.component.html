@@ -1,0 +1,300 @@
+<section class="detalle-gestion">
+  <a class="small text-muted d-inline-block mb-2" [routerLink]="esBrigada() ? '/backlog' : '/mis-decisiones'">
+    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
+  </a>
+
+  @if (cargando()) {
+    <app-loader />
+  } @else if (error()) {
+    <div class="alert alert-warning" role="alert">{{ error() }}</div>
+  } @else {
+   @if (detalle(); as d) {
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+      <div>
+        <h1 class="page-title mb-1">Propuesta #{{ d.id }}</h1>
+        <p class="page-subtitle mb-0">{{ d.actividad || 'Sin actividad' }}</p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <app-badge-estado [valor]="d.estado" [label]="d.estado === 'nueva' && d.sinGestionar ? 'Sin gestionar' : etiquetaEstado(d.estado)" />
+        @if (d.confirmacionPendiente) { <span class="badge text-bg-warning">Pendiente de confirmación</span> }
+        @if (guardando()) { <app-loader variante="inline" /> }
+      </div>
+    </div>
+
+    @if (d.fuente?.desactualizada) {
+      <div class="alert alert-warning py-2" role="status">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+        El formulario no respondió: el contenido es de la última lectura ({{ d.fuente!.actualizadoEnUtc | date: 'dd/MM/yyyy HH:mm' }}).
+      </div>
+    }
+    @if (d.datosIncompletos) {
+      <div class="alert alert-info py-2" role="status">La respuesta del formulario está incompleta: algunas cifras pueden faltar.</div>
+    }
+
+    <div class="row g-3">
+      <!-- ============================ contenido ============================ -->
+      <div class="col-12 col-xl-7">
+        <div class="card mb-3">
+          <div class="card-header fw-semibold">Contenido del formulario</div>
+          <div class="card-body">
+            <dl class="row dato mb-0">
+              <div class="col-6 col-md-4"><dt>Fecha</dt><dd>{{ d.fecha | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+              <div class="col-6 col-md-4"><dt>Tipo de situación</dt><dd>{{ d.tipoSituacion?.etiqueta || '—' }}</dd></div>
+              <div class="col-6 col-md-4"><dt>Frecuencia</dt><dd>{{ d.frecuencia || '—' }}</dd></div>
+              @if (esBrigada()) {
+                <div class="col-6 col-md-4"><dt>Autor</dt><dd>{{ d.autor?.nombre || '—' }}</dd></div>
+              }
+              <div class="col-6 col-md-4"><dt>Veces</dt><dd>{{ d.veces ?? '—' }}</dd></div>
+              <div class="col-6 col-md-4"><dt>Eventos al mes</dt><dd>{{ d.eventosAlMes ?? '—' }}</dd></div>
+              <div class="col-6 col-md-4"><dt>Minutos por vez</dt><dd>{{ d.minutosPorVez ?? '—' }}</dd></div>
+              <div class="col-6 col-md-4"><dt>Personas</dt><dd>{{ d.personas ?? '—' }}</dd></div>
+              <div class="col-6 col-md-4"><dt>Horas al mes</dt><dd>{{ d.horasMes | number: '1.0-1' }}</dd></div>
+              <div class="col-6 col-md-4"><dt>Horas al año</dt><dd>{{ d.horasAno | number: '1.0-1' }}</dd></div>
+              <div class="col-12"><dt>Qué pasa</dt><dd>{{ d.quePasa || '—' }}</dd></div>
+              <div class="col-12 col-md-6"><dt>Afectación</dt><dd>{{ etiquetasDe(d.afectacion) }}</dd></div>
+              <div class="col-12 col-md-6"><dt>Otras áreas involucradas</dt><dd>{{ etiquetasDe(d.otrasAreas) }}</dd></div>
+              <div class="col-12 col-md-6"><dt>Herramientas</dt><dd>{{ etiquetasDe(d.herramientas) }}</dd></div>
+              <div class="col-12 col-md-6"><dt>Control legal</dt><dd>{{ d.control?.etiqueta || '—' }}</dd></div>
+              <div class="col-12"><dt>Idea de mejora</dt><dd>{{ d.ideaMejora || '—' }}</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <!-- ============================ seguimientos ============================ -->
+        <div class="card mb-3">
+          <div class="card-header fw-semibold">Seguimientos</div>
+          <div class="card-body">
+            @for (s of seguimientos(); track s.id) {
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 border-bottom pb-2 mb-2">
+                <div>
+                  <div class="fw-semibold small">{{ s.titulo }} <app-badge-estado [valor]="s.estado" [label]="etiquetaSeguimiento(s.estado)" /></div>
+                  <div class="small text-muted">
+                    {{ s.fechaProgramada | date: 'dd/MM/yyyy HH:mm' }} · {{ s.nombreResponsable || s.documentoResponsable }}
+                  </div>
+                  @if (s.descripcion) { <div class="small">{{ s.descripcion }}</div> }
+                  @if (s.resultado) { <div class="small fst-italic">Resultado: {{ s.resultado }}</div> }
+                </div>
+                @if (s.estado === 'programado' && esBrigada()) {
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-success" (click)="cerrarSeguimiento(s, 'realizado')">Realizado</button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="cerrarSeguimiento(s, 'cancelado')">Cancelar</button>
+                  </div>
+                }
+              </div>
+            } @empty {
+              <p class="text-muted small mb-0">No hay seguimientos programados.</p>
+            }
+
+            @if (esBrigada()) {
+              <hr>
+              <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                  <label class="form-label small mb-1" for="seg-titulo">Título</label>
+                  <input id="seg-titulo" class="form-control form-control-sm" maxlength="200" [(ngModel)]="segTitulo">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label small mb-1" for="seg-fecha">Fecha y hora</label>
+                  <input id="seg-fecha" type="datetime-local" class="form-control form-control-sm" [(ngModel)]="segFecha">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label small mb-1" for="seg-resp">Responsable</label>
+                  <select id="seg-resp" class="form-select form-select-sm" [(ngModel)]="segResponsable">
+                    <option value="">Yo</option>
+                    @for (m of miembros(); track m.documento) { <option [value]="m.documento">{{ m.nombre }}</option> }
+                  </select>
+                </div>
+                <div class="col-12 col-md-2">
+                  <button type="button" class="btn btn-sm btn-primary w-100" [disabled]="guardando()" (click)="programarSeguimiento()">Programar</button>
+                </div>
+                <div class="col-12">
+                  <label class="form-label small mb-1" for="seg-desc">Descripción (opcional)</label>
+                  <input id="seg-desc" class="form-control form-control-sm" maxlength="4000" [(ngModel)]="segDescripcion">
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- ============================ línea de tiempo ============================ -->
+        <div class="card">
+          <div class="card-header fw-semibold">Línea de tiempo</div>
+          <div class="card-body">
+            @if (esBrigada()) {
+              <div class="input-group input-group-sm mb-3">
+                <input class="form-control" placeholder="Agregar un comentario interno de la brigada…" aria-label="Comentario interno"
+                       maxlength="4000" [(ngModel)]="comentario" (keydown.enter)="comentar()">
+                <button type="button" class="btn btn-outline-primary" [disabled]="guardando() || !comentario.trim()" (click)="comentar()">Comentar</button>
+              </div>
+            }
+            <ol class="linea">
+              @for (e of eventos(); track e.id) {
+                <li [class]="claseEvento(e)">
+                  <div class="small fw-semibold">{{ e.etiqueta }}</div>
+                  @if (e.descripcion) { <div class="small">{{ e.descripcion }}</div> }
+                  <div class="small text-muted">{{ e.fechaEvento | date: 'dd/MM/yyyy HH:mm' }} · {{ e.actor.nombre || 'Sistema' }}</div>
+                </li>
+              } @empty {
+                <li class="text-muted small border-0">Todavía no hay eventos.</li>
+              }
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================ gestión ============================ -->
+      <div class="col-12 col-xl-5">
+        <div class="card mb-3">
+          <div class="card-header fw-semibold">Decisiones</div>
+          <div class="card-body">
+            <dl class="row dato mb-2">
+              <div class="col-6"><dt>Decisión del usuario</dt><dd><app-badge-valor [valor]="d.decisionUsuario" [label]="etiquetaCamino(d.decisionUsuario)" tipo="camino" /></dd></div>
+              @if (esBrigada()) {
+                <div class="col-6"><dt>Decisión de la brigada</dt><dd><app-badge-valor [valor]="d.decisionBrigada" [label]="etiquetaCamino(d.decisionBrigada)" tipo="camino" /></dd></div>
+              }
+              <div class="col-6"><dt>Decisión del líder</dt><dd><app-badge-valor [valor]="d.decisionLider" [label]="etiquetaCamino(d.decisionLider)" tipo="camino" /></dd></div>
+              <div class="col-6"><dt>Decisión final</dt><dd><app-badge-valor [valor]="d.decisionFinal" [label]="etiquetaCamino(d.decisionFinal)" tipo="camino" /></dd></div>
+            </dl>
+
+            @if (bloqueadaPorFinal()) {
+              <p class="small text-muted mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>Ya hay decisión final: las decisiones están bloqueadas.</p>
+            }
+
+            @if (esBrigada() && !bloqueadaPorFinal() && !d.confirmacionPendiente) {
+              <label class="form-label small mb-1" for="dec-brigada">Decisión de la brigada</label>
+              <div class="input-group input-group-sm mb-2">
+                <select id="dec-brigada" class="form-select" [(ngModel)]="decisionBrigada">
+                  <option value="">Elegir…</option>
+                  @for (c of caminos; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
+                </select>
+                <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionBrigada" (click)="registrarDecisionBrigada()">Registrar</button>
+              </div>
+            }
+
+            @if (d.confirmacionPendiente) {
+              <div class="alert alert-warning py-2 small">
+                La brigada pidió aclarar el procedimiento. Otro miembro de la brigada debe confirmar la decisión final.
+              </div>
+              @if (puedeConfirmar()) {
+                <div class="input-group input-group-sm mb-2">
+                  <select class="form-select" aria-label="Confirmación" [(ngModel)]="confirmacion">
+                    <option value="">Confirmar como…</option>
+                    @for (c of confirmaciones; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
+                  </select>
+                  <button type="button" class="btn btn-primary" [disabled]="guardando() || !confirmacion" (click)="confirmar()">Confirmar</button>
+                </div>
+              } @else if (esBrigada()) {
+                <p class="small text-muted">Usted pidió la aclaración: la confirmación la hace otro miembro.</p>
+              }
+            }
+
+            @if (puedeDecidirComoLider()) {
+              <label class="form-label small mb-1" for="dec-lider">Mi decisión como líder</label>
+              <div class="input-group input-group-sm">
+                <select id="dec-lider" class="form-select" [(ngModel)]="decisionLider">
+                  <option value="">Elegir…</option>
+                  @for (c of caminos; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
+                </select>
+                <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionLider" (click)="registrarDecisionLider()">Registrar</button>
+              </div>
+            }
+          </div>
+        </div>
+
+        @if (esBrigada()) {
+          <div class="card mb-3">
+            <div class="card-header fw-semibold">Impacto y cierre</div>
+            <div class="card-body">
+              <dl class="row dato mb-2">
+                <div class="col-6"><dt>Personas</dt><dd>{{ d.impacto?.personas ?? '—' }}</dd></div>
+                <div class="col-6"><dt>Horas al mes liberadas</dt><dd>{{ d.impacto?.horasMes ?? '—' }}</dd></div>
+                @if (d.fechaCierre) { <div class="col-12"><dt>Cerrada el</dt><dd>{{ d.fechaCierre | date: 'dd/MM/yyyy HH:mm' }}</dd></div> }
+              </dl>
+              @if (requiereImpacto()) {
+                <div class="row g-2 align-items-end">
+                  <div class="col-4">
+                    <label class="form-label small mb-1" for="imp-personas">Personas</label>
+                    <input id="imp-personas" type="number" min="1" step="1" class="form-control form-control-sm" [(ngModel)]="personasImpacto">
+                  </div>
+                  <div class="col-4">
+                    <label class="form-label small mb-1" for="imp-horas">Horas/mes</label>
+                    <input id="imp-horas" type="number" min="0.1" step="0.1" class="form-control form-control-sm" [(ngModel)]="horasImpacto">
+                  </div>
+                  <div class="col-4"><button type="button" class="btn btn-sm btn-outline-primary w-100" [disabled]="guardando()" (click)="guardarImpacto()">Guardar</button></div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary mt-2" [disabled]="guardando()" (click)="cerrar()">
+                  <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Cerrar propuesta
+                </button>
+                <p class="form-text mb-0">Para cerrar hacen falta las personas y las horas al mes.</p>
+              } @else if (d.estado === 'en_proceso') {
+                <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="cerrar()">Cerrar propuesta</button>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="card mb-3">
+          <div class="card-header fw-semibold">Líder y responsable</div>
+          <div class="card-body">
+            <dl class="row dato mb-2">
+              <div class="col-12">
+                <dt>Líder</dt>
+                <dd>
+                  @if (d.lider?.nombre) {
+                    {{ d.lider!.nombre }}@if (d.lider!.cargo) { <span class="text-muted"> · {{ d.lider!.cargo }}</span> }
+                    @if (!d.lider!.confirmado) { <span class="badge text-bg-light border ms-1" title="Es el jefe del autor; se guarda con la primera actualización">por jerarquía</span> }
+                  } @else if (d.liderNoDisponible) {
+                    <span class="text-muted">La estructura organizacional no respondió.</span>
+                  } @else {
+                    <span class="text-muted">Sin líder: asígnelo para poder decidir.</span>
+                  }
+                </dd>
+              </div>
+              @if (esBrigada()) {
+                <div class="col-12"><dt>Responsable de la brigada</dt><dd>{{ d.responsable?.nombre || 'Sin responsable' }}</dd></div>
+              }
+            </dl>
+
+            @if (esBrigada() && !bloqueadaPorFinal()) {
+              <label class="form-label small mb-1">Cambiar el líder</label>
+              <app-selector-persona placeholder="Buscar a quién asignar como líder…" (seleccionada)="cambiarLider($event)" />
+            }
+            @if (esBrigada()) {
+              <label class="form-label small mb-1 mt-3" for="resp">Reasignar el responsable</label>
+              <div class="input-group input-group-sm">
+                <select id="resp" class="form-select" [(ngModel)]="responsable">
+                  <option value="">Elegir miembro…</option>
+                  @for (m of miembros(); track m.documento) { <option [value]="m.documento">{{ m.nombre }}</option> }
+                </select>
+                <button type="button" class="btn btn-outline-primary" [disabled]="guardando() || !responsable" (click)="reasignarResponsable()">Reasignar</button>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header fw-semibold">Proyectos</div>
+          <div class="card-body">
+            @if (!esBrigada()) {
+              @for (p of d.proyectos; track p.id) { <span class="badge text-bg-light border me-1">{{ p.nombre }}</span> }
+              @empty { <span class="text-muted small">Sin proyectos asociados.</span> }
+            } @else {
+              @for (p of proyectos(); track p.id) {
+                <label class="form-check d-flex align-items-center gap-2 mb-1">
+                  <input type="checkbox" class="form-check-input mt-0" [checked]="proyectosElegidos().has(p.id)" (change)="alternarProyecto(p.id)">
+                  <span class="small">{{ p.nombre }} <span class="text-muted">· {{ p.tipoEtiqueta }}@if (p.nombreLider) { · líder {{ p.nombreLider }} }</span></span>
+                </label>
+              } @empty {
+                <p class="text-muted small mb-0">No hay proyectos activos. Créelos en Configuración → Proyectos.</p>
+              }
+              @if (proyectosCambiaron()) {
+                <button type="button" class="btn btn-sm btn-primary mt-2" [disabled]="guardando()" (click)="guardarProyectos()">Guardar proyectos</button>
+                <p class="form-text mb-0">Un proyecto organizacional con líder cambia el líder de la propuesta.</p>
+              }
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+   }
+  }
+</section>

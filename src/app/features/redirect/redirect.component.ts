@@ -1,13 +1,16 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { forkJoin } from 'rxjs';
+
+import { FuncionalidadesService } from '../../core/services/funcionalidades.service';
 import { PerfilService } from '../../core/services/perfil.service';
 
 /**
- * Redirige a la pagina inicial segun el rol del usuario:
- * - Miembros del Comite de Poda -> backlog global.
- * - Jefes inmediatos -> aprobaciones de su equipo.
- * - Resto de colaboradores -> sus propuestas.
+ * Redirige a la pagina inicial segun el rol del usuario y las funcionalidades:
+ * - Miembros de la brigada -> backlog.
+ * - Flujo nuevo (`FormularioPoda` apagado): el resto de colaboradores -> sus decisiones como lider.
+ * - Modo heredado: jefes -> aprobaciones; el resto -> sus propuestas.
  */
 @Component({
   selector: 'app-redirect',
@@ -17,16 +20,19 @@ import { PerfilService } from '../../core/services/perfil.service';
 export class RedirectComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly perfilService = inject(PerfilService);
+  private readonly funcionalidades = inject(FuncionalidadesService);
 
   ngOnInit(): void {
-    this.perfilService.cargar().subscribe({
-      next: perfil => this.router.navigate([this.rutaInicial(perfil)], { replaceUrl: true }),
-      error: () => this.router.navigate(['/propuesta/mias'], { replaceUrl: true })
+    forkJoin([this.perfilService.cargar(), this.funcionalidades.asegurar()]).subscribe({
+      next: ([perfil, flags]) =>
+        this.router.navigate([this.rutaInicial(perfil, flags.formularioPoda)], { replaceUrl: true }),
+      error: () => this.router.navigate(['/mis-decisiones'], { replaceUrl: true })
     });
   }
 
-  private rutaInicial(perfil: { esMiembroComite: boolean; esJefeInmediato: boolean }): string {
+  private rutaInicial(perfil: { esMiembroComite: boolean; esJefeInmediato: boolean }, modoHeredado: boolean): string {
     if (perfil.esMiembroComite) return '/backlog';
+    if (!modoHeredado) return '/mis-decisiones';
     if (perfil.esJefeInmediato) return '/aprobaciones';
     return '/propuesta/mias';
   }
