@@ -57,7 +57,7 @@ export class PanelClasificacionComponent {
     grupoDuplicadoId: null,
     macroproyectoId: null,
     proyectoOrganizacionalId: null,
-    responsableId: null,
+    responsableDocumento: null,
     analisisInformacion: ''
   });
 
@@ -227,7 +227,7 @@ export class PanelClasificacionComponent {
         macroproyectoId: this.macroproyectos().find(item => categorias.includes(item.valor))?.id ?? null,
         proyectoOrganizacionalId:
           this.proyectosOrganizacionales().find(item => categorias.includes(item.valor))?.id ?? null,
-        responsableId: propuesta.responsableId ?? null,
+        responsableDocumento: propuesta.responsableDocumento ?? null,
         analisisInformacion: propuesta.analisisInformacion ?? ''
       });
     });
@@ -254,7 +254,7 @@ export class PanelClasificacionComponent {
       grupoDuplicadoId: formulario.grupoDuplicadoId,
       macroproyectoId: formulario.macroproyectoId,
       proyectoOrganizacionalId: formulario.proyectoOrganizacionalId,
-      responsableId: formulario.responsableId,
+      responsableDocumento: formulario.responsableDocumento,
       analisisInformacion: formulario.analisisInformacion
     };
 
@@ -276,7 +276,7 @@ export class PanelClasificacionComponent {
     const camino = this.caminosDecididos().find(item => item.id === payload.caminoDecididoId);
     const criticidad = this.criticidades().find(item => item.id === payload.criticidadId);
     const grupo = this.gruposDuplicado().find(item => item.idGrupoDuplicado === payload.grupoDuplicadoId);
-    const responsable = this.miembrosComite().find(item => item.id === payload.responsableId);
+    const responsable = this.miembrosComite().find(item => item.valor === payload.responsableDocumento);
     const macro = this.macroproyectos().find(item => item.id === payload.macroproyectoId);
     const proyecto = this.proyectosOrganizacionales().find(item => item.id === payload.proyectoOrganizacionalId);
 
@@ -302,7 +302,7 @@ export class PanelClasificacionComponent {
       criticidadLabel: criticidad?.label ?? propuesta.criticidadLabel,
       grupoDuplicado: grupo?.codigo ?? propuesta.grupoDuplicado,
       grupoDuplicadoLabel: grupo?.nombre ?? propuesta.grupoDuplicadoLabel,
-      responsableId: payload.responsableId ?? propuesta.responsableId,
+      responsableDocumento: payload.responsableDocumento ?? propuesta.responsableDocumento,
       responsable: responsable?.label ?? propuesta.responsable,
       analisisInformacion: payload.analisisInformacion ?? propuesta.analisisInformacion,
       categorias

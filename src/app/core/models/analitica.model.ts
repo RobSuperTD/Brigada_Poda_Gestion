@@ -13,7 +13,7 @@ export interface PuntoTendencia {
 
 /** Carga de trabajo por responsable del Comité. */
 export interface CargaResponsable {
-  responsableId: number;
+  responsableDocumento: string;
   responsable: string;
   propuestas: number;
   horasMes: number;

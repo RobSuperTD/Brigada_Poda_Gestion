@@ -32,7 +32,7 @@ export class TablaPropuestasService {
   /** Olas seleccionadas (filtro de catálogo múltiple). */
   readonly olasSel = signal<number[]>([]);
   /** Responsables de Comité seleccionados (filtro de catálogo múltiple). */
-  readonly responsablesSel = signal<number[]>([]);
+  readonly responsablesSel = signal<string[]>([]);
   /** Grupos de duplicados seleccionados (filtro de catálogo múltiple). */
   readonly gruposDuplicadoSel = signal<number[]>([]);
 
@@ -154,8 +154,8 @@ export class TablaPropuestasService {
         this.area.set('');
         this.subarea.set('');
         break;
-      case 'responsableId':
-        this.alternar(this.responsablesSel, valor === null ? null : Number(valor));
+      case 'responsable':
+        this.alternar(this.responsablesSel, valor === null ? null : String(valor));
         break;
       case 'grupoDuplicadoId':
         this.alternar(this.gruposDuplicadoSel, valor === null ? null : Number(valor));
@@ -237,7 +237,7 @@ export class TablaPropuestasService {
       hasta: this.hasta() || null,
       olaIds: this.olasSel().length ? this.olasSel() : null,
       grupoDuplicadoIds: this.gruposDuplicadoSel().length ? this.gruposDuplicadoSel() : null,
-      responsableIds: this.responsablesSel().length ? this.responsablesSel() : null,
+      responsables: this.responsablesSel().length ? this.responsablesSel() : null,
       soloMiResponsable: this.soloMiResponsable() ? true : null,
       orden: this.orden() as FiltroPropuestas['orden'],
       direccion: this.direccion(),

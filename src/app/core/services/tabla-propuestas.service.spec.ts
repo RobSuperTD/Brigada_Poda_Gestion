@@ -68,10 +68,10 @@ describe('TablaPropuestasService', () => {
   });
 
   it('acumula los responsables seleccionados', () => {
-    servicio.aplicarFiltro('responsableId', 3);
-    servicio.aplicarFiltro('responsableId', 5);
+    servicio.aplicarFiltro('responsable', '3');
+    servicio.aplicarFiltro('responsable', '5');
 
-    expect(servicio.responsablesSel()).toEqual([3, 5]);
+    expect(servicio.responsablesSel()).toEqual(['3', '5']);
   });
 
   it('acumula los grupos de duplicados seleccionados', () => {
@@ -105,7 +105,7 @@ describe('TablaPropuestasService', () => {
   });
 
   it('limpia los filtros de responsable, grupo de duplicados y solo mis responsables', () => {
-    servicio.aplicarFiltro('responsableId', 3);
+    servicio.aplicarFiltro('responsable', '3');
     servicio.aplicarFiltro('grupoDuplicadoId', 1);
     servicio.soloMiResponsable.set(true);
 

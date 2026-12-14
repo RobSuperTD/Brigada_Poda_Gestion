@@ -493,11 +493,11 @@
             <div class="col-12 col-md-6">
               <label class="form-label small" for="mas-responsable">Responsable</label>
               <select id="mas-responsable" class="form-select form-select-sm"
-                      [ngModel]="clasificacionMasiva().responsableId"
-                      (ngModelChange)="actualizarClasificacionMasiva('responsableId', $event)">
+                      [ngModel]="clasificacionMasiva().responsableDocumento"
+                      (ngModelChange)="actualizarClasificacionMasiva('responsableDocumento', $event)">
                 <option [ngValue]="null">Sin responsable</option>
-                @for (item of miembrosComite(); track item.id) {
-                  <option [ngValue]="item.id">{{ item.label }}</option>
+                @for (item of miembrosComite(); track item.valor) {
+                  <option [ngValue]="item.valor">{{ item.label }}</option>
                 }
               </select>
             </div>
@@ -531,8 +531,8 @@
           <select id="mas-resp-miembro" class="form-select form-select-sm"
                   [ngModel]="responsableMasivo()" (ngModelChange)="responsableMasivo.set($event)">
             <option [ngValue]="null">Seleccione un miembro</option>
-            @for (item of miembrosComite(); track item.id) {
-              <option [ngValue]="item.id">{{ item.label }}</option>
+            @for (item of miembrosComite(); track item.valor) {
+              <option [ngValue]="item.valor">{{ item.label }}</option>
             }
           </select>
         </div>

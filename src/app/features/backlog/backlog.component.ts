@@ -191,9 +191,9 @@ export class BacklogComponent implements OnInit {
   /** Opciones del filtro de la columna «Responsable» (miembros del Comité). */
   protected readonly opcionesResponsable = computed<OpcionFiltro[]>(() =>
     this.miembrosComite().map(item => ({
-      valor: item.id,
+      valor: item.valor,
       label: item.label,
-      clave: 'responsableId'
+      clave: 'responsable'
     }))
   );
 
@@ -585,7 +585,7 @@ export class BacklogComponent implements OnInit {
   }
 
   /** Miembro del Comité elegido para la asignación en bloque. */
-  readonly responsableMasivo = signal<number | null>(null);
+  readonly responsableMasivo = signal<string | null>(null);
 
   /** Indica que el selector de responsable en bloque está abierto. */
   readonly responsableMasivoAbierto = signal(false);
@@ -602,11 +602,11 @@ export class BacklogComponent implements OnInit {
   }
 
   /** Bulk action: asignar un miembro del Comité como responsable de todas las seleccionadas. */
-  protected async accionMasivaAsignar(responsableId: number | null): Promise<void> {
+  protected async accionMasivaAsignar(responsableDocumento: string | null): Promise<void> {
     const ids = this.seleccionadas();
-    if (ids.length === 0 || !responsableId) return;
+    if (ids.length === 0 || !responsableDocumento) return;
 
-    const responsable = this.miembrosComite().find(item => item.id === responsableId);
+    const responsable = this.miembrosComite().find(item => item.valor === responsableDocumento);
     const nombre = responsable?.label ?? 'el miembro del Comité';
 
     const confirmacion = await Swal.fire({
@@ -624,7 +624,7 @@ export class BacklogComponent implements OnInit {
     }
 
     this.responsableMasivoAbierto.set(false);
-    this.ejecutarAccionMasiva({ idsPropuesta: ids, accion: 'asignar', responsableId });
+    this.ejecutarAccionMasiva({ idsPropuesta: ids, accion: 'asignar', responsableDocumento });
   }
 
   /** Indica que el modal de clasificación en bloque está abierto. */
@@ -697,8 +697,8 @@ export class BacklogComponent implements OnInit {
       partes.push(`Proceso: ${proceso?.label ?? '—'}`);
     }
 
-    if (clasificacion.responsableId) {
-      const responsable = this.miembrosComite().find(item => item.id === clasificacion.responsableId);
+    if (clasificacion.responsableDocumento) {
+      const responsable = this.miembrosComite().find(item => item.valor === clasificacion.responsableDocumento);
       partes.push(`Responsable: ${responsable?.label ?? '—'}`);
     }
 

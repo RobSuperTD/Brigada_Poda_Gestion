@@ -122,7 +122,7 @@ export class FiltrosUrlService {
     }
 
     filtros.grupoDuplicadoIds = listaNumerica('grupoDuplicadoIds');
-    filtros.responsableIds = listaNumerica('responsableIds');
+    filtros.responsables = texto('responsables')?.split(',').map(item => item.trim()).filter(item => item.length > 0);
     filtros.olaId = numerico('olaId');
     filtros.horasMesMin = numerico('horasMesMin');
     filtros.horasMesMax = numerico('horasMesMax');

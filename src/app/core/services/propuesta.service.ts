@@ -80,9 +80,9 @@ export class PropuestaService {
     return this.http.patch<void>(`${this.baseUrl}/propuestas/${id}/estado`, payload);
   }
 
-  /** Asigna un miembro del Comité como responsable de la propuesta. */
-  asignarResponsable(id: number, responsableId: number): Observable<void> {
-    return this.http.patch<void>(`${this.baseUrl}/propuestas/${id}/responsable`, { responsableId });
+  /** Asigna un miembro de la brigada (por documento) como responsable de la propuesta. */
+  asignarResponsable(id: number, responsableDocumento: string): Observable<void> {
+    return this.http.patch<void>(`${this.baseUrl}/propuestas/${id}/responsable`, { responsableDocumento });
   }
 
   /** Decisión del jefe inmediato: la justificación es obligatoria. */
@@ -173,8 +173,8 @@ export class PropuestaService {
     for (const grupo of filtro.grupoDuplicadoIds ?? []) {
       params = params.append('grupoDuplicadoId', String(grupo));
     }
-    for (const responsable of filtro.responsableIds ?? []) {
-      params = params.append('responsableId', String(responsable));
+    for (const responsable of filtro.responsables ?? []) {
+      params = params.append('responsable', responsable);
     }
     if (filtro.olaId) params = params.set('olaId', filtro.olaId);
     if (filtro.requiereAprobacion !== null && filtro.requiereAprobacion !== undefined) {

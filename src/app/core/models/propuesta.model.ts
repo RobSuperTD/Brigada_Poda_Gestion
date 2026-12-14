@@ -40,8 +40,8 @@ export interface Propuesta {
   grupoDuplicadoLabel?: string | null;
   ideaMejora?: string | null;
   analisisInformacion?: string | null;
-  /** Miembro del Comité responsable (catálogo `persona_rol`). */
-  responsableId?: number | null;
+  /** Documento del miembro de la brigada responsable (SuperIdentity). */
+  responsableDocumento?: string | null;
   /** Nombre legible del responsable. */
   responsable?: string | null;
   estadoPropuesta: EstadoPropuesta;
@@ -154,8 +154,8 @@ export interface FiltroPropuestas {
   subarea?: string | null;
   /** Filtra por varios grupos de duplicados a la vez (filtro de catálogo múltiple). */
   grupoDuplicadoIds?: number[] | null;
-  /** Filtra por varios responsables del Comité a la vez (filtro de catálogo múltiple). */
-  responsableIds?: number[] | null;
+  /** Filtra por varios responsables (documentos) a la vez (filtro de catálogo múltiple). */
+  responsables?: string[] | null;
   /** Deja solo las propuestas cuyo responsable es el usuario en sesión. */
   soloMiResponsable?: boolean | null;
   requiereAprobacion?: boolean | null;
@@ -192,8 +192,8 @@ export interface ClasificarPropuestaPayload {
   grupoDuplicadoId?: number | null;
   macroproyectoId?: number | null;
   proyectoOrganizacionalId?: number | null;
-  /** Miembro del Comité responsable (catálogo `persona_rol`). */
-  responsableId?: number | null;
+  /** Documento del miembro de la brigada responsable. */
+  responsableDocumento?: string | null;
   analisisInformacion?: string | null;
 }
 
@@ -212,8 +212,8 @@ export interface AccionMasivaPayload {
   idsPropuesta: number[];
   accion: 'estado' | 'asignar' | 'clasificar';
   estado?: string | null;
-  /** Miembro del Comité que se asigna como responsable. */
-  responsableId?: number | null;
+  /** Documento del miembro de la brigada que se asigna como responsable. */
+  responsableDocumento?: string | null;
   /** Clasificación que se aplica a todas las propuestas seleccionadas. */
   clasificacion?: ClasificarPropuestaPayload | null;
   motivo?: string | null;

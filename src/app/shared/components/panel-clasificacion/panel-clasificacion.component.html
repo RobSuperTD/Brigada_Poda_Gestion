@@ -151,11 +151,11 @@
       <select
         id="cls-responsable"
         class="form-select form-select-sm"
-        [ngModel]="formulario().responsableId"
-        (ngModelChange)="actualizar('responsableId', $event)">
+        [ngModel]="formulario().responsableDocumento"
+        (ngModelChange)="actualizar('responsableDocumento', $event)">
         <option [ngValue]="null">Sin responsable</option>
-        @for (miembro of miembrosComite(); track miembro.id) {
-          <option [ngValue]="miembro.id">{{ miembro.label }}</option>
+        @for (miembro of miembrosComite(); track miembro.valor) {
+          <option [ngValue]="miembro.valor">{{ miembro.label }}</option>
         }
       </select>
       <div class="form-text">Miembros del Comité de Poda.</div>
