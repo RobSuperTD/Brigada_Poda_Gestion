@@ -64,6 +64,9 @@ Snowflake; con `FormularioPoda` encendido, las del flujo anterior. Las rutas se 
 | `/calendario` | Seguimientos en vista mes, semana y lista | brigada y líderes de proyectos de brigada |
 | `/configuracion/proyectos` | Tipos de proyecto y proyectos | brigada |
 
+Sesión: `environment.auth.fake = false` usa el login real de SuperIdentity (OTP); con `true` entra por cédula contra el
+proveedor fake del backend (`Auth:Proveedor = fake`). Deben coincidir con el backend.
+
 Pruebas: `npm test -- --watch=false` (Karma; con Chromium local: `CHROME_BIN=/usr/sbin/chromium`).
 
 ## Layout

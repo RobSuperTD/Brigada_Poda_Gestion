@@ -9,7 +9,7 @@ export const environment = {
     // Modo fake: contra el backend local con el proveedor de autenticacion fake
     // (`Auth:Proveedor = fake`, solo en desarrollo). El login es por cedula, sin
     // contrasena ni codigo de doble factor, y la sesion viaja como token.
-    fake: true,
+    fake: false,
   },
   apis: {
     // En desarrollo la API se llama por la misma origen y el servidor de desarrollo
