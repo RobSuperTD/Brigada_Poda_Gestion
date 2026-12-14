@@ -133,7 +133,7 @@
             </th>
 
             <th scope="col" appColumna
-                titulo="Proyectos"
+                titulo="Proyecto"
                 [opciones]="opcionesProyecto()"
                 [valoresFiltro]="proyectoFiltro()"
                 [multiple]="true"
@@ -222,9 +222,9 @@
               } @else { <span class="text-muted small">—</span> }
             </td>
             <td>
-              @for (p of propuesta.proyectos; track p.id) {
-                <span class="badge rounded-pill text-bg-light border me-1">{{ p.nombre }}</span>
-              } @empty { <span class="text-muted small">—</span> }
+              @if (propuesta.proyecto; as proyecto) {
+                <span class="badge rounded-pill text-bg-light border">{{ proyecto.nombre }}</span>
+              } @else { <span class="text-muted small">—</span> }
             </td>
             <td class="text-end">{{ propuesta.horasMes | number: '1.0-2' }}</td>
             <td class="text-end celda-acciones">

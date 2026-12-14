@@ -71,8 +71,9 @@ export class GestionService {
     return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/lider`, { documento });
   }
 
-  proyectos(id: number, idsProyecto: number[]): Observable<PropuestaDetalleGestion> {
-    return this.http.put<PropuestaDetalleGestion>(`${this.base}/${id}/proyectos`, { idsProyecto });
+  /** Asigna el proyecto de la propuesta (uno solo; `null` lo quita). Reemplaza el anterior. */
+  proyecto(id: number, idProyecto: number | null): Observable<PropuestaDetalleGestion> {
+    return this.http.put<PropuestaDetalleGestion>(`${this.base}/${id}/proyecto`, { idProyecto });
   }
 
   comentar(id: number, comentario: string): Observable<PropuestaDetalleGestion> {
@@ -81,8 +82,8 @@ export class GestionService {
 
   /** Acción en bloque: cada propuesta va en su propia transacción y el resultado dice cuáles salieron bien. */
   enBloque(
-    accion: 'responsable' | 'proyectos' | 'decision-brigada',
-    cuerpo: { ids: number[]; documento?: string; camino?: string; idsProyecto?: number[] }
+    accion: 'responsable' | 'proyecto' | 'decision-brigada',
+    cuerpo: { ids: number[]; documento?: string; camino?: string; idProyecto?: number }
   ): Observable<{ resultados: ResultadoEnBloque[] }> {
     return this.http.post<{ resultados: ResultadoEnBloque[] }>(`${this.base}/bulk/${accion}`, cuerpo);
   }
@@ -100,7 +101,6 @@ export class GestionService {
     const simples: [string, unknown][] = [
       ['alcance', filtro.alcance],
       ['busqueda', filtro.busqueda],
-      ['sinGestionar', filtro.sinGestionar],
       ['desde', filtro.desde],
       ['hasta', filtro.hasta],
       ['horasMesMin', filtro.horasMesMin],

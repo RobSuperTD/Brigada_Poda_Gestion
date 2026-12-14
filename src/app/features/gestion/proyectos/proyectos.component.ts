@@ -10,13 +10,22 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
 import { SelectorPersonaComponent } from '../../../shared/components/selector-persona/selector-persona.component';
 
 /**
- * Configuración → Proyectos (tanda 3 §2.6): tipos de proyecto (los semilla no se inactivan) y proyectos con su
- * líder responsable. Inactivar no desasocia el proyecto de las propuestas existentes.
+ * Configuración → Proyectos (tanda 3 §2.6). A la izquierda los tipos de proyecto: al elegir uno, a la derecha se
+ * listan sus proyectos. Crear un tipo (icono «+» bajo la lista) y crear o editar un proyecto se hacen en modales.
+ * Los tipos base no se inactivan; inactivar un proyecto no lo desasocia de las propuestas que ya lo tienen.
  */
 @Component({
   selector: 'app-proyectos',
   imports: [FormsModule, EstadoVacioComponent, LoaderComponent, SelectorPersonaComponent],
   templateUrl: './proyectos.component.html',
+  styles: [
+    `
+      .tipo-item { cursor: pointer; }
+      .tipo-item.activo { background: var(--primary-50); border-left: 3px solid var(--primary-500); font-weight: 600; }
+      .tipo-item .acciones-tipo { opacity: 0; transition: opacity 0.15s; }
+      .tipo-item:hover .acciones-tipo, .tipo-item:focus-within .acciones-tipo, .tipo-item.activo .acciones-tipo { opacity: 1; }
+    `
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ProyectosComponent implements OnInit {
@@ -26,18 +35,30 @@ export class ProyectosComponent implements OnInit {
   protected readonly tipos = signal<TipoProyecto[]>([]);
   protected readonly proyectos = signal<Proyecto[]>([]);
   protected readonly incluirInactivos = signal(false);
-  protected readonly editando = signal<Proyecto | null>(null);
-  protected readonly selector = viewChild(SelectorPersonaComponent);
+  protected readonly tipoElegido = signal<number | null>(null);
 
+  protected readonly tiposVisibles = computed(() => this.tipos().filter(t => t.activo || this.incluirInactivos()));
   protected readonly tiposActivos = computed(() => this.tipos().filter(t => t.activo));
+  protected readonly tipoActual = computed(() => this.tipos().find(t => t.id === this.tipoElegido()) ?? null);
+  protected readonly proyectosDelTipo = computed(() => this.proyectos().filter(p => p.idTipoProyecto === this.tipoElegido()));
 
-  // Formulario de tipo
-  protected nuevoTipo = '';
+  /** Cantidad de proyectos activos por tipo (para el contador de cada tipo). */
+  protected readonly conteoPorTipo = computed(() => {
+    const conteo = new Map<number, number>();
+    for (const p of this.proyectos().filter(x => x.activo)) conteo.set(p.idTipoProyecto, (conteo.get(p.idTipoProyecto) ?? 0) + 1);
+    return conteo;
+  });
 
-  // Formulario de proyecto
+  // Modal de tipo
+  protected readonly modalTipo = signal<{ editando: TipoProyecto | null } | null>(null);
+  protected tipoNombre = '';
+
+  // Modal de proyecto
+  protected readonly modalProyecto = signal<{ editando: Proyecto | null } | null>(null);
   protected nombre = '';
   protected idTipo: number | null = null;
   protected lider: { documento: string; nombre: string; tieneCorreo: boolean } | null = null;
+  protected readonly selector = viewChild(SelectorPersonaComponent);
 
   ngOnInit(): void {
     this.recargar();
@@ -45,7 +66,14 @@ export class ProyectosComponent implements OnInit {
 
   protected recargar(): void {
     this.cargando.set(true);
-    this.api.tipos(true).subscribe({ next: r => this.tipos.set(r.items), error: () => this.tipos.set([]) });
+    this.api.tipos(true).subscribe({
+      next: r => {
+        this.tipos.set(r.items);
+        const vigente = r.items.find(t => t.id === this.tipoElegido());
+        if (!vigente) this.tipoElegido.set(r.items.find(t => t.activo)?.id ?? null);
+      },
+      error: err => this.fallo('No se pudieron cargar los tipos', err)
+    });
     this.api.listar(this.incluirInactivos()).subscribe({
       next: r => {
         this.proyectos.set(r.items);
@@ -63,34 +91,44 @@ export class ProyectosComponent implements OnInit {
     this.recargar();
   }
 
+  protected elegirTipo(id: number): void {
+    this.tipoElegido.set(id);
+  }
+
   // ---------------------------------------------------------------- tipos
 
-  protected crearTipo(): void {
-    if (!this.nuevoTipo.trim()) return;
-    this.api.crearTipo(this.nuevoTipo.trim()).subscribe({
-      next: () => {
-        this.nuevoTipo = '';
+  protected abrirModalTipo(editando: TipoProyecto | null = null): void {
+    this.tipoNombre = editando?.label ?? '';
+    this.modalTipo.set({ editando });
+  }
+
+  protected cerrarModalTipo(): void {
+    this.modalTipo.set(null);
+  }
+
+  protected guardarTipo(): void {
+    const modal = this.modalTipo();
+    if (!modal || !this.tipoNombre.trim()) return;
+
+    const nombre = this.tipoNombre.trim();
+    if (modal.editando) {
+      this.api.renombrarTipo(modal.editando.id, nombre).subscribe({
+        next: () => {
+          this.cerrarModalTipo();
+          this.recargar();
+        },
+        error: err => this.fallo('No se pudo renombrar el tipo', err)
+      });
+      return;
+    }
+
+    this.api.crearTipo(nombre).subscribe({
+      next: creado => {
+        this.cerrarModalTipo();
+        this.tipoElegido.set(creado.id);
         this.recargar();
       },
       error: err => this.fallo('No se pudo crear el tipo', err)
-    });
-  }
-
-  protected renombrarTipo(tipo: TipoProyecto): void {
-    void Swal.fire({
-      title: 'Renombrar el tipo',
-      input: 'text',
-      inputValue: tipo.label,
-      showCancelButton: true,
-      confirmButtonText: 'Guardar',
-      cancelButtonText: 'Cancelar',
-      inputValidator: valor => (valor.trim() ? null : 'El nombre es obligatorio')
-    }).then(r => {
-      if (!r.isConfirmed) return;
-      this.api.renombrarTipo(tipo.id, r.value).subscribe({
-        next: () => this.recargar(),
-        error: err => this.fallo('No se pudo renombrar', err)
-      });
     });
   }
 
@@ -102,39 +140,38 @@ export class ProyectosComponent implements OnInit {
 
   // ---------------------------------------------------------------- proyectos
 
+  protected abrirModalProyecto(editando: Proyecto | null = null): void {
+    this.nombre = editando?.nombre ?? '';
+    this.idTipo = editando?.idTipoProyecto ?? this.tipoElegido();
+    this.lider = editando?.documentoLider
+      ? { documento: editando.documentoLider, nombre: editando.nombreLider ?? editando.documentoLider, tieneCorreo: true }
+      : null;
+    this.modalProyecto.set({ editando });
+  }
+
+  protected cerrarModalProyecto(): void {
+    this.modalProyecto.set(null);
+  }
+
   protected elegirLider(persona: PersonaActiva): void {
     this.lider = { documento: persona.documento, nombre: persona.nombre, tieneCorreo: persona.tieneCorreo };
   }
 
-  protected editar(proyecto: Proyecto): void {
-    this.editando.set(proyecto);
-    this.nombre = proyecto.nombre;
-    this.idTipo = proyecto.idTipoProyecto;
-    this.lider = proyecto.documentoLider
-      ? { documento: proyecto.documentoLider, nombre: proyecto.nombreLider ?? proyecto.documentoLider, tieneCorreo: true }
-      : null;
-  }
+  protected guardarProyecto(): void {
+    const modal = this.modalProyecto();
+    if (!modal) return;
 
-  protected cancelarEdicion(): void {
-    this.editando.set(null);
-    this.nombre = '';
-    this.idTipo = null;
-    this.lider = null;
-    this.selector()?.limpiar();
-  }
-
-  protected guardar(): void {
     if (!this.nombre.trim() || !this.idTipo || !this.lider) {
       void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'El nombre, el tipo y el líder responsable son obligatorios.' });
       return;
     }
 
     const payload = { nombre: this.nombre.trim(), idTipoProyecto: this.idTipo, documentoLider: this.lider.documento };
-    const actual = this.editando();
-    const peticion = actual ? this.api.actualizar(actual.id, payload) : this.api.crear(payload);
+    const peticion = modal.editando ? this.api.actualizar(modal.editando.id, payload) : this.api.crear(payload);
     peticion.subscribe({
       next: () => {
-        this.cancelarEdicion();
+        this.tipoElegido.set(this.idTipo);
+        this.cerrarModalProyecto();
         this.recargar();
       },
       error: err => this.fallo('No se pudo guardar el proyecto', err)
@@ -143,7 +180,7 @@ export class ProyectosComponent implements OnInit {
 
   protected inactivar(proyecto: Proyecto): void {
     this.confirmarInactivar(
-      `¿Inactivar el proyecto «${proyecto.nombre}»? Seguirá asociado a las propuestas que ya lo tienen.`,
+      `¿Inactivar el proyecto «${proyecto.nombre}»? Seguirá asociado a la propuesta que ya lo tiene.`,
       () => this.api.inactivar(proyecto.id).subscribe({ next: () => this.recargar(), error: err => this.fallo('No se pudo inactivar', err) })
     );
   }

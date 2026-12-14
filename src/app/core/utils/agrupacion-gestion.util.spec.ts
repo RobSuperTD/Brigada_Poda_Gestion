@@ -3,8 +3,8 @@ import { agruparGestion } from './agrupacion-gestion.util';
 
 function fila(parcial: Partial<PropuestaGestion>): PropuestaGestion {
   return {
-    id: 1, horasMes: 0, horasAno: 0, datosIncompletos: false, estado: 'nueva', sinGestionar: true,
-    confirmacionPendiente: false, liderNoDisponible: false, proyectos: [], ...parcial
+    id: 1, horasMes: 0, horasAno: 0, datosIncompletos: false, estado: 'nueva',
+    confirmacionPendiente: false, liderNoDisponible: false, ...parcial
   };
 }
 
@@ -13,14 +13,14 @@ describe('agruparGestion', () => {
     expect(agruparGestion([fila({})], '')).toEqual([]);
   });
 
-  it('agrupa por estado separando las que aún no se han gestionado', () => {
+  it('agrupa por estado con la etiqueta legible de cada uno', () => {
     const grupos = agruparGestion([
       fila({ id: 1 }),
-      fila({ id: 2, estado: 'en_proceso', sinGestionar: false }),
+      fila({ id: 2, estado: 'en_proceso' }),
       fila({ id: 3 })
     ], 'estado');
 
-    expect(grupos.map(g => [g.etiqueta, g.filas.length])).toEqual([['Sin gestionar', 2], ['En proceso', 1]]);
+    expect(grupos.map(g => [g.etiqueta, g.filas.length])).toEqual([['Nueva', 2], ['En proceso', 1]]);
   });
 
   it('agrupa por decisión final y deja un grupo para las que no tienen', () => {

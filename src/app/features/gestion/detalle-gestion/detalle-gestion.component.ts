@@ -33,7 +33,7 @@ import { SelectorPersonaComponent } from '../../../shared/components/selector-pe
 
 /**
  * Detalle de una propuesta del flujo nuevo (tanda 3 §2.9): contenido del formulario (solo lectura), decisiones,
- * impacto y cierre, líder, responsable, proyectos, seguimientos y línea de tiempo. El líder ve la versión
+ * impacto y cierre, líder, responsable, proyecto, seguimientos y línea de tiempo. El líder ve la versión
  * anónima: sin autor, responsable ni impacto, y sin la decisión de la brigada hasta que sea final.
  */
 @Component({
@@ -80,7 +80,6 @@ export class DetalleGestionComponent implements OnInit {
   protected readonly seguimientos = signal<Seguimiento[]>([]);
   protected readonly miembros = signal<MiembroBrigada[]>([]);
   protected readonly proyectos = signal<Proyecto[]>([]);
-  protected readonly proyectosElegidos = signal<Set<number>>(new Set());
 
   protected readonly etiquetaCamino = etiquetaCamino;
   protected readonly etiquetaEstado = etiquetaEstado;
@@ -110,11 +109,10 @@ export class DetalleGestionComponent implements OnInit {
     const d = this.detalle();
     return !!d && d.estado === 'en_proceso' && exigeImpacto(d.decisionFinal);
   });
-  protected readonly proyectosCambiaron = computed(() => {
-    const actuales = new Set((this.detalle()?.proyectos ?? []).map(p => p.id));
-    const elegidos = this.proyectosElegidos();
-    return actuales.size !== elegidos.size || [...elegidos].some(id => !actuales.has(id));
-  });
+  /** Proyecto elegido en el selector (el de la propuesta, hasta que se cambie). */
+  protected readonly proyectoElegido = signal<number | null>(null);
+  /** Hay un cambio sin guardar en el proyecto elegido. */
+  protected readonly proyectoCambio = computed(() => (this.detalle()?.proyecto?.id ?? null) !== this.proyectoElegido());
 
   // Formularios
   protected decisionBrigada = '';
@@ -168,7 +166,7 @@ export class DetalleGestionComponent implements OnInit {
 
   private aplicar(detalle: PropuestaDetalleGestion): void {
     this.detalle.set(detalle);
-    this.proyectosElegidos.set(new Set(detalle.proyectos.map(p => p.id)));
+    this.proyectoElegido.set(detalle.proyecto?.id ?? null);
     this.personasImpacto = detalle.impacto?.personas ?? null;
     this.horasImpacto = detalle.impacto?.horasMes ?? null;
   }
@@ -246,7 +244,7 @@ export class DetalleGestionComponent implements OnInit {
     });
   }
 
-  // ---------------------------------------------------------------- líder, responsable, proyectos
+  // ---------------------------------------------------------------- líder, responsable, proyecto
 
   protected cambiarLider(persona: PersonaActiva): void {
     const aviso = persona.tieneCorreo ? '' : ' Esa persona no tiene correo registrado: no recibirá avisos de Slack.';
@@ -267,16 +265,8 @@ export class DetalleGestionComponent implements OnInit {
     this.ejecutar(this.gestion.responsable(this.id, this.responsable), () => (this.responsable = ''));
   }
 
-  protected alternarProyecto(id: number): void {
-    this.proyectosElegidos.update(actual => {
-      const nuevo = new Set(actual);
-      if (!nuevo.delete(id)) nuevo.add(id);
-      return nuevo;
-    });
-  }
-
-  protected guardarProyectos(): void {
-    this.ejecutar(this.gestion.proyectos(this.id, [...this.proyectosElegidos()]));
+  protected guardarProyecto(): void {
+    this.ejecutar(this.gestion.proyecto(this.id, this.proyectoElegido()));
   }
 
   // ---------------------------------------------------------------- comentarios y seguimientos

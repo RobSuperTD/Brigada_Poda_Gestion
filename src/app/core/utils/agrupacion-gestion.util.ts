@@ -49,10 +49,8 @@ function valorGrupo(f: PropuestaGestion, campo: CampoAgrupacionGestion): { clave
   switch (campo) {
     case 'autor':
       return f.autor?.nombre ? { clave: f.autor.nombre, etiqueta: f.autor.nombre } : { clave: '', etiqueta: 'Sin autor' };
-    case 'estado': {
-      const sin = f.estado === 'nueva' && f.sinGestionar;
-      return { clave: sin ? 'sin_gestionar' : f.estado, etiqueta: sin ? 'Sin gestionar' : etiquetaEstado(f.estado) };
-    }
+    case 'estado':
+      return { clave: f.estado, etiqueta: etiquetaEstado(f.estado) };
     case 'decisionusuario':
       return camino(f.decisionUsuario, 'Sin decisión del usuario');
     case 'decisionbrigada':

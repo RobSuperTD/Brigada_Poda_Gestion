@@ -41,7 +41,7 @@
         <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Asignar responsable
       </button>
       <button type="button" class="btn btn-sm btn-outline-primary" (click)="abrirAccionMasiva('proyecto')">
-        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Asociar proyecto
+        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Asignar proyecto
       </button>
       <button type="button" class="btn btn-sm btn-outline-primary" (click)="abrirAccionMasiva('decision')">
         <i class="bi bi-check2-square me-1" aria-hidden="true"></i>Decisión de brigada
@@ -229,7 +229,7 @@
             </th>
 
             <th scope="col" appColumna
-                titulo="Proyectos"
+                titulo="Proyecto"
                 [opciones]="opcionesProyecto()"
                 [valoresFiltro]="proyectoFiltro()"
                 [multiple]="true"
@@ -308,8 +308,7 @@
               }
             </td>
             <td>
-              <app-badge-estado [valor]="propuesta.estado === 'nueva' && propuesta.sinGestionar ? 'nueva' : propuesta.estado"
-                                [label]="propuesta.estado === 'nueva' && propuesta.sinGestionar ? 'Sin gestionar' : etiquetaEstado(propuesta.estado)" />
+              <app-badge-estado [valor]="propuesta.estado" [label]="etiquetaEstado(propuesta.estado)" />
               @if (propuesta.confirmacionPendiente) {
                 <span class="badge text-bg-warning ms-1" title="Otro miembro de la brigada debe confirmar la decisión">confirmar</span>
               }
@@ -354,9 +353,9 @@
               }
             </td>
             <td>
-              @for (p of propuesta.proyectos; track p.id) {
-                <span class="badge rounded-pill text-bg-light border me-1">{{ p.nombre }}</span>
-              } @empty { <span class="text-muted small">—</span> }
+              @if (propuesta.proyecto; as proyecto) {
+                <span class="badge rounded-pill text-bg-light border">{{ proyecto.nombre }}</span>
+              } @else { <span class="text-muted small">—</span> }
             </td>
             <td class="text-end">{{ propuesta.horasMes | number: '1.0-2' }}</td>
             <td class="text-end celda-acciones">
@@ -421,7 +420,7 @@
           <h2 class="modal-title h6 mb-0">
             @switch (accion) {
               @case ('responsable') { Asignar responsable }
-              @case ('proyecto') { Asociar proyecto }
+              @case ('proyecto') { Asignar proyecto }
               @case ('decision') { Decisión de la brigada }
             }
           </h2>
@@ -448,8 +447,8 @@
                 @for (p of proyectos(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }} ({{ p.tipoEtiqueta }})</option> }
               </select>
               <p class="form-text mb-0">
-                Se agrega a los proyectos que cada propuesta ya tenga. Un proyecto organizacional con líder cambia el
-                líder de cada propuesta.
+                Una propuesta tiene un solo proyecto: reemplaza el que cada una tuviera. Un proyecto organizacional
+                con líder cambia el líder de cada propuesta.
               </p>
             }
             @case ('decision') {

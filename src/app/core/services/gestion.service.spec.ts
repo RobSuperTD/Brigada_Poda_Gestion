@@ -18,14 +18,13 @@ describe('GestionService', () => {
 
   it('arma la consulta con filtros múltiples repetidos y omite los vacíos', () => {
     servicio
-      .listar({ alcance: 'backlog', estado: ['nueva', 'en_proceso'], proyecto: [3, 4], busqueda: '', sinGestionar: true, page: 2 })
+      .listar({ alcance: 'backlog', estado: ['nueva', 'en_proceso'], proyecto: [3, 4], busqueda: '', page: 2 })
       .subscribe();
 
     const peticion = http.expectOne(r => r.url === '/api/propuestas');
     expect(peticion.request.params.getAll('estado')).toEqual(['nueva', 'en_proceso']);
     expect(peticion.request.params.getAll('proyecto')).toEqual(['3', '4']);
     expect(peticion.request.params.get('alcance')).toBe('backlog');
-    expect(peticion.request.params.get('sinGestionar')).toBe('true');
     expect(peticion.request.params.get('page')).toBe('2');
     expect(peticion.request.params.has('busqueda')).toBeFalse();
     peticion.flush({ items: [], total: 0, page: 2, pageSize: 25 });
@@ -41,10 +40,10 @@ describe('GestionService', () => {
     servicio.confirmar(7, 'simplificar').subscribe();
     expect(http.expectOne('/api/propuestas/7/confirmacion').request.method).toBe('POST');
 
-    servicio.proyectos(7, [1, 2]).subscribe();
-    const proyectos = http.expectOne('/api/propuestas/7/proyectos');
-    expect(proyectos.request.method).toBe('PUT');
-    expect(proyectos.request.body).toEqual({ idsProyecto: [1, 2] });
+    servicio.proyecto(7, 4).subscribe();
+    const proyecto = http.expectOne('/api/propuestas/7/proyecto');
+    expect(proyecto.request.method).toBe('PUT');
+    expect(proyecto.request.body).toEqual({ idProyecto: 4 });
 
     servicio.enBloque('responsable', { ids: [1, 2], documento: '700001' }).subscribe();
     const bloque = http.expectOne('/api/propuestas/bulk/responsable');

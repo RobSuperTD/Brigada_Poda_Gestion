@@ -15,7 +15,7 @@
         <p class="page-subtitle mb-0">{{ d.actividad || 'Sin actividad' }}</p>
       </div>
       <div class="d-flex align-items-center gap-2">
-        <app-badge-estado [valor]="d.estado" [label]="d.estado === 'nueva' && d.sinGestionar ? 'Sin gestionar' : etiquetaEstado(d.estado)" />
+        <app-badge-estado [valor]="d.estado" [label]="etiquetaEstado(d.estado)" />
         @if (d.confirmacionPendiente) { <span class="badge text-bg-warning">Pendiente de confirmación</span> }
         @if (guardando()) { <app-loader variante="inline" /> }
       </div>
@@ -272,23 +272,31 @@
         </div>
 
         <div class="card">
-          <div class="card-header fw-semibold">Proyectos</div>
+          <div class="card-header fw-semibold">Proyecto</div>
           <div class="card-body">
             @if (!esBrigada()) {
-              @for (p of d.proyectos; track p.id) { <span class="badge text-bg-light border me-1">{{ p.nombre }}</span> }
-              @empty { <span class="text-muted small">Sin proyectos asociados.</span> }
-            } @else {
-              @for (p of proyectos(); track p.id) {
-                <label class="form-check d-flex align-items-center gap-2 mb-1">
-                  <input type="checkbox" class="form-check-input mt-0" [checked]="proyectosElegidos().has(p.id)" (change)="alternarProyecto(p.id)">
-                  <span class="small">{{ p.nombre }} <span class="text-muted">· {{ p.tipoEtiqueta }}@if (p.nombreLider) { · líder {{ p.nombreLider }} }</span></span>
-                </label>
-              } @empty {
-                <p class="text-muted small mb-0">No hay proyectos activos. Créelos en Configuración → Proyectos.</p>
+              @if (d.proyecto; as proyecto) {
+                <span class="badge text-bg-light border">{{ proyecto.nombre }}</span>
+              } @else {
+                <span class="text-muted small">Sin proyecto.</span>
               }
-              @if (proyectosCambiaron()) {
-                <button type="button" class="btn btn-sm btn-primary mt-2" [disabled]="guardando()" (click)="guardarProyectos()">Guardar proyectos</button>
-                <p class="form-text mb-0">Un proyecto organizacional con líder cambia el líder de la propuesta.</p>
+            } @else {
+              <label class="form-label small mb-1" for="proyecto">Proyecto de la propuesta</label>
+              <div class="input-group input-group-sm">
+                <select id="proyecto" class="form-select" [ngModel]="proyectoElegido()" (ngModelChange)="proyectoElegido.set($event)">
+                  <option [ngValue]="null">Sin proyecto</option>
+                  @for (p of proyectos(); track p.id) {
+                    <option [ngValue]="p.id">{{ p.nombre }} · {{ p.tipoEtiqueta }}@if (p.nombreLider) { · líder {{ p.nombreLider }} }</option>
+                  }
+                </select>
+                <button type="button" class="btn btn-outline-primary" [disabled]="guardando() || !proyectoCambio()" (click)="guardarProyecto()">Guardar</button>
+              </div>
+              <p class="form-text mb-0">
+                Una propuesta tiene un solo proyecto: al elegir otro se reemplaza el actual. Un proyecto organizacional con
+                líder cambia el líder de la propuesta.
+              </p>
+              @if (proyectos().length === 0) {
+                <p class="text-muted small mt-2 mb-0">No hay proyectos activos. Créelos en Configuración → Proyectos.</p>
               }
             }
           </div>

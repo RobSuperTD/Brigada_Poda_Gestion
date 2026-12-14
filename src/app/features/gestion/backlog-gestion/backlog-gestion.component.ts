@@ -90,7 +90,7 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
     const r = this.resumen();
     return [
       { titulo: 'Propuestas', valor: r?.total ?? this.total(), icono: 'bi-clipboard-data', variante: 'primary' as const },
-      { titulo: 'Sin gestionar', valor: r?.sinGestionar ?? 0, icono: 'bi-inbox', variante: 'secondary' as const },
+      { titulo: 'Nuevas', valor: r?.porEstado?.['nueva'] ?? 0, icono: 'bi-inbox', variante: 'secondary' as const },
       { titulo: 'En revisión', valor: r?.porEstado?.['en_revision'] ?? 0, icono: 'bi-search', variante: 'info' as const },
       { titulo: 'En proceso', valor: r?.porEstado?.['en_proceso'] ?? 0, icono: 'bi-hourglass-split', variante: 'warning' as const },
       { titulo: 'Cerradas', valor: r?.porEstado?.['cerrada'] ?? 0, icono: 'bi-check2-circle', variante: 'success' as const },
@@ -198,7 +198,7 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
     const ids = [...this.seleccionadas()];
     const peticion =
       accion === 'responsable' ? this.gestion.enBloque('responsable', { ids, documento: this.responsableMasivo! })
-      : accion === 'proyecto' ? this.gestion.enBloque('proyectos', { ids, idsProyecto: [this.proyectoMasivo!] })
+      : accion === 'proyecto' ? this.gestion.enBloque('proyecto', { ids, idProyecto: this.proyectoMasivo! })
       : this.gestion.enBloque('decision-brigada', { ids, camino: this.decisionMasiva! });
 
     this.accionMasiva.set(null);

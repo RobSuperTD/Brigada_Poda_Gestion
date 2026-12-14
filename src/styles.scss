@@ -578,7 +578,8 @@ h6 {
    se montan aquí, por encima de las tablas y de la barra lateral.
    ========================================================================== */
 .cdk-overlay-container {
-  z-index: 1040;
+  // Por encima de las tablas, la barra lateral y los modales (Bootstrap: 1055).
+  z-index: 1080;
 }
 
 .cdk-overlay-pane.panel-flotante {

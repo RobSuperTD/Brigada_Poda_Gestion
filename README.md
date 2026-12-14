@@ -62,7 +62,7 @@ Snowflake; con `FormularioPoda` encendido, las del flujo anterior. Las rutas se 
 | `/propuesta/:id` | Detalle: contenido, decisiones, impacto y cierre, líder, responsable, proyectos, seguimientos, línea de tiempo | brigada; el líder, en versión anónima |
 | `/mis-decisiones` | Propuestas donde el usuario es líder (guardado o derivado) | permiso 924 |
 | `/calendario` | Seguimientos en vista mes, semana y lista | brigada y líderes de proyectos de brigada |
-| `/configuracion/proyectos` | Tipos de proyecto y proyectos | brigada |
+| `/configuracion/proyectos` | Tipos de proyecto (izquierda) y los proyectos del tipo elegido (derecha); crear y editar en modales | brigada |
 
 Sesión: `environment.auth.fake = false` usa el login real de SuperIdentity (OTP); con `true` entra por cédula contra el
 proveedor fake del backend (`Auth:Proveedor = fake`). Deben coincidir con el backend.

@@ -66,7 +66,6 @@ export interface PropuestaGestion {
   /** Solo para la brigada: el líder nunca recibe la identidad del autor. */
   autor?: { documento?: string | null; nombre?: string | null } | null;
   estado: EstadoGestion | string;
-  sinGestionar: boolean;
   decisionUsuario?: string | null;
   decisionBrigada?: string | null;
   decisionLider?: string | null;
@@ -76,7 +75,8 @@ export interface PropuestaGestion {
   lider?: LiderGestion | null;
   liderNoDisponible: boolean;
   responsable?: PersonaRef | null;
-  proyectos: ProyectoRef[];
+  /** El proyecto de la propuesta: una propuesta tiene a lo sumo uno. */
+  proyecto?: ProyectoRef | null;
   impacto?: ImpactoGestion | null;
   fechaCierre?: string | null;
 }
@@ -107,7 +107,6 @@ export interface ListaGestion {
 /** Resumen de las tarjetas de estadísticas: mismo corte que el listado (respeta los filtros). */
 export interface ResumenGestion {
   total: number;
-  sinGestionar: number;
   /** Siempre las cuatro claves: nueva, en_revision, en_proceso y cerrada. */
   porEstado: Record<string, number>;
   conDecisionFinal: number;
@@ -135,7 +134,6 @@ export interface FiltroGestion {
   lider?: string[];
   responsable?: string[];
   proyecto?: number[];
-  sinGestionar?: boolean | null;
   desde?: string;
   hasta?: string;
   horasMesMin?: number;
