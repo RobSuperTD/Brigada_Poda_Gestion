@@ -1,139 +1,93 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
 
-import { FiltroGestion, PropuestaGestion } from '../../../core/models/gestion.model';
-import { GestionService } from '../../../core/services/gestion.service';
+import { PropuestaGestion, Proyecto } from '../../../core/models/gestion.model';
+import { ProyectoService } from '../../../core/services/proyecto.service';
+import { TablaGestionService } from '../../../core/services/tabla-gestion.service';
+import { CampoAgrupacionGestion } from '../../../core/utils/agrupacion-gestion.util';
 import { extraerErrorApi } from '../../../core/utils/error-api.util';
-import { CAMINOS_DECISION, OPCIONES_CAMINO, OPCIONES_ESTADO, etiquetaCamino, etiquetaEstado } from '../../../core/utils/gestion.util';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { BadgeValorComponent } from '../../../shared/components/badge-valor/badge-valor.component';
+import { ColumnaTablaComponent, OpcionFiltro } from '../../../shared/components/columna-tabla/columna-tabla.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
-import { FiltroMultipleComponent } from '../../../shared/components/filtro-multiple/filtro-multiple.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
+import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
+import { TablaGestionBase } from '../tabla-gestion.base';
 
 /**
  * «Mis decisiones» (tanda 3 §2.9): las propuestas donde el usuario es líder, guardado o derivado por jerarquía.
- * Son anónimas: sin autor, responsable ni impacto, y la decisión de la brigada no se ve hasta la final.
+ * Son anónimas: sin autor, responsable ni impacto, y la decisión de la brigada no se ve hasta la final. Mismo patrón
+ * de tabla que el backlog: tarjetas de estadísticas, búsqueda y agrupación en la cabecera, filtros y orden en
+ * cada encabezado y acciones fijas a la derecha.
  */
 @Component({
   selector: 'app-mis-decisiones',
+  providers: [TablaGestionService],
   imports: [
     DatePipe,
     DecimalPipe,
     FormsModule,
+    NgTemplateOutlet,
     RouterLink,
     BadgeEstadoComponent,
     BadgeValorComponent,
+    ColumnaTablaComponent,
     EstadoVacioComponent,
-    FiltroMultipleComponent,
-    LoaderComponent
+    LoaderComponent,
+    TarjetaEstadisticaComponent
   ],
   templateUrl: './mis-decisiones.component.html',
   styles: [
     `
-      .tabla-gestion th { white-space: nowrap; font-size: 0.78rem; }
-      .tabla-gestion td { font-size: 0.85rem; vertical-align: middle; }
-      .col-actividad { min-width: 16rem; max-width: 26rem; }
-      th.ordenable { cursor: pointer; user-select: none; }
+      td a { color: var(--primary-700); text-decoration: none; }
+      td a:hover { text-decoration: underline; }
     `
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MisDecisionesComponent implements OnInit {
-  private readonly gestion = inject(GestionService);
-  private temporizador: ReturnType<typeof setTimeout> | null = null;
+export class MisDecisionesComponent extends TablaGestionBase implements OnInit {
+  private readonly proyectosApi = inject(ProyectoService);
 
-  protected readonly cargando = signal(true);
-  protected readonly error = signal<string | null>(null);
-  protected readonly items = signal<PropuestaGestion[]>([]);
-  protected readonly total = signal(0);
-  protected readonly filtro = signal<FiltroGestion>({
-    alcance: 'lider',
-    page: 1,
-    pageSize: 25,
-    orden: 'fecha',
-    direccion: 'desc'
+  protected readonly alcance = 'lider' as const;
+  protected readonly camposAgrupacion: CampoAgrupacionGestion[] = ['estado', 'decisionusuario', 'decisionlider', 'decisionfinal'];
+  protected readonly plantillaMenuDecision = viewChild.required<TemplateRef<unknown>>('menuDecision');
+
+  protected readonly proyectos = signal<Proyecto[]>([]);
+  protected readonly opcionesProyecto = computed<OpcionFiltro[]>(() =>
+    this.proyectos().map(p => ({ valor: p.id, label: p.nombre, clave: 'proyecto' }))
+  );
+
+  protected readonly indicadores = computed(() => {
+    const r = this.resumen();
+    return [
+      { titulo: 'Mis propuestas', valor: r?.total ?? this.total(), icono: 'bi-clipboard-data', variante: 'primary' as const },
+      { titulo: 'Pendientes de mi decisión', valor: r?.pendientesDeLider ?? 0, icono: 'bi-hourglass-split', variante: 'warning' as const },
+      { titulo: 'Con decisión final', valor: r?.conDecisionFinal ?? 0, icono: 'bi-check2-circle', variante: 'success' as const },
+      { titulo: 'Cerradas', valor: r?.porEstado?.['cerrada'] ?? 0, icono: 'bi-archive', variante: 'secondary' as const },
+      { titulo: 'Horas/mes', valor: r?.horasMesTotal ?? 0, icono: 'bi-clock-history', variante: 'info' as const }
+    ];
   });
 
-  protected readonly opcionesEstado = OPCIONES_ESTADO;
-  protected readonly opcionesCamino = OPCIONES_CAMINO;
-  protected readonly caminos = CAMINOS_DECISION;
-  protected readonly etiquetaCamino = etiquetaCamino;
-  protected readonly etiquetaEstado = etiquetaEstado;
-  protected readonly paginas = computed(() => Math.max(1, Math.ceil(this.total() / (this.filtro().pageSize ?? 25))));
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => this.temporizador && clearTimeout(this.temporizador));
-  }
-
   ngOnInit(): void {
+    this.proyectosApi.listar().subscribe({ next: r => this.proyectos.set(r.items), error: () => this.proyectos.set([]) });
     this.cargar();
   }
 
-  protected cargar(): void {
-    this.cargando.set(true);
-    this.error.set(null);
-    this.gestion.listar(this.filtro()).subscribe({
-      next: r => {
-        this.items.set(r.items);
-        this.total.set(r.total);
-        this.cargando.set(false);
-      },
-      error: err => {
-        this.error.set(extraerErrorApi(err).mensaje);
-        this.cargando.set(false);
-      }
-    });
-  }
-
-  protected cambiar(parcial: Partial<FiltroGestion>): void {
-    this.filtro.update(f => ({ ...f, ...parcial, page: parcial.page ?? 1 }));
-    this.cargar();
-  }
-
-  protected buscar(texto: string): void {
-    if (this.temporizador) clearTimeout(this.temporizador);
-    this.temporizador = setTimeout(() => this.cambiar({ busqueda: texto.trim() || undefined }), 350);
-  }
-
-  protected ordenarPor(columna: string): void {
-    const f = this.filtro();
-    this.cambiar({ orden: columna, direccion: f.orden === columna && f.direccion === 'asc' ? 'desc' : 'asc' });
-  }
-
-  protected iconoOrden(columna: string): string {
-    const f = this.filtro();
-    if (f.orden !== columna) return 'bi-arrow-down-up text-muted';
-    return f.direccion === 'asc' ? 'bi-sort-up' : 'bi-sort-down';
-  }
-
-  protected irA(pagina: number): void {
-    this.filtro.update(f => ({ ...f, page: Math.min(Math.max(1, pagina), this.paginas()) }));
-    this.cargar();
-  }
-
-  /** Mientras no haya decisión final el líder puede registrar o cambiar la suya. */
-  protected puedeDecidir(fila: PropuestaGestion): boolean {
-    return !fila.decisionFinal && fila.estado !== 'cerrada';
-  }
-
+  /** Registra la decisión del líder, pidiendo confirmación (es la decisión de la persona, no de la brigada). */
   protected decidir(fila: PropuestaGestion, camino: string): void {
-    if (!camino) return;
+    this.paneles.cerrar();
     void Swal.fire({
       icon: 'question',
       title: 'Registrar mi decisión',
-      text: `¿Registrar «${etiquetaCamino(camino)}» como su decisión sobre la propuesta ${fila.id}?`,
+      text: `¿Registrar «${this.etiquetaCamino(camino)}» como su decisión sobre la propuesta ${fila.id}?`,
       showCancelButton: true,
       confirmButtonText: 'Registrar',
       cancelButtonText: 'Cancelar'
     }).then(resultado => {
-      if (!resultado.isConfirmed) {
-        this.cargar();
-        return;
-      }
+      if (!resultado.isConfirmed) return;
 
       this.gestion.decisionLider(fila.id, camino).subscribe({
         next: () => this.cargar(),
@@ -143,5 +97,10 @@ export class MisDecisionesComponent implements OnInit {
         }
       });
     });
+  }
+
+  /** El líder puede registrar o cambiar su decisión mientras no haya decisión final. */
+  protected override puedeDecidir(fila: PropuestaGestion): boolean {
+    return !fila.decisionFinal && fila.estado !== 'cerrada';
   }
 }

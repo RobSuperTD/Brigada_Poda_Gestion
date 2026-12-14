@@ -7,8 +7,10 @@ import {
   EventoGestion,
   FiltroGestion,
   ListaGestion,
+  OpcionesFiltroGestion,
   PropuestaDetalleGestion,
-  ResultadoEnBloque
+  ResultadoEnBloque,
+  ResumenGestion
 } from '../models/gestion.model';
 
 /** API de gestión de propuestas (flujo nuevo). El `id` es el ID de respuesta de Forms. */
@@ -19,6 +21,16 @@ export class GestionService {
 
   listar(filtro: FiltroGestion): Observable<ListaGestion> {
     return this.http.get<ListaGestion>(this.base, { params: this.params(filtro) });
+  }
+
+  /** Tarjetas de estadísticas: mismos filtros y alcance que el listado, sin paginar. */
+  resumen(filtro: FiltroGestion): Observable<ResumenGestion> {
+    return this.http.get<ResumenGestion>(`${this.base}/resumen`, { params: this.params(filtro) });
+  }
+
+  /** Opciones de los filtros de columna que dependen de los datos (líderes). Solo la brigada. */
+  opcionesFiltro(): Observable<OpcionesFiltroGestion> {
+    return this.http.get<OpcionesFiltroGestion>(`${this.base}/opciones-filtro`);
   }
 
   obtener(id: number): Observable<PropuestaDetalleGestion> {
@@ -91,6 +103,8 @@ export class GestionService {
       ['sinGestionar', filtro.sinGestionar],
       ['desde', filtro.desde],
       ['hasta', filtro.hasta],
+      ['horasMesMin', filtro.horasMesMin],
+      ['horasMesMax', filtro.horasMesMax],
       ['orden', filtro.orden],
       ['direccion', filtro.direccion],
       ['page', filtro.page],

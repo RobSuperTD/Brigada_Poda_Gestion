@@ -1,114 +1,279 @@
 <section class="mis-decisiones">
-  <div class="mb-3">
-    <h1 class="page-title mb-0">Mis decisiones</h1>
-    <p class="page-subtitle mb-0">
-      Propuestas de las que usted es líder. Son anónimas: no se muestra quién las escribió.
-    </p>
-  </div>
-
-  @if (error()) {
-    <div class="alert alert-danger py-2" role="alert">{{ error() }}</div>
-  }
-
-  <div class="card mb-3">
-    <div class="card-body">
-      <div class="row g-2 align-items-center">
-        <div class="col-12 col-md-5">
-          <div class="search-box-with-button">
-            <i class="bi bi-search search-icon" aria-hidden="true"></i>
-            <input type="search" class="form-control form-control-sm search-input" placeholder="ID Forms o actividad…"
-                   aria-label="Buscar propuestas" [ngModel]="filtro().busqueda ?? ''" (ngModelChange)="buscar($event)">
-          </div>
+  <div class="resumen-tarjetas mb-4">
+    <div class="row g-2 flex-grow-1">
+      @for (indicador of indicadores(); track indicador.titulo) {
+        <div class="col-6 col-sm-4 col-xl-2">
+          <app-tarjeta-estadistica
+            [titulo]="indicador.titulo"
+            [valor]="indicador.valor"
+            [icono]="indicador.icono"
+            [variante]="indicador.variante"
+            [compacta]="true" />
         </div>
-        <div class="col-6 col-md-3">
-          <app-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [seleccion]="filtro().estado ?? []"
-                               (cambio)="cambiar({ estado: $event })" />
-        </div>
-        <div class="col-6 col-md-3">
-          <app-filtro-multiple titulo="Mi decisión" [opciones]="opcionesCamino" [seleccion]="filtro().decisionLider ?? []"
-                               (cambio)="cambiar({ decisionLider: $event })" />
-        </div>
-      </div>
+      }
     </div>
   </div>
 
+  @if (error()) {
+    <div class="alert alert-warning">{{ error() }}</div>
+  }
+
   <div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="search-box-with-button">
+        <i class="bi bi-search search-icon" aria-hidden="true"></i>
+        <input type="search" class="form-control form-control-sm search-input"
+               placeholder="ID Forms o actividad…"
+               aria-label="Buscar en mis decisiones"
+               [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)">
+        @if (busquedaTabla()) {
+          <button type="button" class="btn btn-outline-secondary" (click)="limpiarBusqueda()"
+                  aria-label="Limpiar la búsqueda">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <label class="form-label small mb-0 text-muted text-nowrap" for="md-agrupar">Agrupar por</label>
+          <select id="md-agrupar" class="form-select form-select-sm agrupacion-select"
+                  [ngModel]="agruparPor()" (ngModelChange)="cambiarAgrupacion($event)">
+            <option value="">Sin agrupar</option>
+            @for (campo of camposAgrupacion; track campo) {
+              <option [value]="campo">{{ etiquetasAgrupacion[campo] }}</option>
+            }
+          </select>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-link text-muted" (click)="limpiarFiltros()">
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Limpiar filtros
+        </button>
+      </div>
+    </div>
+
     <div class="table-responsive position-relative">
-      @if (cargando()) { <app-loader variante="tabla" /> }
-      <table class="table table-hover align-middle mb-0 tabla-gestion">
+      <table class="table table-hover align-middle mb-0 tabla-backlog">
         <caption class="visually-hidden">Propuestas de las que soy líder</caption>
         <thead class="table-light">
           <tr>
-            <th scope="col" class="ordenable" (click)="ordenarPor('fecha')">Fecha <i class="bi" [class]="iconoOrden('fecha')" aria-hidden="true"></i></th>
-            <th scope="col" class="ordenable" (click)="ordenarPor('id')">ID Forms <i class="bi" [class]="iconoOrden('id')" aria-hidden="true"></i></th>
-            <th scope="col" class="ordenable" (click)="ordenarPor('actividad')">Actividad <i class="bi" [class]="iconoOrden('actividad')" aria-hidden="true"></i></th>
-            <th scope="col" class="ordenable" (click)="ordenarPor('estado')">Estado <i class="bi" [class]="iconoOrden('estado')" aria-hidden="true"></i></th>
-            <th scope="col">Decisión usuario</th>
-            <th scope="col">Mi decisión</th>
-            <th scope="col">Decisión final</th>
-            <th scope="col">Proyectos</th>
-            <th scope="col" class="ordenable text-end" (click)="ordenarPor('horasMes')">Horas mes <i class="bi" [class]="iconoOrden('horasMes')" aria-hidden="true"></i></th>
-            <th scope="col">Acciones</th>
+            <th scope="col" appColumna
+                titulo="Fecha"
+                [columna]="'fecha'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                tipoRango="fechas"
+                [rangoFechas]="rangoFechas()"
+                (ordenar)="ordenar($event)"
+                (aplicarRangoFechas)="aplicarRangoFechas($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="ID Forms"
+                [columna]="'id'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                (ordenar)="ordenar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Actividad"
+                [columna]="'actividad'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                (ordenar)="ordenar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Estado"
+                [columna]="'estado'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesEstado"
+                [valoresFiltro]="estadoFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Decisión usuario"
+                [columna]="'decisionusuario'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesDecisionUsuario"
+                [valoresFiltro]="decisionUsuarioFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Mi decisión"
+                [columna]="'decisionlider'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesDecisionLider"
+                [valoresFiltro]="decisionLiderFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Decisión final"
+                [columna]="'decisionfinal'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [opciones]="opcionesDecisionFinal"
+                [valoresFiltro]="decisionFinalFiltro()"
+                [multiple]="true"
+                (ordenar)="ordenar($event)"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Proyectos"
+                [opciones]="opcionesProyecto()"
+                [valoresFiltro]="proyectoFiltro()"
+                [multiple]="true"
+                (filtrar)="filtrar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Horas/mes"
+                [columna]="'horasmes'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [alineado]="'derecha'"
+                tipoRango="horas"
+                [rangoHoras]="rangoHoras()"
+                (ordenar)="ordenar($event)"
+                (aplicarRangoHoras)="aplicarRangoHoras($event)">
+            </th>
+
+            <th scope="col" class="celda-acciones"><span class="visually-hidden">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
-          @for (fila of items(); track fila.id) {
-            <tr>
-              <td class="text-nowrap">{{ fila.fecha | date: 'dd/MM/yyyy' }}</td>
-              <td><a [routerLink]="['/propuesta', fila.id]" class="fw-semibold">{{ fila.id }}</a></td>
-              <td class="col-actividad">{{ fila.actividad || '—' }}</td>
-              <td><app-badge-estado [valor]="fila.estado" [label]="etiquetaEstado(fila.estado)" /></td>
-              <td><app-badge-valor [valor]="fila.decisionUsuario" [label]="etiquetaCamino(fila.decisionUsuario)" tipo="camino" /></td>
-              <td>
-                @if (fila.decisionLider) {
-                  <app-badge-valor [valor]="fila.decisionLider" [label]="etiquetaCamino(fila.decisionLider)" tipo="camino" />
-                } @else {
-                  <span class="badge text-bg-warning">Pendiente</span>
+          @if (cargando()) {
+            @for (i of [1, 2, 3, 4, 5]; track i) {
+              <tr><td colspan="10"><div class="placeholder col-12"></div></td></tr>
+            }
+          } @else {
+            @if (grupos().length > 0) {
+              @for (grupo of grupos(); track grupo.clave) {
+                <tr class="table-light">
+                  <td colspan="10">
+                    <span class="fw-semibold">{{ grupo.etiqueta }}</span>
+                    <span class="small text-muted ms-2">{{ grupo.filas.length }} propuesta(s)</span>
+                  </td>
+                </tr>
+                @for (propuesta of grupo.filas; track propuesta.id) {
+                  <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
                 }
-              </td>
-              <td><app-badge-valor [valor]="fila.decisionFinal" [label]="etiquetaCamino(fila.decisionFinal)" tipo="camino" /></td>
-              <td>
-                @for (p of fila.proyectos; track p.id) { <span class="badge text-bg-light border me-1">{{ p.nombre }}</span> }
-                @empty { <span class="text-muted">—</span> }
-              </td>
-              <td class="text-end">{{ fila.horasMes | number: '1.0-1' }}</td>
-              <td class="text-nowrap">
-                <a class="btn btn-sm btn-outline-primary me-1" [routerLink]="['/propuesta', fila.id]" title="Ver el detalle">
-                  <i class="bi bi-eye" aria-hidden="true"></i><span class="visually-hidden">Ver detalle de la propuesta {{ fila.id }}</span>
-                </a>
-                @if (puedeDecidir(fila)) {
-                  <select class="form-select form-select-sm d-inline-block w-auto"
-                          [attr.aria-label]="'Decidir la propuesta ' + fila.id"
-                          (change)="decidir(fila, $any($event.target).value); $any($event.target).value = ''">
-                    <option value="">Decidir…</option>
-                    @for (c of caminos; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
-                  </select>
-                }
-              </td>
-            </tr>
-          } @empty {
-            @if (!cargando()) {
+              }
+            } @else {
+              @for (propuesta of items(); track propuesta.id) {
+                <ng-container *ngTemplateOutlet="fila; context: { $implicit: propuesta }" />
+              }
+            }
+
+            @if (items().length === 0) {
               <tr>
                 <td colspan="10">
-                  <app-estado-vacio titulo="Sin decisiones pendientes"
-                                    mensaje="No hay propuestas en las que usted sea el líder." icono="bi-clipboard-check" />
+                  <app-estado-vacio
+                    titulo="Sin decisiones pendientes"
+                    mensaje="No hay propuestas en las que usted sea el líder con estos filtros."
+                    icono="bi-clipboard-check" />
                 </td>
               </tr>
             }
           }
         </tbody>
+
+        <ng-template #fila let-propuesta>
+          <tr>
+            <td class="small text-muted">{{ propuesta.fecha | date: 'dd/MM/yyyy' }}</td>
+            <td><a [routerLink]="['/propuesta', propuesta.id]" class="fw-semibold">{{ propuesta.id }}</a></td>
+            <td class="celda-texto">
+              <a [routerLink]="['/propuesta', propuesta.id]" class="fw-semibold" [title]="propuesta.actividad ?? ''">
+                {{ propuesta.actividad || '—' }}
+              </a>
+            </td>
+            <td>
+              <app-badge-estado [valor]="propuesta.estado" [label]="etiquetaEstado(propuesta.estado)" />
+            </td>
+            <td>
+              @if (propuesta.decisionUsuario) {
+                <app-badge-valor [valor]="propuesta.decisionUsuario" [label]="etiquetaCamino(propuesta.decisionUsuario)" tipo="camino" />
+              } @else { <span class="text-muted small">—</span> }
+            </td>
+            <td>
+              @if (propuesta.decisionLider) {
+                <app-badge-valor [valor]="propuesta.decisionLider" [label]="etiquetaCamino(propuesta.decisionLider)" tipo="camino" />
+              } @else {
+                <span class="badge rounded-pill estado-badge estado-pendiente">Pendiente</span>
+              }
+            </td>
+            <td>
+              @if (propuesta.decisionFinal) {
+                <app-badge-valor [valor]="propuesta.decisionFinal" [label]="etiquetaCamino(propuesta.decisionFinal)" tipo="camino" />
+              } @else { <span class="text-muted small">—</span> }
+            </td>
+            <td>
+              @for (p of propuesta.proyectos; track p.id) {
+                <span class="badge rounded-pill text-bg-light border me-1">{{ p.nombre }}</span>
+              } @empty { <span class="text-muted small">—</span> }
+            </td>
+            <td class="text-end">{{ propuesta.horasMes | number: '1.0-2' }}</td>
+            <td class="text-end celda-acciones">
+              <div class="acciones-celda">
+                <a [routerLink]="['/propuesta', propuesta.id]" class="btn btn-outline-secondary"
+                   title="Ver el detalle" aria-label="Ver el detalle">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                </a>
+                <button #botonDecision type="button" class="btn btn-outline-secondary"
+                        [disabled]="!puedeDecidir(propuesta)"
+                        [attr.aria-expanded]="menuDecisionAbierto(propuesta.id)"
+                        title="Registrar mi decisión" aria-label="Registrar mi decisión"
+                        (click)="alternarMenuDecision(propuesta, botonDecision)">
+                  <i class="bi bi-check2-square" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
       </table>
+
+      @if (cargando()) {
+        <app-loader variante="tabla" texto="Cargando propuestas…" />
+      }
     </div>
-    <div class="card-footer d-flex justify-content-between align-items-center">
-      <div class="small text-muted">{{ total() }} propuesta(s) · página {{ filtro().page }} de {{ paginas() }}</div>
-      <div class="d-flex gap-2">
-        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="(filtro().page ?? 1) <= 1" (click)="irA((filtro().page ?? 1) - 1)">
-          <i class="bi bi-chevron-left" aria-hidden="true"></i><span class="visually-hidden">Anterior</span>
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="(filtro().page ?? 1) >= paginas()" (click)="irA((filtro().page ?? 1) + 1)">
-          <i class="bi bi-chevron-right" aria-hidden="true"></i><span class="visually-hidden">Siguiente</span>
-        </button>
+
+    <!-- Menú de decisión: se monta en la capa de superposición para que no lo recorte la tarjeta de la tabla. -->
+    <ng-template #menuDecision let-fila="fila">
+      <ul class="acciones-menu">
+        @for (camino of caminosDecision; track camino) {
+          <li>
+            <button type="button" class="acciones-menu-item" (click)="decidir(fila, camino)">
+              {{ etiquetaCamino(camino) }}
+            </button>
+          </li>
+        }
+      </ul>
+    </ng-template>
+
+    @if (total() > 0) {
+      <div class="card-footer d-flex justify-content-between align-items-center small">
+        <span>Página {{ page() }} de {{ totalPaginas }} · {{ total() }} registros</span>
+        <div class="btn-group">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cambiarPagina(page() - 1)"
+                  [disabled]="page() === 1">Anterior</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cambiarPagina(page() + 1)"
+                  [disabled]="page() === totalPaginas">Siguiente</button>
+        </div>
       </div>
-    </div>
+    }
   </div>
 </section>

@@ -104,6 +104,26 @@ export interface ListaGestion {
   fuente?: FuenteGestion | null;
 }
 
+/** Resumen de las tarjetas de estadísticas: mismo corte que el listado (respeta los filtros). */
+export interface ResumenGestion {
+  total: number;
+  sinGestionar: number;
+  /** Siempre las cuatro claves: nueva, en_revision, en_proceso y cerrada. */
+  porEstado: Record<string, number>;
+  conDecisionFinal: number;
+  /** Sin decisión del líder ni decisión final: lo que le falta decidir al líder. */
+  pendientesDeLider: number;
+  confirmacionPendiente: number;
+  conProyecto: number;
+  horasMesTotal: number;
+  horasAnoTotal: number;
+  fuente?: FuenteGestion | null;
+}
+
+export interface OpcionesFiltroGestion {
+  lideres: { valor: string; etiqueta: string }[];
+}
+
 export interface FiltroGestion {
   alcance: 'backlog' | 'lider';
   busqueda?: string;
@@ -118,6 +138,8 @@ export interface FiltroGestion {
   sinGestionar?: boolean | null;
   desde?: string;
   hasta?: string;
+  horasMesMin?: number;
+  horasMesMax?: number;
   orden?: string;
   direccion?: 'asc' | 'desc';
   page?: number;
