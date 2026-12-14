@@ -47,6 +47,25 @@ src/app/
 └── styles.scss                    # tokens + estilos globales (Bootstrap-compatible)
 ```
 
+## Flujo nuevo y flags
+
+El backend decide qué flujo está activo (`GET /api/config/funcionalidades`, ver `FuncionalidadesService`). Con
+`FormularioPoda` **apagado** (por defecto) la app muestra las pantallas del flujo nuevo, que lee las propuestas de
+Snowflake; con `FormularioPoda` encendido, las del flujo anterior. Las rutas se protegen con `funcionalidadGuard`
+(flags) y `permisoGuard` (permisos de SuperIdentity por **código**: `GESTIONAR_PROPUESTAS_PODA` y
+`GESTIONAR_PROPUESTAS_PODA_LIDER`). `PorModoComponent` resuelve las rutas que existen en ambos modos (`/backlog`,
+`/propuesta/:id`).
+
+| Ruta | Pantalla (flujo nuevo) | Quién |
+|---|---|---|
+| `/backlog` | Backlog con filtros múltiples, orden y paginación en servidor y acciones en bloque | brigada (923) |
+| `/propuesta/:id` | Detalle: contenido, decisiones, impacto y cierre, líder, responsable, proyectos, seguimientos, línea de tiempo | brigada; el líder, en versión anónima |
+| `/mis-decisiones` | Propuestas donde el usuario es líder (guardado o derivado) | permiso 924 |
+| `/calendario` | Seguimientos en vista mes, semana y lista | brigada y líderes de proyectos de brigada |
+| `/configuracion/proyectos` | Tipos de proyecto y proyectos | brigada |
+
+Pruebas: `npm test -- --watch=false` (Karma; con Chromium local: `CHROME_BIN=/usr/sbin/chromium`).
+
 ## Layout
 
 - **Navegación lateral** a la izquierda (sin barra superior), **colapsable**: en estado contraído
