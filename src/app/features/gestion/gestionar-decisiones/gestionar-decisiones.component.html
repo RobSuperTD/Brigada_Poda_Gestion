@@ -272,3 +272,15 @@
     }
   </div>
 </section>
+
+@if (decisionPendiente(); as d) {
+  <app-modal-confirmacion titulo="Registrar mi decisión como líder" textoConfirmar="Registrar"
+                          [mensaje]="'¿Registrar «' + etiquetaCamino(d.camino) + '» como su decisión sobre la propuesta ' + d.fila.id + '?'"
+                          (confirmar)="confirmarDecision()" (cancelar)="cancelarDecision()">
+    <ul class="small text-muted mb-0 ps-3">
+      <li>Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.</li>
+      <li>Podrá cambiarla mientras no exista una decisión final.</li>
+    </ul>
+  </app-modal-confirmacion>
+}
+

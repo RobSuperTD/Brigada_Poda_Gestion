@@ -1,5 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import { abrirDetalle, aviso, comoApi, elegir, entrarComo, irAlMenu, reiniciar, test } from './apoyo';
+import { abrirDetalle, aviso, comoApi, elegir, entrarComo, irAlMenu, reiniciar, test, confirmarModal, modal
+} from './apoyo';
 
 /** UI-CAL · el calendario de seguimientos de propuestas y de proyectos. */
 test.describe('Calendario', () => {
@@ -79,8 +80,10 @@ test.describe('Calendario', () => {
     await expect(page.locator('#cal-titulo')).toHaveCount(0);   // el modal se cierra al programar
 
     await evento.click();                                   // un proyecto no tiene detalle: se abre un aviso
-    await expect(aviso(page)).toContainText('Taller semanal');
-    await aviso(page).getByRole('button', { name: 'Marcar realizado' }).click();
+    await expect(modal(page)).toContainText('Taller semanal');
+    await confirmarModal(page, 'Marcar realizado');                    // elige «realizado»…
+    await modal(page).getByLabel('Nota de resultado (opcional)').fill('Se acordó el calendario');
+    await confirmarModal(page, 'Marcar realizado');                    // …y lo confirma con su nota
     await page.getByRole('button', { name: 'Lista', exact: true }).click();
     await expect(page.locator('.list-group-item', { hasText: 'Reunión de arranque' })).toContainText('Realizado');
   });
@@ -110,7 +113,7 @@ test.describe('Calendario', () => {
     await page.getByRole('button', { name: 'Programar' }).click();
     await page.locator('app-badge-estado', { hasText: 'Programado' }).waitFor();
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
-    await aviso(page).getByRole('button', { name: 'Cancelar seguimiento' }).click();
+    await confirmarModal(page, 'Cancelar seguimiento');
     await expect(page.locator('app-badge-estado', { hasText: 'Cancelado' })).toBeVisible();
 
     await abrirCalendario(page);

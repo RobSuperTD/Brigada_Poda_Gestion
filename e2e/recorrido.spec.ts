@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import {
   abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, cerrarPropuesta, confirmar, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, elegir,
   entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLider, tarjetaProyecto,
-  tarjetaSeguimientos
+  tarjetaSeguimientos, confirmarModal, elegirProyecto
 } from './apoyo';
 
 /** UI-REC · la vida completa de una propuesta, contada como la viven las personas: de la respuesta del formulario al cierre. */
@@ -32,7 +32,7 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   expect((await estado(request)).fichas).toBe(1);
   await elegirPersona(page, page.locator('#resp'), responsable.nombre);
   await confirmarResponsable(page, 'Asignar');
-  await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(responsable.nombre);
+  await expect(page.locator('#resp')).toHaveValue(responsable.nombre);
 
   // 4. El líder la encuentra en «Gestionar decisiones» sin ver al autor ni lo que decidió la brigada, y decide lo mismo que la brigada.
   await cambiarA(page, lider.documento);
@@ -57,24 +57,23 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await expect(page.locator('tbody tr', { hasText: 'Automatizar conciliaciones' })).toBeVisible();
 
   await abrirDetalle(page, p.id);
-  await elegir(page.locator('#proyecto'), 'Automatizar conciliaciones');
-  await tarjetaProyecto(page).getByRole('button', { name: 'Guardar' }).click();
+  await elegirProyecto(page, 'Automatizar conciliaciones');
   await expect(page.locator('.linea li', { hasText: 'Proyecto asociado' })).toHaveCount(1);
-  await expect(dato(tarjetaLider(page), 'Líder')).toContainText(lider.nombre);   // proyecto de brigada: el líder no cambia
+  await expect(page.locator('#lider')).toHaveValue(lider.nombre);   // proyecto de brigada: el líder no cambia
 
   await page.locator('#seg-titulo').fill('Revisar el avance con el equipo');
   await page.locator('#seg-fecha').fill('2026-12-30T09:00');
   await page.getByRole('button', { name: 'Programar' }).click();
   await expect(tarjetaSeguimientos(page)).toContainText('Revisar el avance con el equipo');
   await tarjetaSeguimientos(page).getByRole('button', { name: 'Realizado' }).click();
-  await aviso(page).getByRole('button', { name: 'Marcar realizado' }).click();
+  await confirmarModal(page, 'Marcar realizado');
   await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Realizado');
 
   // 6. Registra el impacto y cierra.
   await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
   await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12');
-  await tarjetaImpacto(page).getByRole('button', { name: 'Guardar' }).click();
-  await expect(dato(tarjetaImpacto(page), 'Horas al mes liberadas')).toContainText('12');
+  await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
+  await expect(tarjetaImpacto(page).getByLabel('Horas al mes liberadas')).toHaveValue('12');
   await cerrarPropuesta(page);
   await expect(page.locator('app-badge-estado').first()).toContainText('Cerrada');
 

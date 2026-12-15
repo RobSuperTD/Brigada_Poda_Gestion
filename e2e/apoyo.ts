@@ -103,20 +103,31 @@ export const tarjetaLinea = (page: Page) => tarjeta(page, 'Línea de tiempo');
 /** Valor de un dato del detalle («Decisión final», «Líder»…): el texto de su `<dd>`. */
 export const dato = (zona: Locator, titulo: string) => zona.locator('dt', { hasText: titulo }).locator('xpath=following-sibling::dd[1]');
 
-/** Registra la decisión de la brigada desde el detalle (etiqueta: «Eliminar», «Aclarar procedimiento»…). */
+/** El modal abierto (confirmaciones, formularios y seguimientos). */
+export const modal = (page: Page): Locator => page.locator('.modal.d-block');
+
+/** Acepta el modal de confirmación pulsando su botón principal («Registrar», «Cerrar propuesta», «Asignar»…). */
+export async function confirmarModal(page: Page, boton: string): Promise<void> {
+  await modal(page).getByRole('button', { name: boton, exact: true }).click();
+}
+
+/** Registra la decisión de la brigada desde el detalle (etiqueta: «Eliminar», «Aclarar procedimiento»…) y acepta la confirmación. */
 export async function decidirBrigada(page: Page, etiqueta: string): Promise<void> {
   await page.locator('#dec-brigada').selectOption({ label: etiqueta });
   await page.locator('.input-group', { has: page.locator('#dec-brigada') }).getByRole('button', { name: 'Registrar' }).click();
+  await confirmarModal(page, 'Registrar');
 }
 
 export async function decidirLider(page: Page, etiqueta: string): Promise<void> {
   await page.locator('#dec-lider').selectOption({ label: etiqueta });
   await page.locator('.input-group', { has: page.locator('#dec-lider') }).getByRole('button', { name: 'Registrar' }).click();
+  await confirmarModal(page, 'Registrar');
 }
 
 export async function confirmar(page: Page, etiqueta: string): Promise<void> {
   await page.getByLabel('Confirmación').selectOption({ label: etiqueta });
-  await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await page.locator('.input-group', { has: page.getByLabel('Confirmación') }).getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await confirmarModal(page, 'Confirmar');
 }
 
 /** Espera a que la línea de tiempo muestre un evento con ese texto (etiqueta o descripción). */
@@ -187,14 +198,21 @@ export async function elegir(select: Locator, texto: string): Promise<void> {
 /** «Cerrar propuesta» del detalle, con la confirmación que pide la aplicación. */
 export async function cerrarPropuesta(page: Page): Promise<void> {
   await tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' }).click();
-  await aviso(page).getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await confirmarModal(page, 'Cerrar propuesta');
 }
 
 /** «Cambiar el líder» del detalle: busca a la persona, la elige y acepta la confirmación. */
 export async function cambiarLider(page: Page, nombre: string): Promise<void> {
   await buscadorDeLider(page).fill(nombre);
   await page.getByRole('option').filter({ hasText: nombre }).first().click();
-  await aviso(page).getByRole('button', { name: 'Asignar', exact: true }).click();
+  await confirmarModal(page, 'Asignar');
+}
+
+/** Elige un proyecto en el selector del detalle (o «Sin proyecto») y acepta la confirmación («Asociar» o «Quitar»). */
+export async function elegirProyecto(page: Page, nombre: string): Promise<void> {
+  await page.locator('#proyecto').click();
+  await page.getByRole('option').filter({ hasText: nombre }).first().click();
+  await confirmarModal(page, nombre === 'Sin proyecto' ? 'Quitar' : 'Asociar');
 }
 
 /** Elige a una persona en un selector de personas: clic en el campo (se despliegan las opciones) y clic en la opción. */
@@ -203,6 +221,5 @@ export async function elegirPersona(page: Page, campo: Locator, nombre: string):
   await page.getByRole('option').filter({ hasText: nombre }).first().click();
 }
 
-/** Confirma el aviso de «Asignar»/«Reasignar el responsable». */
-export const confirmarResponsable = (page: Page, boton: 'Asignar' | 'Reasignar') =>
-  aviso(page).getByRole('button', { name: boton, exact: true }).click();
+/** Confirma el modal de «Asignar»/«Reasignar el responsable». */
+export const confirmarResponsable = (page: Page, boton: 'Asignar' | 'Reasignar') => confirmarModal(page, boton);

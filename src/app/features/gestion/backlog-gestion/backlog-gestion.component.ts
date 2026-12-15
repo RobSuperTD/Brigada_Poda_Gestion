@@ -15,7 +15,10 @@ import { BadgeValorComponent } from '../../../shared/components/badge-valor/badg
 import { ColumnaTablaComponent, OpcionFiltro } from '../../../shared/components/columna-tabla/columna-tabla.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
+import { ModalConfirmacionComponent } from '../../../shared/components/modal-confirmacion/modal-confirmacion.component';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { SelectorPersonaComponent } from '../../../shared/components/selector-persona/selector-persona.component';
+import { SelectorProyectoComponent } from '../../../shared/components/selector-proyecto/selector-proyecto.component';
 import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 import { TablaGestionBase } from '../tabla-gestion.base';
 
@@ -41,7 +44,10 @@ type AccionMasiva = 'responsable' | 'proyecto' | 'decision';
     ColumnaTablaComponent,
     EstadoVacioComponent,
     LoaderComponent,
+    ModalComponent,
+    ModalConfirmacionComponent,
     SelectorPersonaComponent,
+    SelectorProyectoComponent,
     TarjetaEstadisticaComponent
   ],
   templateUrl: './backlog-gestion.component.html',
@@ -159,8 +165,24 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
 
   // ---------------------------------------------------------------- Decisión por fila
 
+  /** La decisión de una fila que espera confirmación (se muestra en un modal). */
+  protected readonly decisionPendiente = signal<{ fila: PropuestaGestion; camino: string } | null>(null);
+
   protected decidir(fila: PropuestaGestion, camino: string): void {
     this.paneles.cerrar();
+    this.decisionPendiente.set({ fila, camino });
+  }
+
+  protected cancelarDecision(): void {
+    this.decisionPendiente.set(null);
+  }
+
+  protected confirmarDecision(): void {
+    const pendiente = this.decisionPendiente();
+    this.decisionPendiente.set(null);
+    if (!pendiente) return;
+
+    const { fila, camino } = pendiente;
     this.cargando.set(true);
     this.gestion.decisionBrigada(fila.id, camino).subscribe({
       next: () => this.cargar(),

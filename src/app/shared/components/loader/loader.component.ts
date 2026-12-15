@@ -13,7 +13,7 @@ export type TamanoLoader = 'xs' | 'sm' | 'md' | 'lg';
  * - `lg`: carga de una página o de una tabla.
  *
  * El texto es opcional. Para ubicarlo: `centrado` lo centra en su bloque con aire alrededor y `superpuesto` lo pone sobre un contenedor
- * con `position: relative`, atenuando lo que haya debajo. En un botón hereda el color del texto del botón.
+ * con `position: relative`, atenuando lo que haya debajo; `pantalla` cubre toda la ventana (guardados que bloquean la página). En un botón hereda el color del texto del botón.
  */
 @Component({
   selector: 'app-loader',
@@ -31,7 +31,8 @@ export type TamanoLoader = 'xs' | 'sm' | 'md' | 'lg';
     'aria-live': 'polite',
     '[class]': '"loader-" + tamano()',
     '[class.loader-centrado]': 'centrado()',
-    '[class.loader-superpuesto]': 'superpuesto()'
+    '[class.loader-superpuesto]': 'superpuesto()',
+    '[class.loader-pantalla]': 'pantalla()'
   },
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -46,4 +47,7 @@ export class LoaderComponent {
 
   /** Lo superpone al contenedor (que debe tener `position: relative`), atenuando el contenido. */
   readonly superpuesto = input<boolean>(false);
+
+  /** Cubre toda la ventana y bloquea la interacción mientras dura (guardar o actualizar datos de la página). */
+  readonly pantalla = input<boolean>(false);
 }

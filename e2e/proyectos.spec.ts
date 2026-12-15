@@ -1,5 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import { aviso, comoApi, entrarComo, irAlMenu, reiniciar, test } from './apoyo';
+import { aviso, comoApi, entrarComo, irAlMenu, reiniciar, test
+} from './apoyo';
 
 /** UI-CFG · Configuración → Proyectos: tipos de proyecto y proyectos (R-PRY, §2.6). */
 test.describe('Configuración de proyectos', () => {

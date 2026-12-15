@@ -95,3 +95,83 @@ describe('SelectorPersonaComponent con la lista ya poblada', () => {
     expect(opciones().length).toBe(3);
   });
 });
+
+@Component({
+  imports: [SelectorPersonaComponent],
+  template: `<app-selector-persona #selector [opciones]="opciones" [actual]="actual" [deshabilitado]="bloqueado"
+                                   (seleccionada)="elegida = $event" />`
+})
+class AnfitrionConActualComponent {
+  opciones: OpcionPersona[] = [
+    { documento: '1', nombre: 'Ángela Brigada Uno' },
+    { documento: '2', nombre: 'Brigada Dos' }
+  ];
+  actual: { documento: string; nombre: string } | null = { documento: '2', nombre: 'Brigada Dos' };
+  bloqueado = false;
+  elegida: PersonaActiva | null = null;
+}
+
+describe('SelectorPersonaComponent con la persona asignada', () => {
+  let fixture: ComponentFixture<AnfitrionConActualComponent>;
+  let campo: HTMLInputElement;
+
+  const opciones = () => Array.from(document.querySelectorAll('[role="option"]')).map(o => o.textContent ?? '');
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AnfitrionConActualComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()]
+    }).compileComponents();
+    fixture = TestBed.createComponent(AnfitrionConActualComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    campo = fixture.nativeElement.querySelector('input');
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    document.querySelectorAll('.cdk-overlay-container').forEach(c => (c.innerHTML = ''));
+  });
+
+  it('muestra a la persona asignada como valor del campo y, al abrirlo, ofrece todas las opciones', () => {
+    expect(campo.value).toBe('Brigada Dos');
+
+    campo.click();
+    fixture.detectChanges();
+
+    expect(opciones().length).toBe(2);
+  });
+
+  it('cuando cambia la persona asignada, el campo la refleja', async () => {
+    fixture.componentInstance.actual = { documento: '1', nombre: 'Ángela Brigada Uno' };
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(campo.value).toBe('Ángela Brigada Uno');
+  });
+
+  it('puede quedar bloqueado (solo lectura)', async () => {
+    fixture.componentInstance.bloqueado = true;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(campo.disabled).toBeTrue();
+    expect(campo.value).toBe('Brigada Dos');
+  });
+
+  it('«restablecer» devuelve el campo a la persona asignada después de elegir otra', async () => {
+    campo.click();
+    fixture.detectChanges();
+    (document.querySelectorAll('[role="option"]')[0] as HTMLElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(campo.value).toBe('Ángela Brigada Uno');
+
+    const selector = fixture.debugElement.children[0].componentInstance as SelectorPersonaComponent;
+    selector.restablecer();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(campo.value).toBe('Brigada Dos');
+  });
+});

@@ -110,72 +110,50 @@
 
 <!-- ======================= Modal: tipo de proyecto ======================= -->
 @if (modalTipo(); as modal) {
-  <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" (click)="cerrarModalTipo()">
-    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 class="modal-title h6 mb-0">{{ modal.editando ? 'Renombrar el tipo de proyecto' : 'Nuevo tipo de proyecto' }}</h2>
-          <button type="button" class="btn-close" (click)="cerrarModalTipo()" aria-label="Cerrar"></button>
-        </div>
-        <div class="modal-body">
-          <label class="form-label small" for="tipo-nombre">Nombre</label>
-          <input id="tipo-nombre" class="form-control form-control-sm" maxlength="120" autofocus
-                 [(ngModel)]="tipoNombre" (keydown.enter)="guardarTipo()">
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cerrarModalTipo()">Cancelar</button>
-          <button type="button" class="btn btn-sm btn-primary" [disabled]="!tipoNombre.trim() || guardando()" (click)="guardarTipo()">
-            @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }
-            {{ modal.editando ? 'Guardar' : 'Crear tipo' }}
-          </button>
-        </div>
-      </div>
+  <app-modal [titulo]="modal.editando ? 'Renombrar el tipo de proyecto' : 'Nuevo tipo de proyecto'" [bloqueado]="guardando()" (cerrar)="cerrarModalTipo()">
+    <label class="form-label small" for="tipo-nombre">Nombre</label>
+    <input id="tipo-nombre" class="form-control form-control-sm" maxlength="120" autofocus
+           [(ngModel)]="tipoNombre" (keydown.enter)="guardarTipo()">
+    <div pie class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cerrarModalTipo()">Cancelar</button>
+      <button type="button" class="btn btn-sm btn-primary" [disabled]="!tipoNombre.trim() || guardando()" (click)="guardarTipo()">
+        @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }
+        {{ modal.editando ? 'Guardar' : 'Crear tipo' }}
+      </button>
     </div>
-  </div>
-  <div class="modal-backdrop show"></div>
+  </app-modal>
 }
 
 <!-- ======================= Modal: proyecto ======================= -->
 @if (modalProyecto(); as modal) {
-  <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" (click)="cerrarModalProyecto()">
-    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 class="modal-title h6 mb-0">{{ modal.editando ? 'Editar proyecto' : 'Nuevo proyecto' }}</h2>
-          <button type="button" class="btn-close" (click)="cerrarModalProyecto()" aria-label="Cerrar"></button>
-        </div>
-        <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label small" for="py-nombre">Nombre</label>
-            <input id="py-nombre" class="form-control form-control-sm" maxlength="200" [(ngModel)]="nombre">
-          </div>
-          <div class="mb-3">
-            <label class="form-label small" for="py-tipo">Tipo</label>
-            <select id="py-tipo" class="form-select form-select-sm" [(ngModel)]="idTipo">
-              <option [ngValue]="null">Elegir…</option>
-              @for (t of tiposActivos(); track t.id) { <option [ngValue]="t.id">{{ t.label }}</option> }
-            </select>
-          </div>
-          <div>
-            <label class="form-label small">Líder responsable</label>
-            <app-selector-persona placeholder="Buscar a la persona líder…" (seleccionada)="elegirLider($event)" />
-            @if (lider) {
-              <div class="small mt-1">
-                <i class="bi bi-person-check me-1" aria-hidden="true"></i>{{ lider.nombre }}
-                @if (!lider.tieneCorreo) { <span class="text-warning ms-1">· sin correo: no recibirá avisos</span> }
-              </div>
-            }
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cerrarModalProyecto()">Cancelar</button>
-          <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="guardarProyecto()">
-            @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }
-            {{ modal.editando ? 'Guardar cambios' : 'Crear proyecto' }}
-          </button>
-        </div>
-      </div>
+  <app-modal [titulo]="modal.editando ? 'Editar proyecto' : 'Nuevo proyecto'" [bloqueado]="guardando()" (cerrar)="cerrarModalProyecto()">
+    <div class="mb-3">
+      <label class="form-label small" for="py-nombre">Nombre</label>
+      <input id="py-nombre" class="form-control form-control-sm" maxlength="200" [(ngModel)]="nombre">
     </div>
-  </div>
-  <div class="modal-backdrop show"></div>
+    <div class="mb-3">
+      <label class="form-label small" for="py-tipo">Tipo</label>
+      <select id="py-tipo" class="form-select form-select-sm" [(ngModel)]="idTipo">
+        <option [ngValue]="null">Elegir…</option>
+        @for (t of tiposActivos(); track t.id) { <option [ngValue]="t.id">{{ t.label }}</option> }
+      </select>
+    </div>
+    <div>
+      <label class="form-label small">Líder responsable</label>
+      <app-selector-persona placeholder="Buscar a la persona líder…" (seleccionada)="elegirLider($event)" />
+      @if (lider) {
+        <div class="small mt-1">
+          <i class="bi bi-person-check me-1" aria-hidden="true"></i>{{ lider.nombre }}
+          @if (!lider.tieneCorreo) { <span class="text-warning ms-1">· sin correo: no recibirá avisos</span> }
+        </div>
+      }
+    </div>
+    <div pie class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cerrarModalProyecto()">Cancelar</button>
+      <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="guardarProyecto()">
+        @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }
+        {{ modal.editando ? 'Guardar cambios' : 'Crear proyecto' }}
+      </button>
+    </div>
+  </app-modal>
 }

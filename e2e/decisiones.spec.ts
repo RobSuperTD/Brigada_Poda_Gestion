@@ -1,7 +1,7 @@
 import { expect, Page } from '@playwright/test';
 import {
   abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, comoApi, confirmar, conDecisionFinal, dato, decidirBrigada, decidirLider,
-  entrarComo, eventoVisible, fila, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLinea
+  entrarComo, eventoVisible, fila, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLinea, confirmarModal, modal
 } from './apoyo';
 
 /** UI-DEC · las decisiones (usuario, brigada, líder), la decisión final, la confirmación y los bloqueos. */
@@ -35,8 +35,8 @@ test.describe('Decisiones', () => {
 
     await fila(page, p.id).getByRole('button', { name: 'Registrar mi decisión' }).click();
     await page.locator('.acciones-menu-item', { hasText: 'Eliminar' }).click();
-    await expect(aviso(page)).toContainText(`¿Registrar «Eliminar» como su decisión sobre la propuesta ${p.id}?`);
-    await aviso(page).getByRole('button', { name: 'Registrar' }).click();
+    await expect(modal(page)).toContainText(`¿Registrar «Eliminar» como su decisión sobre la propuesta ${p.id}?`);
+    await confirmarModal(page, 'Registrar');
 
     await expect(fila(page, p.id).locator('app-badge-estado')).toContainText('En proceso');
     await expect(fila(page, p.id)).toContainText('Eliminar');
@@ -125,7 +125,7 @@ test.describe('Decisiones', () => {
 
     await expect(estadoDe(page)).toContainText('Cerrada');
     await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Mantener');
-    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toHaveCount(0);
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();   // ya está cerrada
   });
 
   test('UI-DEC-09 · brigada y líder coinciden en «Mantener»: la propuesta se cierra sola', async ({ page, request, m }) => {

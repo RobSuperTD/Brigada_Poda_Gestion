@@ -408,59 +408,57 @@
 </section>
 
 @if (accionMasiva(); as accion) {
-  <div class="modal d-block" tabindex="-1" role="dialog" (click)="cerrarAccionMasiva()">
-    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 class="modal-title h6 mb-0">
-            @switch (accion) {
-              @case ('responsable') { Asignar responsable }
-              @case ('proyecto') { Asignar proyecto }
-              @case ('decision') { Decisión de la brigada }
-            }
-          </h2>
-          <button type="button" class="btn-close" (click)="cerrarAccionMasiva()" aria-label="Cerrar"></button>
-        </div>
-        <div class="modal-body">
-          <p class="small text-muted">
-            La acción se aplicará a <strong>todas</strong> las {{ seleccionadas().length }} propuestas seleccionadas.
-            Cada una se procesa por separado: si alguna no cumple las reglas, se le avisará cuáles quedaron sin aplicar.
-          </p>
+  <app-modal [titulo]="accion === 'responsable' ? 'Asignar responsable' : accion === 'proyecto' ? 'Asignar proyecto' : 'Decisión de la brigada'"
+             (cerrar)="cerrarAccionMasiva()">
+    <p class="small text-muted">
+      La acción se aplicará a <strong>todas</strong> las {{ seleccionadas().length }} propuestas seleccionadas.
+      Cada una se procesa por separado: si alguna no cumple las reglas, se le avisará cuáles quedaron sin aplicar.
+    </p>
 
-          @switch (accion) {
-            @case ('responsable') {
-              <label class="form-label small" for="mas-responsable">Miembro de la brigada</label>
-              <app-selector-persona idCampo="mas-responsable" [opciones]="miembros()" placeholder="Elegir al responsable…"
-                                    (seleccionada)="responsableMasivo = $event.documento" (limpiada)="responsableMasivo = null" />
-            }
-            @case ('proyecto') {
-              <label class="form-label small" for="mas-proyecto">Proyecto</label>
-              <select id="mas-proyecto" class="form-select form-select-sm" [(ngModel)]="proyectoMasivo">
-                <option [ngValue]="null">Seleccione un proyecto</option>
-                @for (p of proyectos(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }} ({{ p.tipoEtiqueta }})</option> }
-              </select>
-              <p class="form-text mb-0">
-                Una propuesta tiene un solo proyecto: reemplaza el que cada una tuviera. Un proyecto organizacional
-                con líder cambia el líder de cada propuesta.
-              </p>
-            }
-            @case ('decision') {
-              <label class="form-label small" for="mas-decision">Decisión</label>
-              <select id="mas-decision" class="form-select form-select-sm" [(ngModel)]="decisionMasiva">
-                <option [ngValue]="null">Seleccione una decisión</option>
-                @for (c of caminosDecision; track c) { <option [ngValue]="c">{{ etiquetaCamino(c) }}</option> }
-              </select>
-            }
-          }
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarAccionMasiva()">Cancelar</button>
-          <button type="button" class="btn btn-sm btn-primary" [disabled]="!accionMasivaLista" (click)="aplicarAccionMasiva()">
-            Aplicar a todas
-          </button>
-        </div>
-      </div>
+    @switch (accion) {
+      @case ('responsable') {
+        <label class="form-label small" for="mas-responsable">Miembro de la brigada</label>
+        <app-selector-persona idCampo="mas-responsable" [opciones]="miembros()" placeholder="Elegir al responsable…"
+                              (seleccionada)="responsableMasivo = $event.documento" (limpiada)="responsableMasivo = null" />
+      }
+      @case ('proyecto') {
+        <label class="form-label small" for="mas-proyecto">Proyecto</label>
+        <app-selector-proyecto idCampo="mas-proyecto" [proyectos]="proyectos()" [permitirNinguno]="false" placeholder="Seleccione un proyecto"
+                               (seleccionado)="proyectoMasivo = $event?.id ?? null" />
+        <p class="form-text mb-0">
+          Una propuesta tiene un solo proyecto: reemplaza el que cada una tuviera. Un proyecto organizacional
+          con líder cambia el líder de cada propuesta.
+        </p>
+      }
+      @case ('decision') {
+        <label class="form-label small" for="mas-decision">Decisión</label>
+        <select id="mas-decision" class="form-select form-select-sm" [(ngModel)]="decisionMasiva">
+          <option [ngValue]="null">Seleccione una decisión</option>
+          @for (c of caminosDecision; track c) { <option [ngValue]="c">{{ etiquetaCamino(c) }}</option> }
+        </select>
+      }
+    }
+
+    <div pie class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarAccionMasiva()">Cancelar</button>
+      <button type="button" class="btn btn-sm btn-primary" [disabled]="!accionMasivaLista" (click)="aplicarAccionMasiva()">
+        Aplicar a todas
+      </button>
     </div>
-  </div>
-  <div class="modal-backdrop show"></div>
+  </app-modal>
+}
+
+@if (decisionPendiente(); as d) {
+  <app-modal-confirmacion titulo="Registrar la decisión de la brigada" textoConfirmar="Registrar"
+                          [mensaje]="'¿Registrar «' + etiquetaCamino(d.camino) + '» como decisión de la brigada sobre la propuesta ' + d.fila.id + '?'"
+                          (confirmar)="confirmarDecision()" (cancelar)="cancelarDecision()">
+    <ul class="small text-muted mb-0 ps-3">
+      <li>Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.</li>
+      @if (d.camino === 'aclarar_procedimiento') {
+        <li>Otro miembro de la brigada deberá confirmar la decisión final.</li>
+      } @else {
+        <li>Si coincide con la decisión del líder, será la decisión final y las decisiones quedarán bloqueadas.</li>
+      }
+    </ul>
+  </app-modal-confirmacion>
 }

@@ -11,6 +11,11 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
         padding: 0.35em 0.65em;
         letter-spacing: 0.01em;
       }
+      .estado-badge.grande {
+        font-size: 1.05rem;
+        padding: 0.45em 1em;
+        letter-spacing: 0;
+      }
     `
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -34,5 +39,8 @@ export class BadgeEstadoComponent {
       .replace(/^./, caracter => caracter.toUpperCase());
   });
 
-  readonly clase = computed(() => `estado-${this.valor() ?? 'null'}`);
+  /** Versión grande, para donde el estado es lo principal (la cabecera del detalle de una propuesta). */
+  readonly grande = input(false);
+
+  readonly clase = computed(() => `estado-${this.valor() ?? 'null'}${this.grande() ? ' grande' : ''}`);
 }

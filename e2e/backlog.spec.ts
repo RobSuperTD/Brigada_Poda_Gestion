@@ -1,7 +1,7 @@
 import { expect, Page } from '@playwright/test';
 import {
   abrirBacklog, abrirDetalle, comoApi, dato, entrarComo, esperarTabla, estado, ETIQUETA, etiquetasDeLinea, fila, filas, reiniciar, test,
-  tarjetaDecisiones, tarjetaLider, tarjetaLinea, tarjetaProyecto
+  tarjetaDecisiones, tarjetaLider, tarjetaLinea, tarjetaProyecto, decidirBrigada
 } from './apoyo';
 
 /** UI-BKL · el backlog de la brigada con las respuestas reales del formulario: qué muestra, cómo se filtra y qué no hace al consultar. */
@@ -168,10 +168,10 @@ test.describe('Backlog', () => {
     await expect(page.getByText(p.actividad.slice(0, 40)).first()).toBeVisible();
     await expect(dato(page.locator('.card').first(), 'Autor')).toContainText(p.autor.nombre);
     await expect(dato(tarjetaDecisiones(page), 'Decisión del usuario')).toContainText('Simplificar');
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(p.lider!.nombre);
+    await expect(page.locator('#lider')).toHaveValue(p.lider!.nombre);
     await expect(dato(tarjetaLider(page), 'Líder')).toContainText('por jerarquía');
     await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText('Sin responsable');
-    await expect(tarjetaProyecto(page)).toContainText('Sin proyecto');
+    await expect(page.locator('#proyecto')).toHaveValue('Sin proyecto');
 
     await page.getByRole('link', { name: 'Volver' }).click();
     await expect(page).toHaveURL(/\/backlog/);
@@ -182,11 +182,10 @@ test.describe('Backlog', () => {
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await page.locator('#dec-brigada').selectOption({ label: 'Eliminar' });
-    await page.locator('.input-group', { has: page.locator('#dec-brigada') }).getByRole('button', { name: 'Registrar' }).click();
+    await decidirBrigada(page, 'Eliminar');
 
     await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText('Sin responsable');
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(p.lider!.nombre);
+    await expect(page.locator('#lider')).toHaveValue(p.lider!.nombre);
     await expect(dato(tarjetaLider(page), 'Líder')).not.toContainText('por jerarquía');
     await expect.poll(() => etiquetasDeLinea(page)).toEqual(
       expect.arrayContaining(['Ingresada desde el formulario', 'Líder asignado']));

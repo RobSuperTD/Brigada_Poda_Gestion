@@ -2,7 +2,7 @@ import { DatePipe, DecimalPipe, Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, switchMap } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import {
@@ -29,7 +29,27 @@ import {
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { BadgeValorComponent } from '../../../shared/components/badge-valor/badge-valor.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
+import { ModalConfirmacionComponent } from '../../../shared/components/modal-confirmacion/modal-confirmacion.component';
+import {
+  ModalSeguimientoComponent,
+  ResolucionSeguimiento
+} from '../../../shared/components/modal-seguimiento/modal-seguimiento.component';
 import { SelectorPersonaComponent } from '../../../shared/components/selector-persona/selector-persona.component';
+import { SelectorProyectoComponent } from '../../../shared/components/selector-proyecto/selector-proyecto.component';
+
+/** Una acción que espera la confirmación de la persona antes de ejecutarse. */
+interface ConfirmacionPendiente {
+  titulo: string;
+  mensaje: string;
+  textoConfirmar: string;
+  icono?: string;
+  peligro?: boolean;
+  /** Consecuencias que se enumeran bajo la pregunta. */
+  lineas?: string[];
+  ejecutar: () => void;
+  /** Qué hacer si la persona se arrepiente (p. ej. devolver el selector a su valor). */
+  alCancelar?: () => void;
+}
 
 /**
  * Detalle de una propuesta del flujo nuevo (tanda 3 §2.9): contenido del formulario (solo lectura), decisiones,
@@ -45,13 +65,26 @@ import { SelectorPersonaComponent } from '../../../shared/components/selector-pe
     BadgeEstadoComponent,
     BadgeValorComponent,
     LoaderComponent,
-    SelectorPersonaComponent
+    ModalConfirmacionComponent,
+    ModalSeguimientoComponent,
+    SelectorPersonaComponent,
+    SelectorProyectoComponent
   ],
   templateUrl: './detalle-gestion.component.html',
   styles: [
     `
       .dato dt { font-size: 0.75rem; color: var(--text-muted); font-weight: 500; }
       .dato dd { margin-bottom: 0.6rem; }
+      .encabezado { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1rem 1.25rem; }
+      .encabezado .id { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+      .encabezado .actividad { font-size: 1.55rem; line-height: 1.25; font-weight: 700; color: var(--text-primary); margin: 0.15rem 0 0; overflow-wrap: anywhere; }
+      .encabezado { border-left-width: 6px; }
+      .borde-nueva { border-left-color: var(--primary-600); }
+      .borde-en_revision { border-left-color: var(--gray-500); }
+      .borde-en_proceso { border-left-color: var(--warning-color, #b26a00); }
+      .borde-cerrada { border-left-color: var(--danger-color); }
+      .estado-panel { min-width: 14rem; }
+      .icono-estado { background: none !important; border: 0 !important; }
       .linea { list-style: none; padding-left: 0; margin: 0; }
       .linea li { border-left: 2px solid var(--border-color); padding: 0 0 0.9rem 0.9rem; position: relative; }
       .linea li::before { content: ''; position: absolute; left: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary-400); }
@@ -134,10 +167,17 @@ export class DetalleGestionComponent implements OnInit {
     const d = this.detalle();
     return !!d && d.estado === 'en_proceso' && exigeImpacto(d.decisionFinal);
   });
-  /** Proyecto elegido en el selector (el de la propuesta, hasta que se cambie). */
-  protected readonly proyectoElegido = signal<number | null>(null);
-  /** Hay un cambio sin guardar en el proyecto elegido. */
-  protected readonly proyectoCambio = computed(() => (this.detalle()?.proyecto?.id ?? null) !== this.proyectoElegido());
+  /** Se puede cerrar: está en proceso y ya tiene decisión final (con ella sabemos si exige impacto). */
+  protected readonly puedeCerrar = computed(() => {
+    const d = this.detalle();
+    return !!d && d.estado === 'en_proceso' && !!d.decisionFinal;
+  });
+
+  /** La acción que espera confirmación (se muestra en un modal). */
+  protected readonly pendiente = signal<ConfirmacionPendiente | null>(null);
+
+  /** El seguimiento que se está marcando como realizado o cancelado (se muestra en un modal). */
+  protected readonly seguimientoModal = signal<{ seguimiento: Seguimiento; modo: 'realizado' | 'cancelado' | null } | null>(null);
 
   // Formularios
   protected decisionBrigada = '';
@@ -193,7 +233,6 @@ export class DetalleGestionComponent implements OnInit {
 
   private aplicar(detalle: PropuestaDetalleGestion): void {
     this.detalle.set(detalle);
-    this.proyectoElegido.set(detalle.proyecto?.id ?? null);
     this.personasImpacto = detalle.impacto?.personas ?? null;
     this.horasImpacto = detalle.impacto?.horasMes ?? null;
   }
@@ -234,78 +273,198 @@ export class DetalleGestionComponent implements OnInit {
   // ---------------------------------------------------------------- decisiones
 
   protected registrarDecisionBrigada(): void {
-    if (!this.decisionBrigada) return;
-    this.ejecutar('decisionBrigada', this.gestion.decisionBrigada(this.id, this.decisionBrigada), () => (this.decisionBrigada = ''));
+    const camino = this.decisionBrigada;
+    if (!camino) return;
+
+    const lineas = ['Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.'];
+    lineas.push(
+      camino === 'aclarar_procedimiento'
+        ? 'Otro miembro de la brigada deberá confirmar la decisión final.'
+        : 'Si coincide con la decisión del líder, será la decisión final y las decisiones quedarán bloqueadas.'
+    );
+    this.pedir({
+      titulo: 'Registrar la decisión de la brigada',
+      mensaje: `¿Registrar «${etiquetaCamino(camino)}» como decisión de la brigada sobre la propuesta #${this.id}?`,
+      textoConfirmar: 'Registrar',
+      lineas,
+      ejecutar: () => this.ejecutar('decisionBrigada', this.gestion.decisionBrigada(this.id, camino), () => (this.decisionBrigada = ''))
+    });
   }
 
   protected registrarDecisionLider(): void {
-    if (!this.decisionLider) return;
-    this.ejecutar('decisionLider', this.gestion.decisionLider(this.id, this.decisionLider), () => (this.decisionLider = ''));
+    const camino = this.decisionLider;
+    if (!camino) return;
+
+    this.pedir({
+      titulo: 'Registrar mi decisión como líder',
+      mensaje: `¿Registrar «${etiquetaCamino(camino)}» como su decisión sobre la propuesta #${this.id}?`,
+      textoConfirmar: 'Registrar',
+      lineas: [
+        'Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.',
+        'Podrá cambiarla mientras no exista una decisión final.'
+      ],
+      ejecutar: () => this.ejecutar('decisionLider', this.gestion.decisionLider(this.id, camino), () => (this.decisionLider = ''))
+    });
   }
 
   protected confirmar(): void {
-    if (!this.confirmacion) return;
-    this.ejecutar('confirmar', this.gestion.confirmar(this.id, this.confirmacion), () => (this.confirmacion = ''));
+    const camino = this.confirmacion;
+    if (!camino) return;
+
+    this.pedir({
+      titulo: 'Confirmar la decisión final',
+      mensaje: `¿Confirmar «${etiquetaCamino(camino)}» como decisión final de la propuesta #${this.id}?`,
+      textoConfirmar: 'Confirmar',
+      lineas: [
+        camino === 'mantener' ? 'La propuesta se cierra: «Mantener» no requiere impacto.' : 'La propuesta pasa a estar en proceso.',
+        'La decisión final no se puede cambiar después.'
+      ],
+      ejecutar: () => this.ejecutar('confirmar', this.gestion.confirmar(this.id, camino), () => (this.confirmacion = ''))
+    });
   }
 
   // ---------------------------------------------------------------- impacto y cierre
 
+  /** Personas entero > 0 y horas al mes > 0 (lo que exige el backend para cerrar). */
+  protected impactoValido(): boolean {
+    return Number.isInteger(this.personasImpacto) && (this.personasImpacto ?? 0) > 0 && (this.horasImpacto ?? 0) > 0;
+  }
+
+  /** Los valores de los campos difieren de los guardados. */
+  protected impactoCambiado(): boolean {
+    const guardado = this.detalle()?.impacto;
+    return (this.personasImpacto ?? null) !== (guardado?.personas ?? null) || (this.horasImpacto ?? null) !== (guardado?.horasMes ?? null);
+  }
+
+  /** Por qué todavía no se puede cerrar (o `null` si se puede). */
+  protected motivoSinCierre(): string | null {
+    const d = this.detalle();
+    if (!d) return null;
+    if (d.estado === 'cerrada') return 'La propuesta ya está cerrada.';
+    if (d.confirmacionPendiente) return 'Falta que otro miembro de la brigada confirme la decisión final.';
+    if (d.estado !== 'en_proceso' || !d.decisionFinal) return 'Se podrá cerrar cuando tenga decisión final y esté en proceso.';
+    if (this.requiereImpacto() && !this.impactoValido()) return 'Para cerrar hacen falta las personas afectadas y las horas al mes liberadas.';
+    return null;
+  }
+
   protected guardarImpacto(): void {
-    if (!this.personasImpacto || !this.horasImpacto) {
-      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique la cantidad de personas afectadas y las horas al mes liberadas.' });
+    if (!this.impactoValido()) {
+      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique la cantidad de personas afectadas (entera, mayor que 0) y las horas al mes liberadas (mayor que 0).' });
       return;
     }
 
-    this.ejecutar('impacto', this.gestion.impacto(this.id, this.personasImpacto, this.horasImpacto));
+    this.ejecutar('impacto', this.gestion.impacto(this.id, this.personasImpacto!, this.horasImpacto!));
   }
 
   protected cerrar(): void {
-    void Swal.fire({
-      icon: 'question',
-      title: 'Cerrar la propuesta',
-      text: 'Se avisará al autor, al líder y al responsable. ¿Desea cerrarla?',
-      showCancelButton: true,
-      confirmButtonText: 'Cerrar',
-      cancelButtonText: 'Cancelar'
-    }).then(r => {
-      if (r.isConfirmed) this.ejecutar('cerrar', this.gestion.cerrar(this.id));
+    if (this.motivoSinCierre()) return;
+
+    const exige = this.requiereImpacto();
+    const personas = this.personasImpacto ?? 0;
+    const horas = this.horasImpacto ?? 0;
+    const guardarAntes = exige && this.impactoCambiado();
+
+    const lineas = ['Se avisa por Slack al autor, al líder y al responsable.', 'Una propuesta cerrada no se puede reabrir.'];
+    if (exige) {
+      lineas.unshift(`Impacto: ${personas} persona(s) afectadas y ${horas} horas al mes liberadas${guardarAntes ? ' (se registra antes de cerrar)' : ''}.`);
+    }
+
+    this.pedir({
+      titulo: 'Cerrar la propuesta',
+      mensaje: `¿Cerrar la propuesta #${this.id}?`,
+      textoConfirmar: 'Cerrar propuesta',
+      peligro: true,
+      icono: 'bi-exclamation-triangle',
+      lineas,
+      ejecutar: () => {
+        const cierre = guardarAntes
+          ? this.gestion.impacto(this.id, personas, horas).pipe(switchMap(() => this.gestion.cerrar(this.id)))
+          : this.gestion.cerrar(this.id);
+        this.ejecutar('cerrar', cierre);
+      }
     });
   }
 
   // ---------------------------------------------------------------- líder, responsable, proyecto
 
-  protected cambiarLider(persona: PersonaActiva): void {
-    const aviso = persona.tieneCorreo ? '' : ' Esa persona no tiene correo registrado: no recibirá avisos de Slack.';
-    void Swal.fire({
-      icon: 'question',
-      title: 'Cambiar el líder',
-      text: `¿Asignar a ${persona.nombre} como líder? Se descarta la decisión del líder anterior.${aviso}`,
-      showCancelButton: true,
-      confirmButtonText: 'Asignar',
-      cancelButtonText: 'Cancelar'
-    }).then(r => {
-      if (r.isConfirmed) this.ejecutar('lider', this.gestion.lider(this.id, persona.documento));
+  protected cambiarLider(persona: PersonaActiva, selector: SelectorPersonaComponent): void {
+    const actual = this.detalle()?.lider?.nombre;
+    if (persona.nombre === actual) {
+      selector.restablecer();
+      return;
+    }
+
+    const lineas = ['Se descarta la decisión del líder anterior.'];
+    if (!persona.tieneCorreo) lineas.push('Esa persona no tiene correo registrado: no recibirá avisos de Slack.');
+    this.pedir({
+      titulo: 'Cambiar el líder',
+      mensaje: `¿Asignar a ${persona.nombre} como líder de la propuesta #${this.id}?`,
+      textoConfirmar: 'Asignar',
+      lineas,
+      ejecutar: () => this.ejecutar('lider', this.gestion.lider(this.id, persona.documento)),
+      alCancelar: () => selector.restablecer()
     });
   }
 
   /** Asigna (si aún no hay) o reasigna el responsable; solo la brigada lo hace y nunca se asigna solo. */
   protected elegirResponsable(persona: PersonaActiva, selector: SelectorPersonaComponent): void {
     const reasignacion = !!this.detalle()?.responsable;
-    void Swal.fire({
-      icon: 'question',
-      title: reasignacion ? 'Reasignar el responsable' : 'Asignar el responsable',
-      text: `¿${reasignacion ? 'Reasignar' : 'Asignar'} a ${persona.nombre} como responsable de la propuesta? Se le avisará por Slack.`,
-      showCancelButton: true,
-      confirmButtonText: reasignacion ? 'Reasignar' : 'Asignar',
-      cancelButtonText: 'Cancelar'
-    }).then(r => {
-      selector.limpiar();
-      if (r.isConfirmed) this.ejecutar('responsable', this.gestion.responsable(this.id, persona.documento));
+    if (persona.documento === this.detalle()?.responsable?.documento) {
+      selector.restablecer();
+      return;
+    }
+
+    this.pedir({
+      titulo: reasignacion ? 'Reasignar el responsable' : 'Asignar el responsable',
+      mensaje: `¿${reasignacion ? 'Reasignar' : 'Asignar'} a ${persona.nombre} como responsable de la propuesta #${this.id}?`,
+      textoConfirmar: reasignacion ? 'Reasignar' : 'Asignar',
+      lineas: ['Se le avisa por Slack.'],
+      ejecutar: () => this.ejecutar('responsable', this.gestion.responsable(this.id, persona.documento)),
+      alCancelar: () => selector.restablecer()
     });
   }
 
-  protected guardarProyecto(): void {
-    this.ejecutar('proyecto', this.gestion.proyecto(this.id, this.proyectoElegido()));
+  protected elegirProyecto(proyecto: Proyecto | null, selector: SelectorProyectoComponent): void {
+    const actual = this.detalle()?.proyecto?.id ?? null;
+    const nuevo = proyecto?.id ?? null;
+    if (nuevo === actual) {
+      selector.restablecer();
+      return;
+    }
+
+    const lineas = [actual !== null && nuevo !== null ? 'Reemplaza al proyecto actual: una propuesta tiene un solo proyecto.' : 'Queda registrado en la línea de tiempo.'];
+    if (proyecto?.nombreLider && proyecto.tipo !== 'brigada') {
+      lineas.push(`${proyecto.nombreLider} pasa a ser el líder de la propuesta.`);
+    }
+
+    this.pedir({
+      titulo: proyecto ? 'Asociar el proyecto' : 'Quitar el proyecto',
+      mensaje: proyecto
+        ? `¿Asociar el proyecto «${proyecto.nombre}» a la propuesta #${this.id}?`
+        : `¿Quitar el proyecto «${this.detalle()?.proyecto?.nombre}» de la propuesta #${this.id}?`,
+      textoConfirmar: proyecto ? 'Asociar' : 'Quitar',
+      lineas,
+      ejecutar: () => this.ejecutar('proyecto', this.gestion.proyecto(this.id, nuevo)),
+      alCancelar: () => selector.restablecer()
+    });
+  }
+
+  // ---------------------------------------------------------------- confirmación
+
+  private pedir(confirmacion: ConfirmacionPendiente): void {
+    this.pendiente.set(confirmacion);
+  }
+
+  protected aceptarPendiente(): void {
+    const c = this.pendiente();
+    this.pendiente.set(null);
+    c?.ejecutar();
+  }
+
+  protected rechazarPendiente(): void {
+    const c = this.pendiente();
+    this.pendiente.set(null);
+    c?.alCancelar?.();
   }
 
   // ---------------------------------------------------------------- comentarios y seguimientos
@@ -347,29 +506,39 @@ export class DetalleGestionComponent implements OnInit {
   }
 
   protected cerrarSeguimiento(seguimiento: Seguimiento, estado: 'realizado' | 'cancelado'): void {
-    const preguntar = estado === 'realizado'
-      ? Swal.fire({ title: 'Seguimiento realizado', input: 'textarea', inputLabel: 'Nota de resultado (opcional)', showCancelButton: true, confirmButtonText: 'Marcar realizado', cancelButtonText: 'Cancelar' })
-      : Swal.fire({ icon: 'question', title: 'Cancelar el seguimiento', text: '¿Desea cancelarlo?', showCancelButton: true, confirmButtonText: 'Cancelar seguimiento', cancelButtonText: 'Volver' });
+    this.seguimientoModal.set({ seguimiento, modo: estado });
+  }
 
-    void preguntar.then(r => {
-      if (!r.isConfirmed) return;
-      this.accion.set('seguimiento-' + seguimiento.id);
-      this.guardando.set(true);
-      this.seguimientosApi.cambiarEstado(seguimiento.id, estado, typeof r.value === 'string' ? r.value : undefined).subscribe({
-        next: () => {
-          this.guardando.set(false);
-          this.cargarSeguimientos();
-          this.cargarEventos();
-        },
-        error: err => {
-          this.guardando.set(false);
-          void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje });
-        }
-      });
+  protected resolverSeguimiento(seguimiento: Seguimiento, resolucion: ResolucionSeguimiento): void {
+    this.accion.set('seguimiento-' + seguimiento.id);
+    this.guardando.set(true);
+    this.seguimientosApi.cambiarEstado(seguimiento.id, resolucion.estado, resolucion.resultado ?? undefined).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.seguimientoModal.set(null);
+        this.cargarSeguimientos();
+        this.cargarEventos();
+      },
+      error: err => {
+        this.guardando.set(false);
+        void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje });
+      }
     });
   }
 
   // ---------------------------------------------------------------- presentación
+
+  /** Icono y frase corta que explican el estado de la propuesta de un vistazo. */
+  protected infoEstado(d: PropuestaDetalleGestion): { icono: string; ayuda: string } {
+    if (d.confirmacionPendiente) return { icono: 'bi-hourglass-split', ayuda: 'Esperando que otro miembro de la brigada confirme' };
+    switch (d.estado) {
+      case 'nueva': return { icono: 'bi-inbox', ayuda: 'Todavía no tiene decisiones registradas' };
+      case 'en_revision': return { icono: 'bi-search', ayuda: 'Faltan decisiones o no coinciden' };
+      case 'en_proceso': return { icono: 'bi-gear', ayuda: 'Hay decisión final: se está ejecutando' };
+      case 'cerrada': return { icono: 'bi-check2-circle', ayuda: 'La propuesta ya fue cerrada' };
+      default: return { icono: 'bi-circle', ayuda: '' };
+    }
+  }
 
   protected etiquetaSeguimiento(estado: string): string {
     return estado === 'programado' ? 'Programado' : estado === 'realizado' ? 'Realizado' : 'Cancelado';

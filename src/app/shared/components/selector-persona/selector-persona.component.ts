@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   TemplateRef,
   ViewContainerRef,
   computed,
@@ -37,8 +38,9 @@ import { LoaderComponent } from '../loader/loader.component';
   template: `
     <input #campo type="search" class="form-control form-control-sm" autocomplete="off" [attr.id]="idCampo()"
            [placeholder]="placeholder()" [attr.aria-label]="placeholder()" [attr.aria-expanded]="abierto()"
+           [disabled]="deshabilitado()"
            [ngModel]="texto()" (ngModelChange)="escribir($event, campo)"
-           (focus)="desplegar(campo)" (click)="desplegar(campo)">
+           (focus)="desplegar(campo)" (click)="desplegar(campo)" (blur)="alSalir()">
 
     <ng-template #lista>
       <ul class="list-group shadow-sm opciones" role="listbox">
@@ -88,6 +90,15 @@ export class SelectorPersonaComponent {
   /** Lista ya poblada (se filtra en el cliente). Sin ella, se busca en el servidor. */
   readonly opciones = input<OpcionPersona[] | null>(null);
 
+  /**
+   * La persona asignada hoy: el campo la muestra como valor y se puede cambiar por otra. Si se escribe y se sale sin elegir,
+   * vuelve a mostrar a esta persona. Sin ella (`null`) el campo parte vacío.
+   */
+  readonly actual = input<{ documento?: string | null; nombre?: string | null } | null | undefined>(null);
+
+  /** No se puede cambiar (queda como solo lectura, con el valor actual). */
+  readonly deshabilitado = input(false);
+
   readonly seleccionada = output<PersonaActiva>();
 
   /** Se vació el campo después de haber elegido a alguien (por ejemplo, para volver a «Yo»). */
@@ -100,6 +111,13 @@ export class SelectorPersonaComponent {
   protected readonly abierto = computed(() => this.paneles.estaAbierto(this.id));
 
   constructor() {
+    // Cuando cambia la persona asignada (carga inicial o después de guardar), el campo la refleja.
+    effect(() => {
+      const actual = this.actual();
+      this.elegida = actual?.nombre ? ({ documento: actual.documento ?? '', nombre: actual.nombre } as OpcionPersona) : null;
+      this.texto.set(actual?.nombre ?? '');
+    });
+
     inject(DestroyRef).onDestroy(() => {
       if (this.temporizador) clearTimeout(this.temporizador);
       if (this.abierto()) this.paneles.cerrar();
@@ -156,6 +174,25 @@ export class SelectorPersonaComponent {
     this.texto.set(persona.nombre);
     this.cerrarLista();
     this.seleccionada.emit({ ...persona, tieneCorreo: persona.tieneCorreo ?? true });
+  }
+
+  /** Vuelve a mostrar a la persona asignada hoy (por ejemplo si se cancela la confirmación del cambio). */
+  restablecer(): void {
+    const actual = this.actual();
+    this.elegida = actual?.nombre ? ({ documento: actual.documento ?? '', nombre: actual.nombre } as OpcionPersona) : null;
+    this.texto.set(actual?.nombre ?? '');
+    this.resultados.set([]);
+    this.cerrarLista();
+  }
+
+  /** Al salir del campo sin haber elegido a nadie, vuelve a la persona asignada (si la hay). */
+  protected alSalir(): void {
+    if (!this.actual()?.nombre) return;
+
+    // La lista se elige con el clic, que ocurre después de que el campo pierde el foco: se espera un instante.
+    setTimeout(() => {
+      if (!this.elegida && !this.abierto()) this.restablecer();
+    }, 250);
   }
 
   /** Vacía el campo (por ejemplo tras aplicar la selección). */

@@ -14,6 +14,7 @@ import { BadgeValorComponent } from '../../../shared/components/badge-valor/badg
 import { ColumnaTablaComponent, OpcionFiltro } from '../../../shared/components/columna-tabla/columna-tabla.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
+import { ModalConfirmacionComponent } from '../../../shared/components/modal-confirmacion/modal-confirmacion.component';
 import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 import { TablaGestionBase } from '../tabla-gestion.base';
 
@@ -37,6 +38,7 @@ import { TablaGestionBase } from '../tabla-gestion.base';
     ColumnaTablaComponent,
     EstadoVacioComponent,
     LoaderComponent,
+    ModalConfirmacionComponent,
     TarjetaEstadisticaComponent
   ],
   templateUrl: './gestionar-decisiones.component.html',
@@ -76,27 +78,31 @@ export class GestionarDecisionesComponent extends TablaGestionBase implements On
     this.cargar();
   }
 
-  /** Registra la decisión del líder, pidiendo confirmación (es la decisión de la persona, no de la brigada). */
+  /** La decisión de una fila que espera confirmación (se muestra en un modal). */
+  protected readonly decisionPendiente = signal<{ fila: PropuestaGestion; camino: string } | null>(null);
+
+  /** Pide confirmar la decisión del líder (es la decisión de la persona, no de la brigada). */
   protected decidir(fila: PropuestaGestion, camino: string): void {
     this.paneles.cerrar();
-    void Swal.fire({
-      icon: 'question',
-      title: 'Registrar mi decisión',
-      text: `¿Registrar «${this.etiquetaCamino(camino)}» como su decisión sobre la propuesta ${fila.id}?`,
-      showCancelButton: true,
-      confirmButtonText: 'Registrar',
-      cancelButtonText: 'Cancelar'
-    }).then(resultado => {
-      if (!resultado.isConfirmed) return;
+    this.decisionPendiente.set({ fila, camino });
+  }
 
-      this.cargando.set(true);
-      this.gestion.decisionLider(fila.id, camino).subscribe({
-        next: () => this.cargar(),
-        error: err => {
-          this.cargar();
-          void Swal.fire({ icon: 'error', title: 'No se pudo registrar', text: extraerErrorApi(err).mensaje });
-        }
-      });
+  protected cancelarDecision(): void {
+    this.decisionPendiente.set(null);
+  }
+
+  protected confirmarDecision(): void {
+    const pendiente = this.decisionPendiente();
+    this.decisionPendiente.set(null);
+    if (!pendiente) return;
+
+    this.cargando.set(true);
+    this.gestion.decisionLider(pendiente.fila.id, pendiente.camino).subscribe({
+      next: () => this.cargar(),
+      error: err => {
+        this.cargar();
+        void Swal.fire({ icon: 'error', title: 'No se pudo registrar', text: extraerErrorApi(err).mensaje });
+      }
     });
   }
 

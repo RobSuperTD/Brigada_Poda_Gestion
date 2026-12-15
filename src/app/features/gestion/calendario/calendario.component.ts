@@ -14,6 +14,8 @@ import { extraerErrorApi } from '../../../core/utils/error-api.util';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
+import { ModalSeguimientoComponent, ResolucionSeguimiento } from '../../../shared/components/modal-seguimiento/modal-seguimiento.component';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { SelectorPersonaComponent } from '../../../shared/components/selector-persona/selector-persona.component';
 
 type Vista = 'mes' | 'semana' | 'lista';
@@ -31,7 +33,17 @@ interface Dia {
  */
 @Component({
   selector: 'app-calendario',
-  imports: [DatePipe, FormsModule, RouterLink, BadgeEstadoComponent, EstadoVacioComponent, LoaderComponent, SelectorPersonaComponent],
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    BadgeEstadoComponent,
+    EstadoVacioComponent,
+    LoaderComponent,
+    ModalComponent,
+    ModalSeguimientoComponent,
+    SelectorPersonaComponent
+  ],
   templateUrl: './calendario.component.html',
   styles: [
     `
@@ -115,6 +127,9 @@ export class CalendarioComponent implements OnInit {
 
   // Formulario de seguimiento de proyecto
   protected readonly modalSeguimiento = signal(false);
+
+  /** El seguimiento de proyecto abierto en su modal (para marcarlo realizado o cancelarlo). */
+  protected readonly seguimientoAbierto = signal<Seguimiento | null>(null);
   protected segProyecto: number | null = null;
   protected segTitulo = '';
   protected segFecha = '';
@@ -182,31 +197,17 @@ export class CalendarioComponent implements OnInit {
       return;
     }
 
-    void Swal.fire({
-      title: seguimiento.titulo,
-      html: `<div class="text-start small">
-        <p><strong>Proyecto:</strong> ${this.escapar(seguimiento.proyecto ?? '')}</p>
-        <p><strong>Fecha:</strong> ${new Date(seguimiento.fechaProgramada).toLocaleString('es-CO')}</p>
-        <p><strong>Responsable:</strong> ${this.escapar(seguimiento.nombreResponsable ?? seguimiento.documentoResponsable)}</p>
-        ${seguimiento.descripcion ? `<p>${this.escapar(seguimiento.descripcion)}</p>` : ''}
-        ${seguimiento.resultado ? `<p><em>Resultado: ${this.escapar(seguimiento.resultado)}</em></p>` : ''}
-      </div>`,
-      showCancelButton: seguimiento.estado === 'programado',
-      showDenyButton: seguimiento.estado === 'programado',
-      confirmButtonText: seguimiento.estado === 'programado' ? 'Marcar realizado' : 'Cerrar',
-      denyButtonText: 'Cancelar seguimiento',
-      cancelButtonText: 'Volver'
-    }).then(r => {
-      if (seguimiento.estado !== 'programado') return;
-      if (r.isConfirmed) this.cambiarEstado(seguimiento, 'realizado');
-      else if (r.isDenied) this.cambiarEstado(seguimiento, 'cancelado');
-    });
+    this.seguimientoAbierto.set(seguimiento);
   }
 
-  private cambiarEstado(seguimiento: Seguimiento, estado: 'realizado' | 'cancelado'): void {
+  /** Marca el seguimiento de un proyecto como realizado o cancelado (con la nota que escribió la persona). */
+  protected resolver(seguimiento: Seguimiento, resolucion: ResolucionSeguimiento): void {
     this.guardando.set(true);
-    this.api.cambiarEstado(seguimiento.id, estado).pipe(finalize(() => this.guardando.set(false))).subscribe({
-      next: () => this.cargar(),
+    this.api.cambiarEstado(seguimiento.id, resolucion.estado, resolucion.resultado ?? undefined).pipe(finalize(() => this.guardando.set(false))).subscribe({
+      next: () => {
+        this.seguimientoAbierto.set(null);
+        this.cargar();
+      },
       error: err => void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje })
     });
   }
@@ -278,9 +279,5 @@ export class CalendarioComponent implements OnInit {
   /** Instante UTC del inicio del día local, para filtrar en el backend. */
   private iso(fecha: Date): string {
     return fecha.toISOString();
-  }
-
-  private escapar(texto: string): string {
-    return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 }

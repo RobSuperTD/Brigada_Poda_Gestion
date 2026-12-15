@@ -100,11 +100,11 @@ test.describe('Líder', () => {
     await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'eliminar');   // sin concordancia: sigue en revisión
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(p.lider!.nombre);
+    await expect(page.locator('#lider')).toHaveValue(p.lider!.nombre);
 
     await cambiarLider(page, nuevo.nombre);
 
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(nuevo.nombre);
+    await expect(page.locator('#lider')).toHaveValue(nuevo.nombre);
     await expect(dato(tarjetaLider(page), 'Líder')).not.toContainText('por jerarquía');
     await expect(eventoVisible(page, 'Decisión del líder descartada')).toBeVisible();
     await expect(page.locator('.card', { hasText: 'Decisiones' }).first().locator('dt', { hasText: 'Decisión del líder' })
@@ -126,7 +126,7 @@ test.describe('Líder', () => {
     await expect(dato(tarjetaLider(page), 'Líder')).toContainText('Sin líder: asígnelo para poder decidir');
 
     await cambiarLider(page, nuevo.nombre);
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(nuevo.nombre);
+    await expect(page.locator('#lider')).toHaveValue(nuevo.nombre);
 
     await cambiarA(page, nuevo.documento);
     await abrirDetalle(page, p.id);
@@ -140,8 +140,8 @@ test.describe('Líder', () => {
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await expect(tarjetaLider(page).getByText('Cambiar el líder')).toHaveCount(0);
-    await expect(buscadorDeLider(page)).toHaveCount(0);
+    await expect(buscadorDeLider(page)).toBeDisabled();                           // el campo muestra al líder actual, sin poder cambiarlo
+    await expect(tarjetaLider(page)).toContainText('No se puede cambiar: ya hay decisión final');
   });
 
   test('UI-LID-08 · el buscador de líder muestra nombre y cargo, y nunca correos', async ({ page, m }) => {

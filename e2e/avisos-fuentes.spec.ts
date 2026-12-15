@@ -24,7 +24,7 @@ test.describe('Avisos por Slack y fuentes de datos', () => {
 
     await elegirPersona(page, page.locator('#resp'), responsable.nombre);
     await confirmarResponsable(page, 'Asignar');
-    await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(responsable.nombre);
+    await expect(page.locator('#resp')).toHaveValue(responsable.nombre);
 
     await expect(avisos(page).filter({ hasText: '(brigada)' })).toContainText('enviado');
     await expect(avisos(page).filter({ hasText: '(líder)' })).toContainText('enviado');

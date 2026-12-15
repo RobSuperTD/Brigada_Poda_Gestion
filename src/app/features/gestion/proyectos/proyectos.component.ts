@@ -8,6 +8,7 @@ import { ProyectoService } from '../../../core/services/proyecto.service';
 import { extraerErrorApi } from '../../../core/utils/error-api.util';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { SelectorPersonaComponent } from '../../../shared/components/selector-persona/selector-persona.component';
 
 /**
@@ -17,7 +18,7 @@ import { SelectorPersonaComponent } from '../../../shared/components/selector-pe
  */
 @Component({
   selector: 'app-proyectos',
-  imports: [FormsModule, EstadoVacioComponent, LoaderComponent, SelectorPersonaComponent],
+  imports: [FormsModule, EstadoVacioComponent, LoaderComponent, ModalComponent, SelectorPersonaComponent],
   templateUrl: './proyectos.component.html',
   styles: [
     `

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import {
   abrirBacklog, abrirDetalle, aviso, cambiarA, comoApi, conDecisionFinal, confirmarResponsable, dato, elegir, elegirPersona, entrarComo, esperarTabla, etiquetasDeLinea,
-  eventoVisible, fila, reiniciar, test, tarjetaLider, tarjetaLinea, tarjetaProyecto, tarjetaSeguimientos
+  eventoVisible, fila, reiniciar, test, tarjetaLider, tarjetaLinea, tarjetaProyecto, tarjetaSeguimientos, confirmarModal, elegirProyecto
 } from './apoyo';
 
 /** UI-RES / UI-PRY / UI-SEG / UI-EVT · lo que la brigada gestiona en el detalle de una propuesta. */
@@ -38,13 +38,12 @@ test.describe('Gestión de la propuesta', () => {
     await (await comoApi(request, m.b1.documento)).responsable(p.id, inicial.documento);   // asignación explícita
     await entrarComo(page, actor.documento);
     await abrirDetalle(page, p.id);
-    await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(inicial.nombre);
+    await expect(page.locator('#resp')).toHaveValue(inicial.nombre);
 
-    await expect(page.locator('label[for="resp"]')).toHaveText('Reasignar el responsable');
     await elegirPersona(page, page.locator('#resp'), destino.nombre);
     await confirmarResponsable(page, 'Reasignar');
 
-    await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(destino.nombre);
+    await expect(page.locator('#resp')).toHaveValue(destino.nombre);
     await expect(page.locator('.linea li', { hasText: 'Responsable asignado' })).toHaveCount(2);
     await expect(page.locator('.linea li', { hasText: 'Responsable asignado' }).first()).toContainText(actor.nombre);
   });
@@ -71,7 +70,7 @@ test.describe('Gestión de la propuesta', () => {
     await elegirPersona(page, page.locator('#resp'), destino.nombre);
     await confirmarResponsable(page, 'Asignar');
 
-    await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(destino.nombre);
+    await expect(page.locator('#resp')).toHaveValue(destino.nombre);
     await expect(page.locator('label[for="resp"]')).toHaveText('Reasignar el responsable');   // ya hay responsable: ahora el control dice «Reasignar»
     await expect(page.locator('.linea li', { hasText: 'Responsable asignado' })).toHaveCount(1);
   });
@@ -84,11 +83,10 @@ test.describe('Gestión de la propuesta', () => {
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await elegir(page.locator('#proyecto'), 'Taller semanal');
-    await tarjetaProyecto(page).getByRole('button', { name: 'Guardar' }).click();
+    await elegirProyecto(page, 'Taller semanal');
 
-    await expect(page.locator('#proyecto')).toContainText('Taller semanal');
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(p.lider!.nombre);
+    await expect(page.locator('#proyecto')).toHaveValue('Taller semanal');
+    await expect(page.locator('#lider')).toHaveValue(p.lider!.nombre);
     await expect(eventoVisible(page, 'Proyecto asociado')).toBeVisible();
     await abrirBacklog(page);
     await page.getByLabel('Buscar en el backlog').fill(String(p.id));
@@ -103,10 +101,9 @@ test.describe('Gestión de la propuesta', () => {
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await elegir(page.locator('#proyecto'), 'Macro Ahorro');
-    await tarjetaProyecto(page).getByRole('button', { name: 'Guardar' }).click();
+    await elegirProyecto(page, 'Macro Ahorro');
 
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(nuevo.nombre);
+    await expect(page.locator('#lider')).toHaveValue(nuevo.nombre);
     await expect(eventoVisible(page, 'Decisión del líder descartada')).toBeVisible();
 
     await cambiarA(page, p.lider!.documento);
@@ -122,17 +119,14 @@ test.describe('Gestión de la propuesta', () => {
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await elegir(page.locator('#proyecto'), 'Proyecto uno');
-    await tarjetaProyecto(page).getByRole('button', { name: 'Guardar' }).click();
+    await elegirProyecto(page, 'Proyecto uno');
     await expect(page.locator('.linea li', { hasText: 'Proyecto asociado' })).toHaveCount(1);
 
-    await elegir(page.locator('#proyecto'), 'Proyecto dos');
-    await tarjetaProyecto(page).getByRole('button', { name: 'Guardar' }).click();
+    await elegirProyecto(page, 'Proyecto dos');
     await expect(page.locator('.linea li', { hasText: 'Proyecto desasociado' })).toHaveCount(1);
     await expect(page.locator('.linea li', { hasText: 'Proyecto asociado' })).toHaveCount(2);
 
-    await page.locator('#proyecto').selectOption({ label: 'Sin proyecto' });
-    await tarjetaProyecto(page).getByRole('button', { name: 'Guardar' }).click();
+    await elegirProyecto(page, 'Sin proyecto');
     await expect(page.locator('.linea li', { hasText: 'Proyecto desasociado' })).toHaveCount(2);
   });
 
@@ -143,12 +137,11 @@ test.describe('Gestión de la propuesta', () => {
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await elegir(page.locator('#proyecto'), 'Macro Ahorro');
-    await tarjetaProyecto(page).getByRole('button', { name: 'Guardar' }).click();
+    await elegirProyecto(page, 'Macro Ahorro');
 
     await expect(aviso(page)).toContainText('decisión final');
     await aviso(page).getByRole('button', { name: /ok|aceptar/i }).click();
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(p.lider!.nombre);
+    await expect(page.locator('#lider')).toHaveValue(p.lider!.nombre);
   });
 
   // ------------------------------------------------------------------------------------------------ seguimientos
@@ -169,7 +162,7 @@ test.describe('Gestión de la propuesta', () => {
     await expect(eventoVisible(page, 'Seguimiento programado')).toBeVisible();
 
     await tarjetaSeguimientos(page).getByRole('button', { name: 'Realizado' }).click();
-    await aviso(page).getByRole('button', { name: 'Marcar realizado' }).click();
+    await confirmarModal(page, 'Marcar realizado');
 
     await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Realizado');
     await expect(tarjetaSeguimientos(page).getByRole('button', { name: 'Realizado' })).toHaveCount(0);
@@ -189,7 +182,7 @@ test.describe('Gestión de la propuesta', () => {
     await expect(tarjetaSeguimientos(page)).toContainText(otro.nombre);
 
     await tarjetaSeguimientos(page).getByRole('button', { name: 'Cancelar' }).click();
-    await aviso(page).getByRole('button', { name: 'Cancelar seguimiento' }).click();
+    await confirmarModal(page, 'Cancelar seguimiento');
 
     await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Cancelado');
     await expect(eventoVisible(page, 'Seguimiento cancelado')).toBeVisible();

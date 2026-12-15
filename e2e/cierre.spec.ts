@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, aviso, cerrarPropuesta, comoApi, conDecisionFinal, dato, entrarComo, eventoVisible, fila, reiniciar, test,
+  abrirBacklog, abrirDetalle, aviso, cerrarPropuesta, comoApi, conDecisionFinal, confirmarModal, dato, entrarComo, eventoVisible, fila, modal, reiniciar, test,
   tarjetaDecisiones, tarjetaImpacto
 } from './apoyo';
 
@@ -19,23 +19,24 @@ test.describe('Impacto y cierre', () => {
     await abrirDetalle(page, p.id);
     await expect(tarjetaImpacto(page)).toContainText('Para cerrar hacen falta las personas afectadas y las horas al mes liberadas');
 
-    // Sin impacto: la aplicación avisa el motivo y no cierra.
-    await cerrarPropuesta(page);
-    await expect(aviso(page)).toContainText('personas');
-    await aviso(page).getByRole('button', { name: /ok|aceptar/i }).click();
+    // Sin impacto: los campos están a la vista y el cierre queda deshabilitado, con su motivo.
+    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeEnabled();
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
     await expect(estadoDe(page)).toContainText('En proceso');
 
     await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
     await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12.5');
-    await tarjetaImpacto(page).getByRole('button', { name: 'Guardar' }).click();
-    await expect(dato(tarjetaImpacto(page), 'Personas afectadas')).toContainText('3');
-    await expect(dato(tarjetaImpacto(page), 'Horas al mes liberadas')).toContainText('12.5');
+    await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
+    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveValue('3');
+    await expect(tarjetaImpacto(page).getByLabel('Horas al mes liberadas')).toHaveValue('12.5');
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeEnabled();
 
     await cerrarPropuesta(page);
 
     await expect(estadoDe(page)).toContainText('Cerrada');
     await expect(tarjetaImpacto(page).getByText('Cerrada el')).toBeVisible();
-    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toHaveCount(0);
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
+    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeDisabled();
     await expect(eventoVisible(page, 'Impacto registrado')).toBeVisible();
     await expect(eventoVisible(page, 'Cerrada')).toBeVisible();
   });
@@ -48,11 +49,11 @@ test.describe('Impacto y cierre', () => {
 
     await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('0');
     await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('5');
-    await tarjetaImpacto(page).getByRole('button', { name: 'Guardar' }).click();
+    await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
 
     await expect(aviso(page)).toBeVisible();
     await aviso(page).getByRole('button', { name: /ok|aceptar/i }).click();
-    await expect(dato(tarjetaImpacto(page), 'Personas afectadas')).toContainText('—');
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();   // el impacto inválido no habilita el cierre
   });
 
   test('UI-CIE-03 · el impacto se puede corregir antes de cerrar y cada registro queda en la línea de tiempo', async ({ page, request, m }) => {
@@ -64,22 +65,40 @@ test.describe('Impacto y cierre', () => {
     for (const [personas, horas] of [['2', '8'], ['5', '20']]) {
       await tarjetaImpacto(page).getByLabel('Personas afectadas').fill(personas);
       await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill(horas);
-      await tarjetaImpacto(page).getByRole('button', { name: 'Guardar' }).click();
-      await expect(dato(tarjetaImpacto(page), 'Personas afectadas')).toContainText(personas);
+      await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
+      await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveValue(personas);
     }
 
-    await expect(dato(tarjetaImpacto(page), 'Horas al mes liberadas')).toContainText('20');
+    await expect(tarjetaImpacto(page).getByLabel('Horas al mes liberadas')).toHaveValue('20');
     await expect(page.locator('.linea li', { hasText: 'Impacto registrado' })).toHaveCount(2);
   });
 
-  test('UI-CIE-04 · antes de la decisión final no hay formulario de impacto ni botón de cerrar', async ({ page, request, m }) => {
+  test('UI-CIE-07 · al cerrar se guardan los valores escritos aunque no se haya pulsado «Guardar impacto»', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'eliminar' });
+    await conDecisionFinal(request, p);
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
+
+    await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('4');
+    await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('9');
+    await tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' }).click();
+    await expect(modal(page)).toContainText('4 persona(s) afectadas y 9 horas al mes liberadas');
+    await expect(modal(page)).toContainText('se registra antes de cerrar');
+    await confirmarModal(page, 'Cerrar propuesta');
+
+    await expect(estadoDe(page)).toContainText('Cerrada');
+    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveValue('4');
+    await expect(eventoVisible(page, 'Impacto registrado')).toBeVisible();
+  });
+
+  test('UI-CIE-04 · antes de la decisión final los campos de impacto y el botón de cerrar están deshabilitados', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'simplificar' });
     await (await comoApi(request, m.b1.documento)).decisionBrigada(p.id, 'eliminar');
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toHaveCount(0);
-    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveCount(0);
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
+    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeDisabled();
   });
 
   test('UI-CIE-05 · el líder no ve «Impacto y cierre»', async ({ page, request, m }) => {

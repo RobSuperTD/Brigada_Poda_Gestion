@@ -1,5 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import { abrirBacklog, aviso, comoApi, elegir, elegirPersona, entrarComo, esperarTabla, fila, filas, reiniciar, test } from './apoyo';
+import { abrirBacklog, aviso, comoApi, elegir, elegirPersona, entrarComo, esperarTabla, fila, filas, reiniciar, test, confirmarModal
+} from './apoyo';
 
 /** UI-BLQ · acciones sobre varias propuestas a la vez desde el backlog, y la decisión rápida por fila. */
 test.describe('Backlog: acciones en bloque', () => {
@@ -118,6 +119,7 @@ test.describe('Backlog: acciones en bloque', () => {
 
     await fila(page, p.id).getByRole('button', { name: 'Registrar la decisión de la brigada' }).click();
     await page.locator('.acciones-menu-item', { hasText: 'Eliminar' }).click();
+    await confirmarModal(page, 'Registrar');
 
     await expect(fila(page, p.id).locator('app-badge-estado').first()).toContainText('En revisión');
     await expect(fila(page, p.id)).toContainText('Sin responsable');                // decidir no asigna responsable
