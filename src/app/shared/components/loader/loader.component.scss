@@ -74,9 +74,11 @@
   }
 }
 
-// Con «reducir movimiento» sigue girando, más despacio: es la señal de que algo está cargando.
+// Con «reducir movimiento» (preferencia del sistema) la hoja global apaga todas las animaciones con `!important`. El loader es una
+// señal de que algo está cargando, no un adorno: sigue girando, más despacio, y por eso se repite el `!important` (esta regla es más específica).
 @media (prefers-reduced-motion: reduce) {
   .loader-aro {
-    animation-duration: 2.4s;
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
   }
 }
