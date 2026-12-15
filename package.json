@@ -1,5 +1,5 @@
 {
-  "name": "brigada-de-poda.frontend",
+  "name": "brigada-poda-gestion.frontend",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "e2e:preparar": "ng build --configuration e2e --output-path dist/e2e && dotnet build ../MS_Brigada_De_Poda/tests/MS_Brigada_De_Poda.E2EHost -v q",
+    "e2e:preparar": "ng build --configuration e2e --output-path dist/e2e && dotnet build ../MS_Brigada_Poda_Gestion/tests/MS_Brigada_Poda_Gestion.E2EHost -v q",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "e2e:ver": "playwright test -c e2e/playwright.config.ts --headed"
   },

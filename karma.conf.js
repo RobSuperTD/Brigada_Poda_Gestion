@@ -21,7 +21,7 @@ module.exports = function (config) {
       suppressAll: true
     },
     coverageReporter: {
-      dir: require('path').join(__dirname, './coverage/brigada-de-poda'),
+      dir: require('path').join(__dirname, './coverage/brigada-poda-gestion'),
       subdir: '.',
       reporters: [{ type: 'html' }, { type: 'text-summary' }]
     },

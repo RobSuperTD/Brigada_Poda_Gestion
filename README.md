@@ -139,7 +139,7 @@ Documentos de prueba del backend local: `1000000301` (colaborador), `1000000304`
 ```bash
 npm install
 npm start          # http://localhost:4200
-npm run build      # build de produccion en dist/Brigada_De_Poda
+npm run build      # build de produccion en dist/Brigada_Poda_Gestion
 npm test
 ```
 

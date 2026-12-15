@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "Brigada_De_Poda": {
+    "Brigada_Poda_Gestion": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -17,7 +17,7 @@
         "build": {
           "builder": "@angular-devkit/build-angular:application",
           "options": {
-            "outputPath": "dist/Brigada_De_Poda",
+            "outputPath": "dist/Brigada_Poda_Gestion",
             "index": "src/index.html",
             "browser": "src/main.ts",
             "polyfills": [
@@ -43,7 +43,8 @@
           },
           "configurations": {
             "production": {
-              "baseHref": "/Brigada_De_Poda/",
+              "baseHref": "/Brigada_Poda_Gestion/",
+              "deployUrl": "/Brigada_Poda_Gestion/",
               "fileReplacements": [
                 {
                   "replace": "src/app/environments/environment.ts",
@@ -96,10 +97,10 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "Brigada_De_Poda:build:production"
+              "buildTarget": "Brigada_Poda_Gestion:build:production"
             },
             "development": {
-              "buildTarget": "Brigada_De_Poda:build:development"
+              "buildTarget": "Brigada_Poda_Gestion:build:development"
             }
           },
           "defaultConfiguration": "development"

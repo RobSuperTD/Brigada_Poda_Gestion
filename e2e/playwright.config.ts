@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 /**
  * Pruebas e2e de interfaz: un navegador real recorre la aplicación completa con la configuración de desarrollo (frontend compilado + API
  * real + Snowflake, personas, jerarquía, miembros y Slack reales). Lo único simulado es el ingreso, por cédula; la base de gestión es una
- * temporal que el servidor `MS_Brigada_De_Poda.E2EHost` crea y borra. Ver `docs/pruebas_e2e_interfaz.md`.
+ * temporal que el servidor `MS_Brigada_Poda_Gestion.E2EHost` crea y borra. Ver `docs/pruebas_e2e_interfaz.md`.
  *
  *   npm run e2e:preparar   # compila el frontend (configuración «e2e») y el servidor de pruebas
  *   npm run e2e            # corre las pruebas (levanta el servidor solo)
@@ -17,7 +17,7 @@ import { resolve } from 'node:path';
 const puerto = process.env.E2E_PUERTO ?? '5199';
 const raiz = resolve(__dirname, '..');
 const front = resolve(raiz, 'dist/e2e/browser');
-const host = resolve(raiz, '../MS_Brigada_De_Poda/tests/MS_Brigada_De_Poda.E2EHost');
+const host = resolve(raiz, '../MS_Brigada_Poda_Gestion/tests/MS_Brigada_Poda_Gestion.E2EHost');
 
 const navegadores = [process.env.CHROME_BIN, '/usr/sbin/chromium', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'];
 const executablePath = navegadores.find(ruta => !!ruta && existsSync(ruta));
