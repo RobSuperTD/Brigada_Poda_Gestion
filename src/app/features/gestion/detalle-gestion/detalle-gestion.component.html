@@ -4,7 +4,7 @@
   </a>
 
   @if (cargando()) {
-    <app-loader />
+    <app-loader tamano="lg" texto="Cargando la propuesta…" [centrado]="true" />
   } @else if (error()) {
     <div class="alert alert-warning" role="alert">{{ error() }}</div>
   } @else {
@@ -17,7 +17,7 @@
       <div class="d-flex align-items-center gap-2">
         <app-badge-estado [valor]="d.estado" [label]="etiquetaEstado(d.estado)" />
         @if (d.confirmacionPendiente) { <span class="badge text-bg-warning">Pendiente de confirmación</span> }
-        @if (guardando()) { <app-loader variante="inline" /> }
+        @if (guardando()) { <app-loader tamano="sm" texto="Guardando…" /> }
       </div>
     </div>
 
@@ -76,8 +76,8 @@
                 </div>
                 @if (s.estado === 'programado' && esBrigada()) {
                   <div class="btn-group btn-group-sm">
-                    <button type="button" class="btn btn-outline-success" (click)="cerrarSeguimiento(s, 'realizado')">Realizado</button>
-                    <button type="button" class="btn btn-outline-secondary" (click)="cerrarSeguimiento(s, 'cancelado')">Cancelar</button>
+                    <button type="button" class="btn btn-outline-success" [disabled]="guardando()" (click)="cerrarSeguimiento(s, 'realizado')">@if (accion() === 'seguimiento-' + s.id && guardando()) { <app-loader tamano="xs" class="me-1" /> }Realizado</button>
+                    <button type="button" class="btn btn-outline-secondary" [disabled]="guardando()" (click)="cerrarSeguimiento(s, 'cancelado')">Cancelar</button>
                   </div>
                 }
               </div>
@@ -102,7 +102,7 @@
                                         (seleccionada)="segResponsable = $event.documento" (limpiada)="segResponsable = ''" />
                 </div>
                 <div class="col-12 col-md-2">
-                  <button type="button" class="btn btn-sm btn-primary w-100" [disabled]="guardando()" (click)="programarSeguimiento()">Programar</button>
+                  <button type="button" class="btn btn-sm btn-primary w-100" [disabled]="guardando()" (click)="programarSeguimiento()">@if (accion() === 'seguimiento' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Programar</button>
                 </div>
                 <div class="col-12">
                   <label class="form-label small mb-1" for="seg-desc">Descripción (opcional)</label>
@@ -121,7 +121,7 @@
               <div class="input-group input-group-sm mb-3">
                 <input class="form-control" placeholder="Agregar un comentario interno de la brigada…" aria-label="Comentario interno"
                        maxlength="4000" [(ngModel)]="comentario" (keydown.enter)="comentar()">
-                <button type="button" class="btn btn-outline-primary" [disabled]="guardando() || !comentario.trim()" (click)="comentar()">Comentar</button>
+                <button type="button" class="btn btn-outline-primary" [disabled]="guardando() || !comentario.trim()" (click)="comentar()">@if (accion() === 'comentar' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Comentar</button>
               </div>
             }
             <ol class="linea">
@@ -164,7 +164,7 @@
                   <option value="">Elegir…</option>
                   @for (c of caminos; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
                 </select>
-                <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionBrigada" (click)="registrarDecisionBrigada()">Registrar</button>
+                <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionBrigada" (click)="registrarDecisionBrigada()">@if (accion() === 'decisionBrigada' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Registrar</button>
               </div>
             }
 
@@ -178,7 +178,7 @@
                     <option value="">Confirmar como…</option>
                     @for (c of confirmaciones; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
                   </select>
-                  <button type="button" class="btn btn-primary" [disabled]="guardando() || !confirmacion" (click)="confirmar()">Confirmar</button>
+                  <button type="button" class="btn btn-primary" [disabled]="guardando() || !confirmacion" (click)="confirmar()">@if (accion() === 'confirmar' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Confirmar</button>
                 </div>
               } @else if (esBrigada()) {
                 <p class="small text-muted">Usted pidió la aclaración: la confirmación la hace otro miembro.</p>
@@ -192,7 +192,7 @@
                   <option value="">Elegir…</option>
                   @for (c of caminos; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
                 </select>
-                <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionLider" (click)="registrarDecisionLider()">Registrar</button>
+                <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionLider" (click)="registrarDecisionLider()">@if (accion() === 'decisionLider' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Registrar</button>
               </div>
             }
           </div>
@@ -217,14 +217,14 @@
                     <label class="form-label small mb-1" for="imp-horas">Horas al mes liberadas</label>
                     <input id="imp-horas" type="number" min="0.1" step="0.1" class="form-control form-control-sm" [(ngModel)]="horasImpacto">
                   </div>
-                  <div class="col-4"><button type="button" class="btn btn-sm btn-outline-primary w-100" [disabled]="guardando()" (click)="guardarImpacto()">Guardar</button></div>
+                  <div class="col-4"><button type="button" class="btn btn-sm btn-outline-primary w-100" [disabled]="guardando()" (click)="guardarImpacto()">@if (accion() === 'impacto' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Guardar</button></div>
                 </div>
                 <button type="button" class="btn btn-sm btn-primary mt-2" [disabled]="guardando()" (click)="cerrar()">
-                  <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Cerrar propuesta
+                  @if (accion() === 'cerrar' && guardando()) { <app-loader tamano="xs" class="me-1" /> } @else { <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> }Cerrar propuesta
                 </button>
                 <p class="form-text mb-0">Para cerrar hacen falta las personas afectadas y las horas al mes liberadas.</p>
               } @else if (d.estado === 'en_proceso') {
-                <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="cerrar()">Cerrar propuesta</button>
+                <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="cerrar()">@if (accion() === 'cerrar' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Cerrar propuesta</button>
               }
             </div>
           </div>
@@ -283,7 +283,7 @@
                     <option [ngValue]="p.id">{{ p.nombre }} · {{ p.tipoEtiqueta }}@if (p.nombreLider) { · líder {{ p.nombreLider }} }</option>
                   }
                 </select>
-                <button type="button" class="btn btn-outline-primary" [disabled]="guardando() || !proyectoCambio()" (click)="guardarProyecto()">Guardar</button>
+                <button type="button" class="btn btn-outline-primary" [disabled]="guardando() || !proyectoCambio()" (click)="guardarProyecto()">@if (accion() === 'proyecto' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Guardar</button>
               </div>
               <p class="form-text mb-0">
                 Una propuesta tiene un solo proyecto: al elegir otro se reemplaza el actual. Un proyecto organizacional con

@@ -73,7 +73,7 @@ export async function abrirMisDecisiones(page: Page): Promise<void> {
 }
 
 export async function esperarTabla(page: Page): Promise<void> {
-  await expect(page.locator('.placeholder')).toHaveCount(0, { timeout: 30_000 });   // las fuentes reales pueden tardar
+  await expect(page.locator('app-loader')).toHaveCount(0, { timeout: 30_000 });   // las fuentes reales pueden tardar
 }
 
 /** Las filas de propuestas de la tabla (sin las de grupo ni la de «vacío»). */

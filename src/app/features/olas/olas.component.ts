@@ -11,6 +11,7 @@ import { extraerErrorApi, valorDetalle } from '../../core/utils/error-api.util';
 import { BadgeValorComponent } from '../../shared/components/badge-valor/badge-valor.component';
 import { EstadoVacioComponent } from '../../shared/components/estado-vacio/estado-vacio.component';
 import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
+import { LoaderComponent } from '../../shared/components/loader/loader.component';
 
 /**
  * Gestión de Olas del Comité (US-OL-01..03): listado, editor con población foco y
@@ -18,7 +19,7 @@ import { TarjetaEstadisticaComponent } from '../../shared/components/tarjeta-est
  */
 @Component({
   selector: 'app-olas',
-  imports: [FormsModule, DatePipe, BadgeValorComponent, EstadoVacioComponent, TarjetaEstadisticaComponent],
+  imports: [LoaderComponent, FormsModule, DatePipe, BadgeValorComponent, EstadoVacioComponent, TarjetaEstadisticaComponent],
   templateUrl: './olas.component.html',
   styleUrl: './olas.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

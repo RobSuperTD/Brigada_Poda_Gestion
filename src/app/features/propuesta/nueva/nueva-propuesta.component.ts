@@ -9,12 +9,13 @@ import { CatalogoItem } from '../../../core/models/catalogo.model';
 import { CrearPropuestaPayload } from '../../../core/models/propuesta.model';
 import { CatalogoService } from '../../../core/services/catalogo.service';
 import { PropuestaService } from '../../../core/services/propuesta.service';
+import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 
 type PasoFormulario = 1 | 2 | 3 | 4;
 
 @Component({
   selector: 'app-nueva-propuesta',
-  imports: [ReactiveFormsModule, DecimalPipe],
+  imports: [LoaderComponent, ReactiveFormsModule, DecimalPipe],
   templateUrl: './nueva-propuesta.component.html',
   styleUrl: './nueva-propuesta.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

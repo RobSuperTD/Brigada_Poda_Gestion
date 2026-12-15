@@ -719,32 +719,16 @@ h6 {
 /* ==========================================================================
    Utilidades propias
    ========================================================================== */
-.spinner {
-  display: inline-block;
-  width: 2rem;
-  height: 2rem;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--primary-600);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+/* El loader es único (componente `app-loader`: solo cambia el tamaño). En un botón toma el color de su texto. */
+.btn app-loader,
+.btn-continue app-loader {
+  --loader-color: currentColor;
 }
 
-.spinner-sm {
-  width: 1rem;
-  height: 1rem;
-  border-width: 2px;
-}
-
-.spinner-lg {
-  width: 3rem;
-  height: 3rem;
-  border-width: 4px;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+/* Fila de una tabla mientras carga: sin borde ni hover, solo el loader centrado. */
+tr.fila-cargando > td {
+  border-bottom: 0;
+  background: transparent;
 }
 
 .texto-helper {

@@ -89,6 +89,7 @@ export class MisDecisionesComponent extends TablaGestionBase implements OnInit {
     }).then(resultado => {
       if (!resultado.isConfirmed) return;
 
+      this.cargando.set(true);
       this.gestion.decisionLider(fila.id, camino).subscribe({
         next: () => this.cargar(),
         error: err => {

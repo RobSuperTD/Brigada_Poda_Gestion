@@ -10,12 +10,13 @@ import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../environments/environment';
 import { TokenModalComponent } from './modal/token-modal/token-modal.component';
 import { VerificacionModalComponent } from './modal/verificacion-modal/verificacion-modal.component';
+import { LoaderComponent } from '../../shared/components/loader/loader.component';
 
 type LoginStep = 1 | 2 | 3;
 
 @Component({
   selector: 'app-login',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, VerificacionModalComponent, TokenModalComponent],
+  imports: [LoaderComponent, CommonModule, ReactiveFormsModule, RouterLink, VerificacionModalComponent, TokenModalComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })

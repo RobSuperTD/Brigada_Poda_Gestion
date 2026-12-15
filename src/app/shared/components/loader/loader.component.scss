@@ -1,24 +1,57 @@
-.loader {
+// Un solo loader: un aro con una cola que se desvanece y gira. Solo cambia el tamaño.
+:host {
+  --loader-tamano: 2rem;
+  --loader-grosor: 3px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  vertical-align: middle;
+  color: var(--loader-color, var(--primary-600));
+}
+
+:host(.loader-xs) { --loader-tamano: 0.9rem; --loader-grosor: 2px; gap: 0.4rem; }
+:host(.loader-sm) { --loader-tamano: 1.25rem; --loader-grosor: 2px; }
+:host(.loader-md) { --loader-tamano: 2rem; --loader-grosor: 3px; }
+:host(.loader-lg) { --loader-tamano: 3rem; --loader-grosor: 4px; gap: 0.75rem; }
+
+.loader-aro {
+  flex: none;
+  width: var(--loader-tamano);
+  height: var(--loader-tamano);
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0%, currentColor 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--loader-grosor)), #000 calc(100% - var(--loader-grosor) + 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--loader-grosor)), #000 calc(100% - var(--loader-grosor) + 1px));
+  animation: loader-giro 0.8s linear infinite;
+}
+
+.loader-texto {
+  font-size: 0.85em;
+  color: var(--text-muted, currentColor);
+}
+
+// Un bloque propio, centrado y con aire (carga de una tarjeta, una tabla o una página).
+:host(.loader-centrado) {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 1rem;
-  color: var(--text-muted);
+  width: 100%;
+  padding: 1.5rem 1rem;
 }
 
-.loader-spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--primary-600);
-  border-radius: 50%;
-  animation: loader-giro 0.9s linear infinite;
-}
-
-.loader-texto {
-  font-size: 0.78rem;
+// Sobre un contenedor con `position: relative`: atenúa el contenido mientras carga.
+:host(.loader-superpuesto) {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg-primary, #fff) 78%, transparent);
+  backdrop-filter: blur(1px);
 }
 
 @keyframes loader-giro {
@@ -27,30 +60,9 @@
   }
 }
 
-// Tabla: se superpone al cuerpo de la tabla sin alterar el layout.
-.loader.tabla {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  background: color-mix(in srgb, var(--bg-primary) 78%, transparent);
-  backdrop-filter: blur(1px);
-  padding: 0;
-}
-
-// Inline: se alinea a la izquierda junto a un control.
-.loader.inline {
-  flex-direction: row;
-  padding: 0;
-}
-
-.loader.inline .loader-spinner {
-  width: 14px;
-  height: 14px;
-  border-width: 2px;
-}
-
+// Con «reducir movimiento» sigue girando, más despacio: es la señal de que algo está cargando.
 @media (prefers-reduced-motion: reduce) {
-  .loader-spinner {
+  .loader-aro {
     animation-duration: 2.4s;
   }
 }

@@ -45,7 +45,7 @@
       </button>
       <button type="submit" class="btn-continue" [disabled]="cargando">
         @if (cargando) {
-          <span class="spinner" aria-hidden="true"></span> Enviando…
+          <app-loader tamano="xs" /> Enviando…
         } @else {
           Enviar codigo
         }

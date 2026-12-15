@@ -16,7 +16,7 @@
     <div class="resumen-acciones d-flex flex-wrap align-items-center gap-2">
       <button type="button" class="btn btn-sm btn-outline-secondary" (click)="exportar()" [disabled]="exportando()">
         @if (exportando()) {
-          <app-loader variante="boton" />
+          <app-loader tamano="xs" class="me-1" />
           Exportando
         } @else {
           <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
@@ -250,9 +250,7 @@
         </thead>
         <tbody>
           @if (cargando()) {
-            @for (i of [1, 2, 3, 4, 5]; track i) {
-              <tr><td colspan="13"><div class="placeholder col-12"></div></td></tr>
-            }
+            <tr class="fila-cargando"><td colspan="13"><app-loader tamano="lg" texto="Cargando propuestas…" [centrado]="true" /></td></tr>
           } @else {
             @if (grupos().length > 0) {
               @for (grupo of grupos(); track grupo.clave) {
@@ -379,9 +377,6 @@
         </ng-template>
       </table>
 
-      @if (cargando()) {
-        <app-loader variante="tabla" texto="Cargando propuestas…" />
-      }
     </div>
 
 

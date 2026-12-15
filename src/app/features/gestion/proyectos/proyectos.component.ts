@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable, finalize } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import { PersonaActiva, Proyecto, TipoProyecto } from '../../../core/models/gestion.model';
@@ -32,6 +33,10 @@ export class ProyectosComponent implements OnInit {
   private readonly api = inject(ProyectoService);
 
   protected readonly cargando = signal(true);
+
+  /** Hay un guardado o una baja en curso (crear, renombrar o inactivar): se ve el loader y no se repite la acción. */
+  protected readonly guardando = signal(false);
+  protected readonly ocupado = computed(() => this.cargando() || this.guardando());
   protected readonly tipos = signal<TipoProyecto[]>([]);
   protected readonly proyectos = signal<Proyecto[]>([]);
   protected readonly incluirInactivos = signal(false);
@@ -112,29 +117,23 @@ export class ProyectosComponent implements OnInit {
 
     const nombre = this.tipoNombre.trim();
     if (modal.editando) {
-      this.api.renombrarTipo(modal.editando.id, nombre).subscribe({
-        next: () => {
-          this.cerrarModalTipo();
-          this.recargar();
-        },
-        error: err => this.fallo('No se pudo renombrar el tipo', err)
+      this.ejecutar(this.api.renombrarTipo(modal.editando.id, nombre), 'No se pudo renombrar el tipo', () => {
+        this.cerrarModalTipo();
+        this.recargar();
       });
       return;
     }
 
-    this.api.crearTipo(nombre).subscribe({
-      next: creado => {
-        this.cerrarModalTipo();
-        this.tipoElegido.set(creado.id);
-        this.recargar();
-      },
-      error: err => this.fallo('No se pudo crear el tipo', err)
+    this.ejecutar(this.api.crearTipo(nombre), 'No se pudo crear el tipo', creado => {
+      this.cerrarModalTipo();
+      this.tipoElegido.set(creado.id);
+      this.recargar();
     });
   }
 
   protected inactivarTipo(tipo: TipoProyecto): void {
     this.confirmarInactivar(`¿Inactivar el tipo «${tipo.label}»?`, () =>
-      this.api.inactivarTipo(tipo.id).subscribe({ next: () => this.recargar(), error: err => this.fallo('No se pudo inactivar', err) })
+      this.ejecutar(this.api.inactivarTipo(tipo.id), 'No se pudo inactivar', () => this.recargar())
     );
   }
 
@@ -168,21 +167,29 @@ export class ProyectosComponent implements OnInit {
 
     const payload = { nombre: this.nombre.trim(), idTipoProyecto: this.idTipo, documentoLider: this.lider.documento };
     const peticion = modal.editando ? this.api.actualizar(modal.editando.id, payload) : this.api.crear(payload);
-    peticion.subscribe({
-      next: () => {
-        this.tipoElegido.set(this.idTipo);
-        this.cerrarModalProyecto();
-        this.recargar();
-      },
-      error: err => this.fallo('No se pudo guardar el proyecto', err)
+    this.ejecutar(peticion, 'No se pudo guardar el proyecto', () => {
+      this.tipoElegido.set(this.idTipo);
+      this.cerrarModalProyecto();
+      this.recargar();
     });
   }
 
   protected inactivar(proyecto: Proyecto): void {
     this.confirmarInactivar(
       `¿Inactivar el proyecto «${proyecto.nombre}»? Seguirá asociado a la propuesta que ya lo tiene.`,
-      () => this.api.inactivar(proyecto.id).subscribe({ next: () => this.recargar(), error: err => this.fallo('No se pudo inactivar', err) })
+      () => this.ejecutar(this.api.inactivar(proyecto.id), 'No se pudo inactivar', () => this.recargar())
     );
+  }
+
+  /** Corre una escritura mostrando el loader y sin permitir repetirla mientras dura. */
+  private ejecutar<T>(peticion: Observable<T>, tituloError: string, alExito: (resultado: T) => void): void {
+    if (this.guardando()) return;
+
+    this.guardando.set(true);
+    peticion.pipe(finalize(() => this.guardando.set(false))).subscribe({
+      next: alExito,
+      error: err => this.fallo(tituloError, err)
+    });
   }
 
   private confirmarInactivar(texto: string, accion: () => void): void {

@@ -4,12 +4,13 @@ import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import Swal from 'sweetalert2';
 
 import { AuthService } from '../../../../core/services/auth.service';
+import { LoaderComponent } from '../../../../shared/components/loader/loader.component';
 
 type VerificationOption = 'email' | 'emailCorporativo' | 'celular';
 
 @Component({
   selector: 'app-verificacion-modal',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [LoaderComponent, CommonModule, ReactiveFormsModule],
   templateUrl: './verificacion-modal.component.html',
   styleUrl: './verificacion-modal.component.scss'
 })

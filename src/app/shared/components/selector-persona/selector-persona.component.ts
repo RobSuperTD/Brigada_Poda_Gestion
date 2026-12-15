@@ -19,6 +19,7 @@ import { PersonaActiva } from '../../../core/models/gestion.model';
 export type OpcionPersona = Omit<PersonaActiva, 'tieneCorreo'> & { tieneCorreo?: boolean };
 import { PanelFlotanteService } from '../../../core/services/panel-flotante.service';
 import { PersonaService } from '../../../core/services/persona.service';
+import { LoaderComponent } from '../loader/loader.component';
 
 /**
  * Selector de personas con búsqueda. Muestra nombre y cargo de cada persona y avisa cuando no tiene correo: sin correo
@@ -32,7 +33,7 @@ import { PersonaService } from '../../../core/services/persona.service';
  */
 @Component({
   selector: 'app-selector-persona',
-  imports: [FormsModule],
+  imports: [FormsModule, LoaderComponent],
   template: `
     <input #campo type="search" class="form-control form-control-sm" autocomplete="off" [attr.id]="idCampo()"
            [placeholder]="placeholder()" [attr.aria-label]="placeholder()" [attr.aria-expanded]="abierto()"
@@ -55,7 +56,9 @@ import { PersonaService } from '../../../core/services/persona.service';
             </div>
           </li>
         } @empty {
-          <li class="list-group-item small text-muted">{{ cargando() ? 'Buscando…' : 'Sin coincidencias' }}</li>
+          <li class="list-group-item small text-muted">
+            @if (cargando()) { <app-loader tamano="xs" texto="Buscando…" /> } @else { Sin coincidencias }
+          </li>
         }
       </ul>
     </ng-template>

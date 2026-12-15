@@ -5,6 +5,7 @@ import { forkJoin } from 'rxjs';
 
 import { FuncionalidadesService } from '../../core/services/funcionalidades.service';
 import { PerfilService } from '../../core/services/perfil.service';
+import { LoaderComponent } from '../../shared/components/loader/loader.component';
 
 /**
  * Redirige a la pagina inicial segun el rol del usuario y las funcionalidades:
@@ -14,7 +15,8 @@ import { PerfilService } from '../../core/services/perfil.service';
  */
 @Component({
   selector: 'app-redirect',
-  template: '',
+  template: '<app-loader tamano="lg" texto="Cargando…" [centrado]="true" />',
+  imports: [LoaderComponent],
   standalone: true
 })
 export class RedirectComponent implements OnInit {

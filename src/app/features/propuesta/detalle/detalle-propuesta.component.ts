@@ -9,10 +9,12 @@ import { BadgeValorComponent } from '../../../shared/components/badge-valor/badg
 import { LineaTiempoComponent } from '../../../shared/components/linea-tiempo/linea-tiempo.component';
 import { OlaChipComponent } from '../../../shared/components/ola-chip/ola-chip.component';
 import { PanelClasificacionComponent } from '../../../shared/components/panel-clasificacion/panel-clasificacion.component';
+import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 
 @Component({
   selector: 'app-detalle-propuesta',
   imports: [
+    LoaderComponent,
     RouterLink,
     DatePipe,
     DecimalPipe,

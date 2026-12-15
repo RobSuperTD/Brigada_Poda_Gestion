@@ -161,6 +161,7 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
 
   protected decidir(fila: PropuestaGestion, camino: string): void {
     this.paneles.cerrar();
+    this.cargando.set(true);
     this.gestion.decisionBrigada(fila.id, camino).subscribe({
       next: () => this.cargar(),
       error: err => {

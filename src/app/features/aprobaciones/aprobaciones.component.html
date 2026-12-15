@@ -161,9 +161,7 @@
         </thead>
         <tbody>
           @if (cargando()) {
-            @for (i of [1, 2, 3, 4]; track i) {
-              <tr><td colspan="10"><div class="placeholder col-12"></div></td></tr>
-            }
+            <tr class="fila-cargando"><td colspan="10"><app-loader tamano="lg" texto="Cargando propuestas…" [centrado]="true" /></td></tr>
           } @else {
             @if (grupos().length > 0) {
               @for (grupo of grupos(); track grupo.clave) {
@@ -272,9 +270,6 @@
         </ng-template>
       </table>
 
-      @if (cargando()) {
-        <app-loader variante="tabla" texto="Cargando propuestas…" />
-      }
     </div>
 
     @if (total() > 0) {
@@ -345,7 +340,7 @@
             (click)="decidir(propuesta, 'aprobada')"
             [disabled]="decidiendo()">
             @if (decidiendo()) {
-              <app-loader variante="boton" />
+              <app-loader tamano="xs" class="me-1" />
             }
             Aprobar
           </button>

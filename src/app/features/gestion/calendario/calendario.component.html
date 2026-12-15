@@ -22,7 +22,7 @@
     </div>
 
     <div class="card-body position-relative">
-      @if (cargando()) { <app-loader variante="tabla" /> }
+      @if (ocupado()) { <app-loader tamano="lg" [texto]="guardando() ? 'Guardando…' : 'Cargando seguimientos…'" [superpuesto]="true" /> }
 
       @if (vista() !== 'lista') {
         <div class="rejilla" role="grid" aria-label="Calendario de seguimientos">
@@ -88,7 +88,7 @@
                                     (seleccionada)="segResponsable = $event.documento" (limpiada)="segResponsable = ''" />
             </div>
           }
-          <div class="col-12 col-md-2"><button type="button" class="btn btn-sm btn-primary w-100" (click)="programar()">Programar</button></div>
+          <div class="col-12 col-md-2"><button type="button" class="btn btn-sm btn-primary w-100" [disabled]="guardando()" (click)="programar()">@if (guardando()) { <app-loader tamano="xs" class="me-1" /> }Programar</button></div>
           <div class="col-12">
             <label class="form-label small mb-1" for="cal-desc">Descripción (opcional)</label>
             <input id="cal-desc" class="form-control form-control-sm" maxlength="4000" [(ngModel)]="segDescripcion">

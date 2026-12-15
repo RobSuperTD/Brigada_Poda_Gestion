@@ -6,10 +6,11 @@ import Swal from 'sweetalert2';
 
 import { AuthService } from '../../../../core/services/auth.service';
 import { environment } from '../../../../environments/environment';
+import { LoaderComponent } from '../../../../shared/components/loader/loader.component';
 
 @Component({
   selector: 'app-token-modal',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [LoaderComponent, CommonModule, ReactiveFormsModule],
   templateUrl: './token-modal.component.html',
   styleUrl: './token-modal.component.scss'
 })

@@ -35,7 +35,7 @@
       </button>
       <button type="submit" class="btn-continue" [disabled]="formulario.invalid || cargando || bloqueado">
         @if (cargando) {
-          <span class="spinner" aria-hidden="true"></span> Verificando…
+          <app-loader tamano="xs" /> Verificando…
         } @else {
           Confirmar
         }

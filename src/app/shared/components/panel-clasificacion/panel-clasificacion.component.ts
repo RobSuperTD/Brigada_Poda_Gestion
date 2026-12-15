@@ -8,6 +8,7 @@ import { ClasificarPropuestaPayload, GrupoDuplicado, Propuesta } from '../../../
 import { CatalogoService } from '../../../core/services/catalogo.service';
 import { PropuestaService } from '../../../core/services/propuesta.service';
 import { extraerErrorApi } from '../../../core/utils/error-api.util';
+import { LoaderComponent } from '../loader/loader.component';
 
 /**
  * Panel de clasificación del Comité (US-CM-02): proceso, tipo de proceso, camino decidido,
@@ -16,7 +17,7 @@ import { extraerErrorApi } from '../../../core/utils/error-api.util';
  */
 @Component({
   selector: 'app-panel-clasificacion',
-  imports: [FormsModule],
+  imports: [LoaderComponent, FormsModule],
   templateUrl: './panel-clasificacion.component.html',
   styleUrl: './panel-clasificacion.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

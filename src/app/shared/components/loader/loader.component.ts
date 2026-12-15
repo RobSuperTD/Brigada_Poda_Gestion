@@ -1,38 +1,49 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+/** Tamaños del loader: es lo único que cambia entre un uso y otro. */
+export type TamanoLoader = 'xs' | 'sm' | 'md' | 'lg';
+
 /**
- * Loader estándar de la aplicación. Se usa en todas las operaciones asíncronas
- * (carga de listados, guardado, exportación) y se adapta al tamaño del contenedor
- * donde se instala.
+ * Loader único de la aplicación: un aro que gira. Se usa en **toda** operación asíncrona (cargar una lista o una
+ * tarjeta, guardar, enviar, validar) y solo varía el tamaño:
  *
- * Variantes:
- * - `bloque`: ocupa todo el contenedor (carga de página o de una tarjeta).
- * - `tabla`: se pinta sobre el cuerpo de una tabla.
- * - `inline`: se muestra junto a un control (botón, chip).
- * - `boton`: spinner dentro de un botón.
+ * - `xs`: dentro de un botón o junto a un texto.
+ * - `sm`: junto a un control o en un encabezado.
+ * - `md`: en una tarjeta o un bloque pequeño (por defecto).
+ * - `lg`: carga de una página o de una tabla.
+ *
+ * El texto es opcional. Para ubicarlo: `centrado` lo centra en su bloque con aire alrededor y `superpuesto` lo pone sobre un contenedor
+ * con `position: relative`, atenuando lo que haya debajo. En un botón hereda el color del texto del botón.
  */
 @Component({
   selector: 'app-loader',
   template: `
-    @if (variante() === 'boton') {
-      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+    <span class="loader-aro" aria-hidden="true"></span>
+    @if (texto()) {
+      <span class="loader-texto">{{ texto() }}</span>
     } @else {
-      <div class="loader {{ variante() }}" role="status" [attr.aria-busy]="true">
-        <span class="loader-spinner" aria-hidden="true"></span>
-        @if (texto()) {
-          <span class="loader-texto">{{ texto() }}</span>
-        }
-        <span class="visually-hidden">Cargando</span>
-      </div>
+      <span class="visually-hidden">Cargando</span>
     }
   `,
   styleUrl: './loader.component.scss',
+  host: {
+    role: 'status',
+    'aria-live': 'polite',
+    '[class]': '"loader-" + tamano()',
+    '[class.loader-centrado]': 'centrado()',
+    '[class.loader-superpuesto]': 'superpuesto()'
+  },
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LoaderComponent {
-  /** Variante del loader. */
-  readonly variante = input<'bloque' | 'tabla' | 'inline' | 'boton'>('bloque');
+  readonly tamano = input<TamanoLoader>('md');
 
-  /** Texto visible bajo el spinner (opcional). */
+  /** Texto visible junto al aro (opcional). */
   readonly texto = input<string>('');
+
+  /** Lo centra en su bloque, con aire alrededor. */
+  readonly centrado = input<boolean>(false);
+
+  /** Lo superpone al contenedor (que debe tener `position: relative`), atenuando el contenido. */
+  readonly superpuesto = input<boolean>(false);
 }

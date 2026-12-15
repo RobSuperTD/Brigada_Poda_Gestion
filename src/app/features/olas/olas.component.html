@@ -37,9 +37,7 @@
         </thead>
         <tbody>
           @if (cargando()) {
-            @for (i of [1, 2, 3]; track i) {
-              <tr><td colspan="6"><div class="placeholder col-12"></div></td></tr>
-            }
+            <tr class="fila-cargando"><td colspan="6"><app-loader tamano="lg" texto="Cargando olas…" [centrado]="true" /></td></tr>
           } @else {
             @for (ola of olas(); track ola.idOla) {
               <tr [class.ola-activa]="ola.estado === 'activa'">
@@ -220,7 +218,7 @@
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarEditor()">Cancelar</button>
           <button type="button" class="btn btn-sm btn-primary" (click)="guardar()" [disabled]="guardando()">
             @if (guardando()) {
-              <span class="spinner-border spinner-border-sm me-1"></span>
+              <app-loader tamano="xs" class="me-1" />
             }
             {{ editando() ? 'Guardar cambios' : 'Crear ola' }}
           </button>

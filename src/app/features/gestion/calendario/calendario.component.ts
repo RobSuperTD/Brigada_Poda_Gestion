@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import { MiembroBrigada, Proyecto, Seguimiento } from '../../../core/models/gestion.model';
@@ -57,6 +58,10 @@ export class CalendarioComponent implements OnInit {
   protected readonly vista = signal<Vista>('mes');
   protected readonly ancla = signal(new Date());
   protected readonly cargando = signal(true);
+
+  /** Hay un cambio de estado o una programación en curso: se ve el loader y no se repite la acción. */
+  protected readonly guardando = signal(false);
+  protected readonly ocupado = computed(() => this.cargando() || this.guardando());
   protected readonly items = signal<Seguimiento[]>([]);
   protected readonly proyectos = signal<Proyecto[]>([]);
   protected readonly miembros = signal<MiembroBrigada[]>([]);
@@ -200,7 +205,8 @@ export class CalendarioComponent implements OnInit {
   }
 
   private cambiarEstado(seguimiento: Seguimiento, estado: 'realizado' | 'cancelado'): void {
-    this.api.cambiarEstado(seguimiento.id, estado).subscribe({
+    this.guardando.set(true);
+    this.api.cambiarEstado(seguimiento.id, estado).pipe(finalize(() => this.guardando.set(false))).subscribe({
       next: () => this.cargar(),
       error: err => void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje })
     });
@@ -212,13 +218,16 @@ export class CalendarioComponent implements OnInit {
       return;
     }
 
+    if (this.guardando()) return;
+
+    this.guardando.set(true);
     this.api.crear({
       idProyecto: this.segProyecto,
       titulo: this.segTitulo.trim(),
       descripcion: this.segDescripcion.trim() || null,
       fechaProgramada: new Date(this.segFecha).toISOString(),
       documentoResponsable: this.segResponsable || null
-    }).subscribe({
+    }).pipe(finalize(() => this.guardando.set(false))).subscribe({
       next: () => {
         this.segProyecto = null;
         this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';

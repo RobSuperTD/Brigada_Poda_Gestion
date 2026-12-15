@@ -33,7 +33,9 @@
               </span>
             </li>
           } @empty {
-            <li class="list-group-item text-muted small">Todavía no hay tipos de proyecto.</li>
+            <li class="list-group-item text-muted small">
+              @if (cargando()) { <app-loader tamano="sm" texto="Cargando tipos…" /> } @else { Todavía no hay tipos de proyecto. }
+            </li>
           }
         </ul>
         <div class="card-footer text-center">
@@ -63,7 +65,7 @@
           </div>
         </div>
         <div class="table-responsive position-relative">
-          @if (cargando()) { <app-loader variante="tabla" /> }
+          @if (ocupado()) { <app-loader tamano="lg" [texto]="guardando() ? 'Guardando…' : 'Cargando proyectos…'" [superpuesto]="true" /> }
           <table class="table table-hover align-middle mb-0">
             <caption class="visually-hidden">Proyectos del tipo elegido</caption>
             <thead class="table-light">
@@ -122,8 +124,9 @@
                  [(ngModel)]="tipoNombre" (keydown.enter)="guardarTipo()">
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarModalTipo()">Cancelar</button>
-          <button type="button" class="btn btn-sm btn-primary" [disabled]="!tipoNombre.trim()" (click)="guardarTipo()">
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cerrarModalTipo()">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="!tipoNombre.trim() || guardando()" (click)="guardarTipo()">
+            @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }
             {{ modal.editando ? 'Guardar' : 'Crear tipo' }}
           </button>
         </div>
@@ -166,8 +169,9 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarModalProyecto()">Cancelar</button>
-          <button type="button" class="btn btn-sm btn-primary" (click)="guardarProyecto()">
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cerrarModalProyecto()">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="guardarProyecto()">
+            @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }
             {{ modal.editando ? 'Guardar cambios' : 'Crear proyecto' }}
           </button>
         </div>

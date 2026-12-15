@@ -1,11 +1,6 @@
 <section class="detalle">
   @if (cargando()) {
-    <div class="card placeholder-glow">
-      <div class="card-body">
-        <div class="placeholder col-7 mb-3"></div>
-        <div class="placeholder col-12"></div>
-      </div>
-    </div>
+    <app-loader tamano="lg" texto="Cargando la propuesta…" [centrado]="true" />
   } @else if (error()) {
     <div class="alert alert-warning">{{ error() }}</div>
     <a routerLink="/propuesta/mias" class="btn btn-outline-secondary">Volver a mis propuestas</a>

@@ -74,6 +74,9 @@ export class DetalleGestionComponent implements OnInit {
 
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
+
+  /** Cuál acción está en curso (para mostrar el loader en su botón y no en los demás). */
+  protected readonly accion = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly detalle = signal<PropuestaDetalleGestion | null>(null);
   protected readonly eventos = signal<EventoGestion[]>([]);
@@ -188,7 +191,8 @@ export class DetalleGestionComponent implements OnInit {
   }
 
   /** Ejecuta una operación y refresca la vista con el detalle que devuelve el backend. */
-  private ejecutar(operacion: Observable<PropuestaDetalleGestion>, alTerminar?: () => void): void {
+  private ejecutar(accion: string, operacion: Observable<PropuestaDetalleGestion>, alTerminar?: () => void): void {
+    this.accion.set(accion);
     this.guardando.set(true);
     operacion.subscribe({
       next: detalle => {
@@ -209,17 +213,17 @@ export class DetalleGestionComponent implements OnInit {
 
   protected registrarDecisionBrigada(): void {
     if (!this.decisionBrigada) return;
-    this.ejecutar(this.gestion.decisionBrigada(this.id, this.decisionBrigada), () => (this.decisionBrigada = ''));
+    this.ejecutar('decisionBrigada', this.gestion.decisionBrigada(this.id, this.decisionBrigada), () => (this.decisionBrigada = ''));
   }
 
   protected registrarDecisionLider(): void {
     if (!this.decisionLider) return;
-    this.ejecutar(this.gestion.decisionLider(this.id, this.decisionLider), () => (this.decisionLider = ''));
+    this.ejecutar('decisionLider', this.gestion.decisionLider(this.id, this.decisionLider), () => (this.decisionLider = ''));
   }
 
   protected confirmar(): void {
     if (!this.confirmacion) return;
-    this.ejecutar(this.gestion.confirmar(this.id, this.confirmacion), () => (this.confirmacion = ''));
+    this.ejecutar('confirmar', this.gestion.confirmar(this.id, this.confirmacion), () => (this.confirmacion = ''));
   }
 
   // ---------------------------------------------------------------- impacto y cierre
@@ -230,7 +234,7 @@ export class DetalleGestionComponent implements OnInit {
       return;
     }
 
-    this.ejecutar(this.gestion.impacto(this.id, this.personasImpacto, this.horasImpacto));
+    this.ejecutar('impacto', this.gestion.impacto(this.id, this.personasImpacto, this.horasImpacto));
   }
 
   protected cerrar(): void {
@@ -242,7 +246,7 @@ export class DetalleGestionComponent implements OnInit {
       confirmButtonText: 'Cerrar',
       cancelButtonText: 'Cancelar'
     }).then(r => {
-      if (r.isConfirmed) this.ejecutar(this.gestion.cerrar(this.id));
+      if (r.isConfirmed) this.ejecutar('cerrar', this.gestion.cerrar(this.id));
     });
   }
 
@@ -258,7 +262,7 @@ export class DetalleGestionComponent implements OnInit {
       confirmButtonText: 'Asignar',
       cancelButtonText: 'Cancelar'
     }).then(r => {
-      if (r.isConfirmed) this.ejecutar(this.gestion.lider(this.id, persona.documento));
+      if (r.isConfirmed) this.ejecutar('lider', this.gestion.lider(this.id, persona.documento));
     });
   }
 
@@ -274,19 +278,19 @@ export class DetalleGestionComponent implements OnInit {
       cancelButtonText: 'Cancelar'
     }).then(r => {
       selector.limpiar();
-      if (r.isConfirmed) this.ejecutar(this.gestion.responsable(this.id, persona.documento));
+      if (r.isConfirmed) this.ejecutar('responsable', this.gestion.responsable(this.id, persona.documento));
     });
   }
 
   protected guardarProyecto(): void {
-    this.ejecutar(this.gestion.proyecto(this.id, this.proyectoElegido()));
+    this.ejecutar('proyecto', this.gestion.proyecto(this.id, this.proyectoElegido()));
   }
 
   // ---------------------------------------------------------------- comentarios y seguimientos
 
   protected comentar(): void {
     if (!this.comentario.trim()) return;
-    this.ejecutar(this.gestion.comentar(this.id, this.comentario.trim()), () => (this.comentario = ''));
+    this.ejecutar('comentar', this.gestion.comentar(this.id, this.comentario.trim()), () => (this.comentario = ''));
   }
 
   protected programarSeguimiento(): void {
@@ -295,6 +299,7 @@ export class DetalleGestionComponent implements OnInit {
       return;
     }
 
+    this.accion.set('seguimiento');
     this.guardando.set(true);
     this.seguimientosApi
       .crear({
@@ -326,12 +331,18 @@ export class DetalleGestionComponent implements OnInit {
 
     void preguntar.then(r => {
       if (!r.isConfirmed) return;
+      this.accion.set('seguimiento-' + seguimiento.id);
+      this.guardando.set(true);
       this.seguimientosApi.cambiarEstado(seguimiento.id, estado, typeof r.value === 'string' ? r.value : undefined).subscribe({
         next: () => {
+          this.guardando.set(false);
           this.cargarSeguimientos();
           this.cargarEventos();
         },
-        error: err => void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje })
+        error: err => {
+          this.guardando.set(false);
+          void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje });
+        }
       });
     });
   }
