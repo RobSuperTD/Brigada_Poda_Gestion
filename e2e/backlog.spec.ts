@@ -90,6 +90,25 @@ test.describe('Backlog', () => {
     await expect(filas(page)).toHaveCount(filasIniciales);
   });
 
+  test('UI-BKL-11 · la búsqueda encuentra por autor, líder, responsable y proyecto, sin distinguir mayúsculas ni tildes', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'simplificar' });
+    const brigada = await comoApi(request, m.b1.documento);
+    const proyecto = await brigada.crearProyecto('Taller de Conciliación', 'brigada', m.otroLider(p).documento);
+    await brigada.responsable(p.id, m.b2.documento);
+    await brigada.proyecto(p.id, proyecto);
+    await entrarComo(page, m.b1.documento);
+    await abrirBacklog(page);
+    await expect(page.getByLabel('Buscar en el backlog')).toHaveAttribute('placeholder', /autor, líder, responsable o proyecto/);
+
+    for (const texto of [p.autor.nombre.toUpperCase(), p.lider!.nombre.toLowerCase(), m.b2.nombre, 'CONCILIACION', p.actividad.slice(0, 30), String(p.id)]) {
+      await buscar(page, texto);
+      await expect(fila(page, p.id), `buscando «${texto}»`).toBeVisible();
+    }
+
+    await buscar(page, 'texto que no existe en ninguna propuesta');
+    await expect(filas(page)).toHaveCount(0);
+  });
+
   test('UI-BKL-06 · los filtros por columna (estado, líder) recortan la lista y se combinan', async ({ page, request, m }) => {
     const [a, b] = m.tomar(2, { camino: 'simplificar', lideresDistintos: true });
     await (await comoApi(request, m.b2.documento)).decisionBrigada(a.id, 'eliminar');   // la a: «En revisión»
@@ -158,7 +177,7 @@ test.describe('Backlog', () => {
     await expect(page).toHaveURL(/\/backlog/);
   });
 
-  test('UI-BKL-10 · la primera actualización crea la ficha: responsable, líder guardado y los tres primeros eventos', async ({ page, request, m }) => {
+  test('UI-BKL-10 · la primera actualización crea la ficha con el líder guardado y sin responsable', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
@@ -166,11 +185,12 @@ test.describe('Backlog', () => {
     await page.locator('#dec-brigada').selectOption({ label: 'Eliminar' });
     await page.locator('.input-group', { has: page.locator('#dec-brigada') }).getByRole('button', { name: 'Registrar' }).click();
 
-    await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(m.porDocumento[0].nombre);
+    await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText('Sin responsable');
     await expect(dato(tarjetaLider(page), 'Líder')).toContainText(p.lider!.nombre);
     await expect(dato(tarjetaLider(page), 'Líder')).not.toContainText('por jerarquía');
     await expect.poll(() => etiquetasDeLinea(page)).toEqual(
-      expect.arrayContaining(['Ingresada desde el formulario', 'Responsable asignado', 'Líder asignado']));
+      expect.arrayContaining(['Ingresada desde el formulario', 'Líder asignado']));
+    expect(await etiquetasDeLinea(page)).not.toContain('Responsable asignado');
     expect((await estado(request)).fichas).toBe(1);
   });
 });

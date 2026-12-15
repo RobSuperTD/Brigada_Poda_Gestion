@@ -98,10 +98,8 @@
                 </div>
                 <div class="col-6 col-md-3">
                   <label class="form-label small mb-1" for="seg-resp">Responsable</label>
-                  <select id="seg-resp" class="form-select form-select-sm" [(ngModel)]="segResponsable">
-                    <option value="">Yo</option>
-                    @for (m of miembros(); track m.documento) { <option [value]="m.documento">{{ m.nombre }}</option> }
-                  </select>
+                  <app-selector-persona #selectorSeguimiento idCampo="seg-resp" [opciones]="miembros()" placeholder="Yo (por defecto)"
+                                        (seleccionada)="segResponsable = $event.documento" (limpiada)="segResponsable = ''" />
                 </div>
                 <div class="col-12 col-md-2">
                   <button type="button" class="btn btn-sm btn-primary w-100" [disabled]="guardando()" (click)="programarSeguimiento()">Programar</button>
@@ -205,18 +203,18 @@
             <div class="card-header fw-semibold">Impacto y cierre</div>
             <div class="card-body">
               <dl class="row dato mb-2">
-                <div class="col-6"><dt>Personas</dt><dd>{{ d.impacto?.personas ?? '—' }}</dd></div>
+                <div class="col-6"><dt>Personas afectadas</dt><dd>{{ d.impacto?.personas ?? '—' }}</dd></div>
                 <div class="col-6"><dt>Horas al mes liberadas</dt><dd>{{ d.impacto?.horasMes ?? '—' }}</dd></div>
                 @if (d.fechaCierre) { <div class="col-12"><dt>Cerrada el</dt><dd>{{ d.fechaCierre | date: 'dd/MM/yyyy HH:mm' }}</dd></div> }
               </dl>
               @if (requiereImpacto()) {
                 <div class="row g-2 align-items-end">
                   <div class="col-4">
-                    <label class="form-label small mb-1" for="imp-personas">Personas</label>
+                    <label class="form-label small mb-1" for="imp-personas">Personas afectadas</label>
                     <input id="imp-personas" type="number" min="1" step="1" class="form-control form-control-sm" [(ngModel)]="personasImpacto">
                   </div>
                   <div class="col-4">
-                    <label class="form-label small mb-1" for="imp-horas">Horas/mes</label>
+                    <label class="form-label small mb-1" for="imp-horas">Horas al mes liberadas</label>
                     <input id="imp-horas" type="number" min="0.1" step="0.1" class="form-control form-control-sm" [(ngModel)]="horasImpacto">
                   </div>
                   <div class="col-4"><button type="button" class="btn btn-sm btn-outline-primary w-100" [disabled]="guardando()" (click)="guardarImpacto()">Guardar</button></div>
@@ -224,7 +222,7 @@
                 <button type="button" class="btn btn-sm btn-primary mt-2" [disabled]="guardando()" (click)="cerrar()">
                   <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Cerrar propuesta
                 </button>
-                <p class="form-text mb-0">Para cerrar hacen falta las personas y las horas al mes.</p>
+                <p class="form-text mb-0">Para cerrar hacen falta las personas afectadas y las horas al mes liberadas.</p>
               } @else if (d.estado === 'en_proceso') {
                 <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="cerrar()">Cerrar propuesta</button>
               }
@@ -259,14 +257,10 @@
               <app-selector-persona placeholder="Buscar a quién asignar como líder…" (seleccionada)="cambiarLider($event)" />
             }
             @if (esBrigada()) {
-              <label class="form-label small mb-1 mt-3" for="resp">Reasignar el responsable</label>
-              <div class="input-group input-group-sm">
-                <select id="resp" class="form-select" [(ngModel)]="responsable">
-                  <option value="">Elegir miembro…</option>
-                  @for (m of miembros(); track m.documento) { <option [value]="m.documento">{{ m.nombre }}</option> }
-                </select>
-                <button type="button" class="btn btn-outline-primary" [disabled]="guardando() || !responsable" (click)="reasignarResponsable()">Reasignar</button>
-              </div>
+              <label class="form-label small mb-1 mt-3" for="resp">{{ d.responsable ? 'Reasignar el responsable' : 'Asignar el responsable' }}</label>
+              <app-selector-persona #selectorResponsable idCampo="resp" [opciones]="miembros()"
+                                    [placeholder]="d.responsable ? 'Elegir al nuevo responsable…' : 'Elegir al responsable…'"
+                                    (seleccionada)="elegirResponsable($event, selectorResponsable)" />
             }
           </div>
         </div>

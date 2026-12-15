@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, abrirMisDecisiones, aviso, cambiarA, cerrarPropuesta, confirmar, dato, decidirBrigada, decidirLider, elegir,
+  abrirBacklog, abrirDetalle, abrirMisDecisiones, aviso, cambiarA, cerrarPropuesta, confirmar, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, elegir,
   entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLider, tarjetaProyecto,
   tarjetaSeguimientos
 } from './apoyo';
@@ -11,7 +11,7 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await reiniciar(request);
   const [p, otra] = m.delMismoLider(2, { camino: 'simplificar' });
   const lider = p.lider!;
-  const [responsable, brigada2] = m.porDocumento;   // el responsable por balanceo será el primero por cédula
+  const [responsable, brigada2] = m.porDocumento;   // quien se asignará como responsable (explícitamente) y quien decide primero
   const proyectoLider = m.otroLider(p);
 
   // 1. Nadie ha abierto la aplicación: las respuestas del formulario no han creado fichas ni eventos.
@@ -23,12 +23,16 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await expect(fila(page, p.id)).toContainText(lider.nombre);
   expect(await estado(request)).toMatchObject({ fichas: 0, eventos: 0 });
 
-  // 3. La brigada decide sobre la propuesta: pasa a «En revisión», se crea la ficha y se reparte el responsable.
+  // 3. La brigada decide sobre la propuesta: pasa a «En revisión» y se crea la ficha, todavía sin responsable (nunca se asigna solo);
+  //    después la brigada asigna el responsable de forma explícita.
   await abrirDetalle(page, p.id);
   await decidirBrigada(page, 'Simplificar');
   await expect(page.locator('app-badge-estado').first()).toContainText('En revisión');
-  await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(responsable.nombre);
+  await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText('Sin responsable');
   expect((await estado(request)).fichas).toBe(1);
+  await elegirPersona(page, page.locator('#resp'), responsable.nombre);
+  await confirmarResponsable(page, 'Asignar');
+  await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(responsable.nombre);
 
   // 4. El líder la encuentra en «Mis decisiones» sin ver al autor ni lo que decidió la brigada, y decide lo mismo que la brigada.
   await cambiarA(page, lider.documento);
@@ -67,8 +71,8 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Realizado');
 
   // 6. Registra el impacto y cierra.
-  await tarjetaImpacto(page).getByLabel('Personas').fill('3');
-  await tarjetaImpacto(page).getByLabel('Horas/mes').fill('12');
+  await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
+  await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12');
   await tarjetaImpacto(page).getByRole('button', { name: 'Guardar' }).click();
   await expect(dato(tarjetaImpacto(page), 'Horas al mes liberadas')).toContainText('12');
   await cerrarPropuesta(page);
@@ -77,7 +81,7 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   // 7. La línea de tiempo cuenta la historia completa, en orden (lo más reciente va arriba).
   const etiquetas = (await etiquetasDeLinea(page)).filter(e => e !== 'Aviso por Slack').reverse();
   expect(etiquetas).toEqual([
-    'Ingresada desde el formulario', 'Responsable asignado', 'Líder asignado', 'Decisión de la brigada', 'Decisión del líder', 'Decisión final',
+    'Ingresada desde el formulario', 'Líder asignado', 'Decisión de la brigada', 'Responsable asignado', 'Decisión del líder', 'Decisión final',
     'Proyecto asociado', 'Seguimiento programado', 'Seguimiento realizado', 'Impacto registrado', 'Cerrada'
   ]);
 

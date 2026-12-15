@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
@@ -13,6 +13,7 @@ import { extraerErrorApi } from '../../../core/utils/error-api.util';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
+import { SelectorPersonaComponent } from '../../../shared/components/selector-persona/selector-persona.component';
 
 type Vista = 'mes' | 'semana' | 'lista';
 
@@ -29,7 +30,7 @@ interface Dia {
  */
 @Component({
   selector: 'app-calendario',
-  imports: [DatePipe, FormsModule, RouterLink, BadgeEstadoComponent, EstadoVacioComponent, LoaderComponent],
+  imports: [DatePipe, FormsModule, RouterLink, BadgeEstadoComponent, EstadoVacioComponent, LoaderComponent, SelectorPersonaComponent],
   templateUrl: './calendario.component.html',
   styles: [
     `
@@ -112,6 +113,9 @@ export class CalendarioComponent implements OnInit {
   protected segFecha = '';
   protected segDescripcion = '';
   protected segResponsable = '';
+
+  /** El selector del responsable del seguimiento, para volver a «Yo» tras programar. */
+  private readonly selectorResponsable = viewChild<SelectorPersonaComponent>('selectorResponsable');
 
   ngOnInit(): void {
     const iniciar = () => {
@@ -218,6 +222,7 @@ export class CalendarioComponent implements OnInit {
       next: () => {
         this.segProyecto = null;
         this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';
+        this.selectorResponsable()?.limpiar();
         this.cargar();
       },
       error: err => void Swal.fire({ icon: 'error', title: 'No se pudo programar', text: extraerErrorApi(err).mensaje })

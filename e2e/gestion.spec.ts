@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, aviso, cambiarA, comoApi, conDecisionFinal, dato, elegir, entrarComo, esperarTabla, etiquetasDeLinea,
+  abrirBacklog, abrirDetalle, aviso, cambiarA, comoApi, conDecisionFinal, confirmarResponsable, dato, elegir, elegirPersona, entrarComo, esperarTabla, etiquetasDeLinea,
   eventoVisible, fila, reiniciar, test, tarjetaLider, tarjetaLinea, tarjetaProyecto, tarjetaSeguimientos
 } from './apoyo';
 
@@ -12,8 +12,8 @@ test.describe('Gestión de la propuesta', () => {
 
   // ------------------------------------------------------------------------------------------------ responsable
 
-  test('UI-RES-01 · el responsable se reparte por balanceo: quien tenga menos propuestas activas, y a igualdad por cédula', async ({ page, request, m }) => {
-    const grupo = m.delMismoLider(m.brigada.length >= 4 ? 4 : 3);
+  test('UI-RES-01 · el responsable nunca se asigna solo: decidir deja la propuesta «Sin responsable»', async ({ page, request, m }) => {
+    const grupo = m.delMismoLider(3);
     const lider = grupo[0].lider!;
     const brigada = await comoApi(request, m.b1.documento);
     for (const p of grupo) await brigada.decisionBrigada(p.id, 'eliminar');
@@ -26,20 +26,23 @@ test.describe('Gestión de la propuesta', () => {
     await esperarTabla(page);
 
     for (const [i, p] of grupo.entries()) {
-      await expect(fila(page, p.id), `responsable de la propuesta ${i + 1}`).toContainText(m.porDocumento[i % m.brigada.length].nombre);
+      await expect(fila(page, p.id), `propuesta ${i + 1}`).toContainText('Sin responsable');
     }
+    await abrirDetalle(page, grupo[0].id);
+    await expect(page.locator('.linea li', { hasText: 'Responsable asignado' })).toHaveCount(0);
   });
 
   test('UI-RES-02 · cualquier miembro reasigna el responsable a otro miembro: queda en la línea de tiempo', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     const [inicial, actor, destino] = m.porDocumento;
-    await (await comoApi(request, m.b1.documento)).decisionBrigada(p.id, 'eliminar');   // responsable por balanceo: el primero por cédula
+    await (await comoApi(request, m.b1.documento)).responsable(p.id, inicial.documento);   // asignación explícita
     await entrarComo(page, actor.documento);
     await abrirDetalle(page, p.id);
     await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(inicial.nombre);
 
-    await page.getByLabel('Reasignar el responsable').selectOption({ label: destino.nombre });
-    await page.getByRole('button', { name: 'Reasignar' }).click();
+    await expect(page.locator('label[for="resp"]')).toHaveText('Reasignar el responsable');
+    await elegirPersona(page, page.locator('#resp'), destino.nombre);
+    await confirmarResponsable(page, 'Reasignar');
 
     await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(destino.nombre);
     await expect(page.locator('.linea li', { hasText: 'Responsable asignado' })).toHaveCount(2);
@@ -51,23 +54,25 @@ test.describe('Gestión de la propuesta', () => {
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    const opciones = (await page.locator('#resp option').allTextContents()).map(o => o.trim());
+    await page.locator('#resp').click();                         // las opciones ya vienen pobladas: no hace falta escribir
+    const nombres = (await page.getByRole('option').locator('.fw-semibold').allTextContents()).map(o => o.trim());
 
-    expect(opciones[0]).toBe('Elegir miembro…');
-    expect(opciones.slice(1).sort()).toEqual(m.brigada.map(b => b.nombre).sort());
-    await expect(page.getByRole('button', { name: 'Reasignar' })).toBeDisabled();
+    expect(nombres.sort()).toEqual(m.brigada.map(b => b.nombre).sort());
+    await expect(page.locator('label[for="resp"]')).toHaveText('Asignar el responsable');   // sin responsable, el control dice «Asignar»
   });
 
-  test('UI-RES-04 · si la primera acción es reasignar el responsable, se respeta y no hay balanceo', async ({ page, m }) => {
+  test('UI-RES-04 · si la primera acción es asignar el responsable, la ficha se crea con él', async ({ page, m }) => {
     const p = m.uno();
     const destino = m.porDocumento[2];
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await page.getByLabel('Reasignar el responsable').selectOption({ label: destino.nombre });
-    await page.getByRole('button', { name: 'Reasignar' }).click();
+    await expect(page.locator('label[for="resp"]')).toHaveText('Asignar el responsable');
+    await elegirPersona(page, page.locator('#resp'), destino.nombre);
+    await confirmarResponsable(page, 'Asignar');
 
     await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(destino.nombre);
+    await expect(page.locator('label[for="resp"]')).toHaveText('Reasignar el responsable');   // ya hay responsable: ahora el control dice «Reasignar»
     await expect(page.locator('.linea li', { hasText: 'Responsable asignado' })).toHaveCount(1);
   });
 
@@ -179,7 +184,7 @@ test.describe('Gestión de la propuesta', () => {
 
     await page.locator('#seg-titulo').fill('Revisar el avance');
     await page.locator('#seg-fecha').fill('2026-12-23T10:00');
-    await page.locator('#seg-resp').selectOption({ label: otro.nombre });
+    await elegirPersona(page, page.locator('#seg-resp'), otro.nombre);
     await page.getByRole('button', { name: 'Programar' }).click();
     await expect(tarjetaSeguimientos(page)).toContainText(otro.nombre);
 
@@ -223,8 +228,9 @@ test.describe('Gestión de la propuesta', () => {
 
   test('UI-EVT-02 · la línea de tiempo cuenta toda la vida de la propuesta, en orden, con quién hizo cada cosa', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
-    await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'simplificar');
     const brigada = await comoApi(request, m.b1.documento);
+    await brigada.responsable(p.id, m.b1.documento);   // el responsable solo se asigna de forma explícita
+    await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'simplificar');
     await brigada.decisionBrigada(p.id, 'eliminar');
     await (await comoApi(request, m.b2.documento)).decisionBrigada(p.id, 'simplificar');
     await brigada.impacto(p.id, 3, 12);
@@ -235,7 +241,7 @@ test.describe('Gestión de la propuesta', () => {
 
     const etiquetas = (await etiquetasDeLinea(page)).filter(e => e !== 'Aviso por Slack').reverse();   // lo más reciente va arriba
     expect(etiquetas).toEqual([
-      'Ingresada desde el formulario', 'Responsable asignado', 'Líder asignado', 'Decisión del líder',
+      'Ingresada desde el formulario', 'Líder asignado', 'Responsable asignado', 'Decisión del líder',
       'Decisión de la brigada', 'Decisión de la brigada', 'Decisión final', 'Impacto registrado', 'Cerrada'
     ]);
     await expect(tarjetaLinea(page).locator('.linea li', { hasText: 'Decisión del líder' })).toContainText(p.lider!.nombre);

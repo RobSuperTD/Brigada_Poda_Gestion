@@ -1,7 +1,7 @@
 import { expect, Page } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, cambiarA, cerrarPropuesta, comoApi, dato, decidirBrigada, decidirLider, entrarComo, estado, fila, reiniciar, test,
-  tarjetaDecisiones, tarjetaLinea
+  abrirBacklog, abrirDetalle, cambiarA, cerrarPropuesta, comoApi, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, entrarComo, estado, fila, reiniciar, test,
+  tarjetaDecisiones, tarjetaLider, tarjetaLinea
 } from './apoyo';
 
 /**
@@ -15,25 +15,28 @@ test.describe('Avisos por Slack y fuentes de datos', () => {
 
   const avisos = (page: Page) => tarjetaLinea(page).locator('.linea li', { hasText: 'Aviso por Slack' });
 
-  test('UI-SLK-01 · la primera decisión avisa al líder y al responsable (no a quien actuó) y los avisos quedan «enviados»', async ({ page, m }) => {
+  test('UI-SLK-01 · asignar el responsable avisa al responsable y, como la ficha se crea con su líder, también al líder; los avisos quedan «enviados»', async ({ page, m }) => {
     const p = m.uno({ camino: 'eliminar', conCorreo: true });
-    const [responsable, actor] = m.porDocumento;                 // el responsable por balanceo es el primero por cédula
+    const [responsable, actor] = m.porDocumento;
     test.skip(!m.tieneCorreo(responsable.documento), 'El primer miembro de la brigada no tiene correo en la fuente de personas.');
     await entrarComo(page, actor.documento);
     await abrirDetalle(page, p.id);
 
-    await decidirBrigada(page, 'Eliminar');
-    await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Eliminar');
+    await elegirPersona(page, page.locator('#resp'), responsable.nombre);
+    await confirmarResponsable(page, 'Asignar');
+    await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(responsable.nombre);
 
-    await expect(avisos(page).filter({ hasText: '(líder)' })).toContainText('enviado');
     await expect(avisos(page).filter({ hasText: '(brigada)' })).toContainText('enviado');
+    await expect(avisos(page).filter({ hasText: '(líder)' })).toContainText('enviado');
     await expect(avisos(page)).toHaveCount(2);
     await expect(page.locator('body')).not.toContainText('@');
   });
 
-  test('UI-SLK-02 · la decisión final avisa a más personas: el autor, el responsable y la brigada, todos «enviados»', async ({ page, m }) => {
+  test('UI-SLK-02 · la decisión final avisa a los tres: el autor, el líder y el responsable, todos «enviados»', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar', conCorreo: true });
-    test.skip(!m.tieneCorreo(m.porDocumento[0].documento), 'El primer miembro de la brigada no tiene correo en la fuente de personas.');
+    const responsable = m.porDocumento[0];
+    test.skip(!m.tieneCorreo(responsable.documento), 'El primer miembro de la brigada no tiene correo en la fuente de personas.');
+    await (await comoApi(request, m.b1.documento)).responsable(p.id, responsable.documento);
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
     await decidirBrigada(page, 'Simplificar');
@@ -46,8 +49,27 @@ test.describe('Avisos por Slack y fuentes de datos', () => {
     await cambiarA(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await expect(avisos(page)).not.toHaveCount(antes);
+    await expect(avisos(page)).toHaveCount(antes + 3);
+    for (const parte of ['(autor)', '(líder)', '(brigada)']) {
+      await expect(avisos(page).filter({ hasText: parte }).first()).toBeVisible();
+    }
     await expect(avisos(page).filter({ hasText: 'fallid' })).toHaveCount(0);
+  });
+
+  test('UI-SLK-05 · pedir aclarar el procedimiento avisa al líder y al responsable, pero no al autor', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'eliminar', conCorreo: true });
+    const responsable = m.porDocumento[0];
+    test.skip(!m.tieneCorreo(responsable.documento), 'El primer miembro de la brigada no tiene correo en la fuente de personas.');
+    await (await comoApi(request, m.b1.documento)).responsable(p.id, responsable.documento);
+    await entrarComo(page, m.porDocumento[1].documento);
+    await abrirDetalle(page, p.id);
+    const antes = await avisos(page).count();
+
+    await decidirBrigada(page, 'Aclarar procedimiento');
+    await expect(page.getByText('Pendiente de confirmación')).toBeVisible();
+
+    await expect(avisos(page)).toHaveCount(antes + 2);
+    await expect(avisos(page).filter({ hasText: '(autor)' })).toHaveCount(0);
   });
 
   test('UI-SLK-03 · el cierre manual deja un aviso más en la línea de tiempo', async ({ page, request, m }) => {

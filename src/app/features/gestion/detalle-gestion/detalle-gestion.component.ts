@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -120,12 +120,14 @@ export class DetalleGestionComponent implements OnInit {
   protected confirmacion = '';
   protected personasImpacto: number | null = null;
   protected horasImpacto: number | null = null;
-  protected responsable = '';
   protected comentario = '';
   protected segTitulo = '';
   protected segFecha = '';
   protected segDescripcion = '';
   protected segResponsable = '';
+
+  /** El selector del responsable del seguimiento, para volver a «Yo» tras programar. */
+  private readonly selectorSeguimiento = viewChild<SelectorPersonaComponent>('selectorSeguimiento');
 
   ngOnInit(): void {
     if (!this.id) {
@@ -224,7 +226,7 @@ export class DetalleGestionComponent implements OnInit {
 
   protected guardarImpacto(): void {
     if (!this.personasImpacto || !this.horasImpacto) {
-      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique la cantidad de personas y las horas al mes liberadas.' });
+      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique la cantidad de personas afectadas y las horas al mes liberadas.' });
       return;
     }
 
@@ -260,9 +262,20 @@ export class DetalleGestionComponent implements OnInit {
     });
   }
 
-  protected reasignarResponsable(): void {
-    if (!this.responsable) return;
-    this.ejecutar(this.gestion.responsable(this.id, this.responsable), () => (this.responsable = ''));
+  /** Asigna (si aún no hay) o reasigna el responsable; solo la brigada lo hace y nunca se asigna solo. */
+  protected elegirResponsable(persona: PersonaActiva, selector: SelectorPersonaComponent): void {
+    const reasignacion = !!this.detalle()?.responsable;
+    void Swal.fire({
+      icon: 'question',
+      title: reasignacion ? 'Reasignar el responsable' : 'Asignar el responsable',
+      text: `¿${reasignacion ? 'Reasignar' : 'Asignar'} a ${persona.nombre} como responsable de la propuesta? Se le avisará por Slack.`,
+      showCancelButton: true,
+      confirmButtonText: reasignacion ? 'Reasignar' : 'Asignar',
+      cancelButtonText: 'Cancelar'
+    }).then(r => {
+      selector.limpiar();
+      if (r.isConfirmed) this.ejecutar(this.gestion.responsable(this.id, persona.documento));
+    });
   }
 
   protected guardarProyecto(): void {
@@ -294,6 +307,7 @@ export class DetalleGestionComponent implements OnInit {
       .subscribe({
         next: () => {
           this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';
+          this.selectorSeguimiento()?.limpiar();
           this.guardando.set(false);
           this.cargarSeguimientos();
           this.cargarEventos();

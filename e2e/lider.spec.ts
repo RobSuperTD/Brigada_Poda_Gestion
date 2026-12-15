@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import {
-  abrirDetalle, abrirMisDecisiones, buscadorDeLider, cambiarA, cambiarLider, comoApi, conDecisionFinal, dato, decidirLider, entrarComo,
+  abrirDetalle, abrirMisDecisiones, buscadorDeLider, cambiarA, cambiarLider, comoApi, conDecisionFinal, dato, decidirLider, entrarComo, esperarTabla,
   eventoVisible, fila, filas, reiniciar, test, tarjetaLider
 } from './apoyo';
 
@@ -42,8 +42,10 @@ test.describe('Líder', () => {
 
   test('UI-LID-03 · anonimato: el líder no ve al autor ni al responsable en la lista, el detalle ni la línea de tiempo', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
-    await (await comoApi(request, m.b2.documento)).decisionBrigada(p.id, 'simplificar');   // crea la ficha: responsable y eventos
+    const brigada = await comoApi(request, m.b2.documento);
     const responsable = m.porDocumento[0];
+    await brigada.responsable(p.id, responsable.documento);   // el responsable solo se asigna de forma explícita
+    await brigada.decisionBrigada(p.id, 'simplificar');
 
     await entrarComo(page, p.lider!.documento);
     await abrirMisDecisiones(page);
@@ -57,6 +59,24 @@ test.describe('Líder', () => {
     await expect(page.getByText('Responsable de la brigada')).toHaveCount(0);
     await expect(page.locator('.linea')).not.toContainText('Responsable asignado');
     await expect(page.locator('.linea')).not.toContainText(responsable.nombre);
+  });
+
+  test('UI-LID-09 · el líder no encuentra una propuesta buscando por el nombre del autor, y la búsqueda solo ofrece ID, actividad y proyecto', async ({ page, m }) => {
+    const p = m.uno({ camino: 'eliminar' });
+    await entrarComo(page, p.lider!.documento);
+    await abrirMisDecisiones(page);
+    const caja = page.getByLabel('Buscar en mis decisiones');
+    await expect(caja).toHaveAttribute('placeholder', 'ID, actividad o proyecto…');
+
+    await caja.fill(p.autor.nombre);
+    await esperarTabla(page);
+    await expect(fila(page, p.id)).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(p.autor.nombre);
+
+    await caja.fill(String(p.id));
+    await expect(fila(page, p.id)).toBeVisible();
+    await caja.fill(p.actividad.slice(0, 30));
+    await expect(fila(page, p.id)).toBeVisible();
   });
 
   test('UI-LID-04 · el líder solo ve en su línea de tiempo los eventos que le corresponden', async ({ page, request, m }) => {

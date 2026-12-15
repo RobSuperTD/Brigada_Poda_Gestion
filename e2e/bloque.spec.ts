@@ -1,5 +1,5 @@
 import { expect, Page } from '@playwright/test';
-import { abrirBacklog, aviso, comoApi, elegir, entrarComo, esperarTabla, fila, filas, reiniciar, test } from './apoyo';
+import { abrirBacklog, aviso, comoApi, elegir, elegirPersona, entrarComo, esperarTabla, fila, filas, reiniciar, test } from './apoyo';
 
 /** UI-BLQ · acciones sobre varias propuestas a la vez desde el backlog, y la decisión rápida por fila. */
 test.describe('Backlog: acciones en bloque', () => {
@@ -51,7 +51,7 @@ test.describe('Backlog: acciones en bloque', () => {
     await page.getByRole('button', { name: 'Asignar responsable' }).click();
     await expect(modal(page)).toContainText('todas');
     await expect(modal(page).getByRole('button', { name: 'Aplicar a todas' })).toBeDisabled();
-    await page.locator('#mas-responsable').selectOption({ label: m.b3.nombre });
+    await elegirPersona(page, page.locator('#mas-responsable'), m.b3.nombre);
     await modal(page).getByRole('button', { name: 'Aplicar a todas' }).click();
 
     for (const p of grupo) await expect(fila(page, p.id)).toContainText(m.b3.nombre);
@@ -109,7 +109,7 @@ test.describe('Backlog: acciones en bloque', () => {
     await expect(fila(page, grupo[0].id).locator('app-badge-estado').first()).toContainText('En proceso');
   });
 
-  test('UI-BLQ-06 · el menú de decisión de una fila registra la decisión de la brigada y asigna responsable', async ({ page, m }) => {
+  test('UI-BLQ-06 · el menú de decisión de una fila registra la decisión de la brigada, sin asignar responsable', async ({ page, m }) => {
     const [p, otra] = m.delMismoLider(2);
     await entrarComo(page, m.b1.documento);
     await abrirBacklog(page);
@@ -120,7 +120,7 @@ test.describe('Backlog: acciones en bloque', () => {
     await page.locator('.acciones-menu-item', { hasText: 'Eliminar' }).click();
 
     await expect(fila(page, p.id).locator('app-badge-estado').first()).toContainText('En revisión');
-    await expect(fila(page, p.id)).toContainText(m.porDocumento[0].nombre);       // responsable asignado al decidir
+    await expect(fila(page, p.id)).toContainText('Sin responsable');                // decidir no asigna responsable
     await expect(fila(page, otra.id).locator('app-badge-estado').first()).toContainText('Nueva');
   });
 });

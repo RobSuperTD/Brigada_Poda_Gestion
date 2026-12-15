@@ -15,6 +15,7 @@ import { BadgeValorComponent } from '../../../shared/components/badge-valor/badg
 import { ColumnaTablaComponent, OpcionFiltro } from '../../../shared/components/columna-tabla/columna-tabla.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
+import { SelectorPersonaComponent } from '../../../shared/components/selector-persona/selector-persona.component';
 import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-estadistica/tarjeta-estadistica.component';
 import { TablaGestionBase } from '../tabla-gestion.base';
 
@@ -40,6 +41,7 @@ type AccionMasiva = 'responsable' | 'proyecto' | 'decision';
     ColumnaTablaComponent,
     EstadoVacioComponent,
     LoaderComponent,
+    SelectorPersonaComponent,
     TarjetaEstadisticaComponent
   ],
   templateUrl: './backlog-gestion.component.html',

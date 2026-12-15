@@ -14,21 +14,30 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import { PersonaActiva } from '../../../core/models/gestion.model';
+
+/** Una persona elegible: lo mínimo es el documento y el nombre (los miembros de la brigada no traen si tienen correo). */
+export type OpcionPersona = Omit<PersonaActiva, 'tieneCorreo'> & { tieneCorreo?: boolean };
 import { PanelFlotanteService } from '../../../core/services/panel-flotante.service';
 import { PersonaService } from '../../../core/services/persona.service';
 
 /**
- * Autocompletar de todo el personal activo (líder de una propuesta o de un proyecto). Muestra nombre y cargo de
- * cada persona y avisa cuando no tiene correo: sin correo no recibe los avisos de Slack (tanda 3 §3.4).
+ * Selector de personas con búsqueda. Muestra nombre y cargo de cada persona y avisa cuando no tiene correo: sin correo
+ * no recibe los avisos de Slack (tanda 3 §3.4). Dos modos:
+ * <ul>
+ *   <li><b>Con `opciones`</b> (por ejemplo los miembros de la brigada): la lista ya viene poblada, se despliega al hacer
+ *   clic y se filtra mientras se escribe.</li>
+ *   <li><b>Sin `opciones`</b> (todo el personal activo, unas 3 500 personas): se busca en el servidor a partir de dos letras.</li>
+ * </ul>
  * La lista se monta en la capa de superposición (`PanelFlotanteService`) para que no la recorten las tarjetas.
  */
 @Component({
   selector: 'app-selector-persona',
   imports: [FormsModule],
   template: `
-    <input #campo type="search" class="form-control form-control-sm" autocomplete="off"
+    <input #campo type="search" class="form-control form-control-sm" autocomplete="off" [attr.id]="idCampo()"
            [placeholder]="placeholder()" [attr.aria-label]="placeholder()" [attr.aria-expanded]="abierto()"
-           [ngModel]="texto()" (ngModelChange)="escribir($event, campo)">
+           [ngModel]="texto()" (ngModelChange)="escribir($event, campo)"
+           (focus)="desplegar(campo)" (click)="desplegar(campo)">
 
     <ng-template #lista>
       <ul class="list-group shadow-sm opciones" role="listbox">
@@ -38,7 +47,7 @@ import { PersonaService } from '../../../core/services/persona.service';
             <div class="fw-semibold small">{{ persona.nombre }}</div>
             <div class="small text-muted">
               {{ persona.cargo || 'Sin cargo' }}@if (persona.area) { · {{ persona.area }} }
-              @if (!persona.tieneCorreo) {
+              @if (persona.tieneCorreo === false) {
                 <span class="text-warning ms-1" title="No tiene correo registrado: no recibirá avisos de Slack">
                   <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> sin correo
                 </span>
@@ -69,10 +78,21 @@ export class SelectorPersonaComponent {
   private readonly plantilla = viewChild.required<TemplateRef<unknown>>('lista');
 
   readonly placeholder = input('Buscar por nombre o cédula…');
+
+  /** `id` del campo de texto, para enlazarlo con su `<label>`. */
+  readonly idCampo = input<string | null>(null);
+
+  /** Lista ya poblada (se filtra en el cliente). Sin ella, se busca en el servidor. */
+  readonly opciones = input<OpcionPersona[] | null>(null);
+
   readonly seleccionada = output<PersonaActiva>();
 
+  /** Se vació el campo después de haber elegido a alguien (por ejemplo, para volver a «Yo»). */
+  readonly limpiada = output<void>();
+
   protected readonly texto = signal('');
-  protected readonly resultados = signal<PersonaActiva[]>([]);
+  protected readonly resultados = signal<OpcionPersona[]>([]);
+  private elegida: OpcionPersona | null = null;
   protected readonly cargando = signal(false);
   protected readonly abierto = computed(() => this.paneles.estaAbierto(this.id));
 
@@ -83,9 +103,28 @@ export class SelectorPersonaComponent {
     });
   }
 
+  /** Con lista propia, al entrar al campo se despliegan todas las opciones (o las que coinciden con lo escrito). */
+  protected desplegar(campo: HTMLElement): void {
+    if (this.opciones() === null) return;
+
+    this.resultados.set(this.filtrar(this.elegida ? '' : this.texto()));
+    this.abrirLista(campo);
+  }
+
   protected escribir(valor: string, campo: HTMLElement): void {
     this.texto.set(valor);
     if (this.temporizador) clearTimeout(this.temporizador);
+
+    if (this.elegida && valor !== this.elegida.nombre) {
+      this.elegida = null;
+      if (!valor.trim()) this.limpiada.emit();
+    }
+
+    if (this.opciones() !== null) {
+      this.resultados.set(this.filtrar(valor));
+      this.abrirLista(campo);
+      return;
+    }
 
     if (valor.trim().length < 2) {
       this.resultados.set([]);
@@ -109,17 +148,25 @@ export class SelectorPersonaComponent {
     }, 300);
   }
 
-  protected elegir(persona: PersonaActiva): void {
+  protected elegir(persona: OpcionPersona): void {
+    this.elegida = persona;
     this.texto.set(persona.nombre);
     this.cerrarLista();
-    this.seleccionada.emit(persona);
+    this.seleccionada.emit({ ...persona, tieneCorreo: persona.tieneCorreo ?? true });
   }
 
   /** Vacía el campo (por ejemplo tras aplicar la selección). */
   limpiar(): void {
+    this.elegida = null;
     this.texto.set('');
     this.resultados.set([]);
     this.cerrarLista();
+  }
+
+  /** Filtra la lista propia por nombre, cargo o área, sin distinguir mayúsculas ni tildes. */
+  private filtrar(texto: string): OpcionPersona[] {
+    const buscado = normalizar(texto);
+    return (this.opciones() ?? []).filter(p => !buscado || normalizar(`${p.nombre} ${p.cargo ?? ''} ${p.area ?? ''}`).includes(buscado));
   }
 
   private abrirLista(campo: HTMLElement): void {
@@ -137,4 +184,8 @@ export class SelectorPersonaComponent {
   private cerrarLista(): void {
     if (this.abierto()) this.paneles.cerrar();
   }
+}
+
+function normalizar(texto: string): string {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }

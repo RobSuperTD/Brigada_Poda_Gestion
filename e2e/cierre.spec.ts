@@ -12,12 +12,12 @@ test.describe('Impacto y cierre', () => {
 
   const estadoDe = (page: Page) => page.locator('app-badge-estado').first();
 
-  test('UI-CIE-01 · para cerrar hacen falta las personas y las horas/mes; con ellas la propuesta se cierra', async ({ page, request, m }) => {
+  test('UI-CIE-01 · para cerrar hacen falta las personas afectadas y las horas al mes liberadas; con ellas la propuesta se cierra', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await conDecisionFinal(request, p);
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
-    await expect(tarjetaImpacto(page)).toContainText('Para cerrar hacen falta las personas y las horas al mes');
+    await expect(tarjetaImpacto(page)).toContainText('Para cerrar hacen falta las personas afectadas y las horas al mes liberadas');
 
     // Sin impacto: la aplicación avisa el motivo y no cierra.
     await cerrarPropuesta(page);
@@ -25,10 +25,10 @@ test.describe('Impacto y cierre', () => {
     await aviso(page).getByRole('button', { name: /ok|aceptar/i }).click();
     await expect(estadoDe(page)).toContainText('En proceso');
 
-    await tarjetaImpacto(page).getByLabel('Personas').fill('3');
-    await tarjetaImpacto(page).getByLabel('Horas/mes').fill('12.5');
+    await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
+    await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12.5');
     await tarjetaImpacto(page).getByRole('button', { name: 'Guardar' }).click();
-    await expect(dato(tarjetaImpacto(page), 'Personas')).toContainText('3');
+    await expect(dato(tarjetaImpacto(page), 'Personas afectadas')).toContainText('3');
     await expect(dato(tarjetaImpacto(page), 'Horas al mes liberadas')).toContainText('12.5');
 
     await cerrarPropuesta(page);
@@ -46,13 +46,13 @@ test.describe('Impacto y cierre', () => {
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await tarjetaImpacto(page).getByLabel('Personas').fill('0');
-    await tarjetaImpacto(page).getByLabel('Horas/mes').fill('5');
+    await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('0');
+    await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('5');
     await tarjetaImpacto(page).getByRole('button', { name: 'Guardar' }).click();
 
     await expect(aviso(page)).toBeVisible();
     await aviso(page).getByRole('button', { name: /ok|aceptar/i }).click();
-    await expect(dato(tarjetaImpacto(page), 'Personas')).toContainText('—');
+    await expect(dato(tarjetaImpacto(page), 'Personas afectadas')).toContainText('—');
   });
 
   test('UI-CIE-03 · el impacto se puede corregir antes de cerrar y cada registro queda en la línea de tiempo', async ({ page, request, m }) => {
@@ -62,10 +62,10 @@ test.describe('Impacto y cierre', () => {
     await abrirDetalle(page, p.id);
 
     for (const [personas, horas] of [['2', '8'], ['5', '20']]) {
-      await tarjetaImpacto(page).getByLabel('Personas').fill(personas);
-      await tarjetaImpacto(page).getByLabel('Horas/mes').fill(horas);
+      await tarjetaImpacto(page).getByLabel('Personas afectadas').fill(personas);
+      await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill(horas);
       await tarjetaImpacto(page).getByRole('button', { name: 'Guardar' }).click();
-      await expect(dato(tarjetaImpacto(page), 'Personas')).toContainText(personas);
+      await expect(dato(tarjetaImpacto(page), 'Personas afectadas')).toContainText(personas);
     }
 
     await expect(dato(tarjetaImpacto(page), 'Horas al mes liberadas')).toContainText('20');
@@ -79,7 +79,7 @@ test.describe('Impacto y cierre', () => {
     await abrirDetalle(page, p.id);
 
     await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toHaveCount(0);
-    await expect(tarjetaImpacto(page).getByLabel('Personas')).toHaveCount(0);
+    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveCount(0);
   });
 
   test('UI-CIE-05 · el líder no ve «Impacto y cierre»', async ({ page, request, m }) => {

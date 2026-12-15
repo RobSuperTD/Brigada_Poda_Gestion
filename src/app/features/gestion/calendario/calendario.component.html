@@ -84,10 +84,8 @@
           @if (esBrigada()) {
             <div class="col-6 col-md-2">
               <label class="form-label small mb-1" for="cal-resp">Responsable</label>
-              <select id="cal-resp" class="form-select form-select-sm" [(ngModel)]="segResponsable">
-                <option value="">Yo</option>
-                @for (m of miembros(); track m.documento) { <option [value]="m.documento">{{ m.nombre }}</option> }
-              </select>
+              <app-selector-persona #selectorResponsable idCampo="cal-resp" [opciones]="miembros()" placeholder="Yo (por defecto)"
+                                    (seleccionada)="segResponsable = $event.documento" (limpiada)="segResponsable = ''" />
             </div>
           }
           <div class="col-12 col-md-2"><button type="button" class="btn btn-sm btn-primary w-100" (click)="programar()">Programar</button></div>

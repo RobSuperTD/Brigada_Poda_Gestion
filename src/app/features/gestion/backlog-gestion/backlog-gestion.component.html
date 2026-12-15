@@ -58,7 +58,7 @@
       <div class="search-box-with-button">
         <i class="bi bi-search search-icon" aria-hidden="true"></i>
         <input type="search" class="form-control form-control-sm search-input"
-               placeholder="ID Forms o actividad…"
+               placeholder="ID, actividad, autor, líder, responsable o proyecto…"
                aria-label="Buscar en el backlog"
                [ngModel]="busquedaTabla()" (ngModelChange)="buscar($event)">
         @if (busquedaTabla()) {
@@ -435,10 +435,8 @@
           @switch (accion) {
             @case ('responsable') {
               <label class="form-label small" for="mas-responsable">Miembro de la brigada</label>
-              <select id="mas-responsable" class="form-select form-select-sm" [(ngModel)]="responsableMasivo">
-                <option [ngValue]="null">Seleccione un miembro</option>
-                @for (m of miembros(); track m.documento) { <option [ngValue]="m.documento">{{ m.nombre }}</option> }
-              </select>
+              <app-selector-persona idCampo="mas-responsable" [opciones]="miembros()" placeholder="Elegir al responsable…"
+                                    (seleccionada)="responsableMasivo = $event.documento" (limpiada)="responsableMasivo = null" />
             }
             @case ('proyecto') {
               <label class="form-label small" for="mas-proyecto">Proyecto</label>

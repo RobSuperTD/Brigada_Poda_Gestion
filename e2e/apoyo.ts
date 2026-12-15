@@ -196,3 +196,13 @@ export async function cambiarLider(page: Page, nombre: string): Promise<void> {
   await page.getByRole('option').filter({ hasText: nombre }).first().click();
   await aviso(page).getByRole('button', { name: 'Asignar', exact: true }).click();
 }
+
+/** Elige a una persona en un selector de personas: clic en el campo (se despliegan las opciones) y clic en la opción. */
+export async function elegirPersona(page: Page, campo: Locator, nombre: string): Promise<void> {
+  await campo.click();
+  await page.getByRole('option').filter({ hasText: nombre }).first().click();
+}
+
+/** Confirma el aviso de «Asignar»/«Reasignar el responsable». */
+export const confirmarResponsable = (page: Page, boton: 'Asignar' | 'Reasignar') =>
+  aviso(page).getByRole('button', { name: boton, exact: true }).click();
