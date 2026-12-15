@@ -2,9 +2,9 @@ name: CI Frontend
 
 on:
   push:
-    branches: [ "main", "desarrollo" ]
+    branches: ["desarrollo"]
   pull_request:
-    branches: [ "main", "desarrollo" ]
+    branches: ["desarrollo"]
 
 jobs:
   build-test:

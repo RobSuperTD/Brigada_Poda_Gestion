@@ -58,7 +58,9 @@ jobs:
             --parameters "commands=[
               \"if (!(Test-Path 'C:\\temp')) { New-Item -ItemType Directory -Path 'C:\\temp' }\",
 
-              \"iisreset /stop\",
+              \"Write-Output 'INICIANDO DEPLOY'\",
+              \"Import-Module WebAdministration\",
+              \"Stop-WebAppPool -Name '${PROJECT_NAME}'\",
               \"Start-Sleep -Seconds 5\",
 
               \"aws s3 cp s3://${S3_BUCKET}/${PROJECT_NAME}/${PROJECT_NAME}.zip C:\\temp\\${PROJECT_NAME}.zip\",
@@ -67,7 +69,7 @@ jobs:
 
               \"Expand-Archive -Force C:\\temp\\${PROJECT_NAME}.zip C:\\inetpub\\wwwroot\\${PROJECT_NAME}\",
 
-              \"iisreset /start\",
+              \"Start-WebAppPool -Name '${PROJECT_NAME}'\",
 
               \"Remove-Item C:\\temp\\${PROJECT_NAME}.zip\",
 
