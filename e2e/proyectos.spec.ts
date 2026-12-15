@@ -1,0 +1,149 @@
+import { expect, Page, test } from '@playwright/test';
+import { aviso, comoApi, E, entrarComo, irAlMenu, reiniciar } from './apoyo';
+
+/** UI-CFG · Configuración → Proyectos: tipos de proyecto y proyectos (R-PRY, §2.6). */
+test.describe('Configuración de proyectos', () => {
+  test.beforeEach(async ({ page, request }) => {
+    await reiniciar(request);
+    await entrarComo(page, E.brigada1);
+    await irAlMenu(page, 'Proyectos');
+    await expect(page.locator('.tipo-item').first()).toBeVisible();
+  });
+
+  const tipo = (page: Page, nombre: string) => page.locator('.tipo-item', { hasText: nombre });
+  const modal = (page: Page) => page.locator('.modal.d-block');
+  const filaProyecto = (page: Page, nombre: string) => page.locator('tbody tr', { hasText: nombre });
+
+  async function crearProyecto(page: Page, nombre: string, tipoNombre: string, lider: string) {
+    await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+    await page.locator('#py-nombre').fill(nombre);
+    await page.locator('#py-tipo').selectOption({ label: tipoNombre });
+    await modal(page).getByLabel('Buscar a la persona líder…').fill(lider);
+    await page.getByRole('option', { name: new RegExp(lider) }).click();
+    await modal(page).getByRole('button', { name: 'Crear proyecto' }).click();
+  }
+
+  test('UI-CFG-01 · están los dos tipos base y al elegir uno se ven sus proyectos', async ({ page, request }) => {
+    await (await comoApi(request, E.brigada1)).crearProyecto('Taller semanal', 'brigada', E.lider3);
+    await page.reload();
+    await expect(tipo(page, 'Brigada')).toBeVisible();
+    await expect(tipo(page, 'Organizacional')).toBeVisible();
+
+    await tipo(page, 'Brigada').click();
+
+    await expect(page.getByText('Proyectos de «Brigada»')).toBeVisible();
+    await expect(filaProyecto(page, 'Taller semanal')).toContainText('Lider Tres');
+    await tipo(page, 'Organizacional').click();
+    await expect(page.getByText('Proyectos de «Organizacional»')).toBeVisible();
+    await expect(filaProyecto(page, 'Taller semanal')).toHaveCount(0);
+  });
+
+  test('UI-CFG-02 · se crea un proyecto en un modal, con su tipo y su líder, y aparece en la lista del tipo', async ({ page }) => {
+    await tipo(page, 'Organizacional').click();
+
+    await crearProyecto(page, 'Macro Ahorro', 'Organizacional', 'Lider Tres');
+
+    await expect(modal(page)).toHaveCount(0);
+    await expect(filaProyecto(page, 'Macro Ahorro')).toContainText('Lider Tres');
+    await expect(filaProyecto(page, 'Macro Ahorro')).toContainText('0');   // propuestas asociadas
+  });
+
+  test('UI-CFG-03 · el nombre del proyecto es único entre los activos: repetirlo muestra un aviso', async ({ page, request }) => {
+    await (await comoApi(request, E.brigada1)).crearProyecto('Macro Ahorro', 'organizacional', E.lider3);
+    await page.reload();
+    await tipo(page, 'Organizacional').click();
+
+    await crearProyecto(page, 'macro AHORRO', 'Organizacional', 'Lider Uno');
+
+    await expect(aviso(page)).toContainText('Ya existe un proyecto activo con ese nombre');
+    await aviso(page).getByRole('button', { name: /ok|aceptar/i }).click();
+    await expect(filaProyecto(page, 'Macro Ahorro')).toHaveCount(1);
+  });
+
+  test('UI-CFG-04 · faltan datos: el modal pide nombre, tipo y líder antes de guardar', async ({ page }) => {
+    await tipo(page, 'Brigada').click();
+    await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+    await page.locator('#py-nombre').fill('Sin líder');
+
+    await modal(page).getByRole('button', { name: 'Crear proyecto' }).click();
+
+    await expect(aviso(page)).toContainText('obligatorios');
+  });
+
+  test('UI-CFG-05 · se edita un proyecto desde su botón (el modal trae los datos actuales)', async ({ page, request }) => {
+    await (await comoApi(request, E.brigada1)).crearProyecto('Taller semanal', 'brigada', E.lider3);
+    await page.reload();
+    await tipo(page, 'Brigada').click();
+
+    await page.getByRole('button', { name: 'Editar Taller semanal' }).click();
+    await expect(page.locator('#py-nombre')).toHaveValue('Taller semanal');
+    await expect(modal(page)).toContainText('Lider Tres');
+    await page.locator('#py-nombre').fill('Taller quincenal');
+    await modal(page).getByRole('button', { name: 'Guardar cambios' }).click();
+
+    await expect(filaProyecto(page, 'Taller quincenal')).toBeVisible();
+    await expect(filaProyecto(page, 'Taller semanal')).toHaveCount(0);
+  });
+
+  test('UI-CFG-06 · inactivar un proyecto lo oculta; «Ver inactivos» lo muestra marcado y sin acciones', async ({ page, request }) => {
+    await (await comoApi(request, E.brigada1)).crearProyecto('Taller semanal', 'brigada', E.lider3);
+    await page.reload();
+    await tipo(page, 'Brigada').click();
+
+    await page.getByRole('button', { name: 'Inactivar Taller semanal' }).click();
+    await aviso(page).getByRole('button', { name: 'Inactivar' }).click();
+
+    await expect(filaProyecto(page, 'Taller semanal')).toHaveCount(0);
+    await page.getByLabel('Ver inactivos').check();
+    await expect(filaProyecto(page, 'Taller semanal')).toContainText('inactivo');
+    await expect(page.getByRole('button', { name: 'Editar Taller semanal' })).toHaveCount(0);
+  });
+
+  test('UI-CFG-07 · con el «+» se crea un tipo nuevo, queda elegido y los tipos base no se pueden inactivar', async ({ page }) => {
+    await page.getByRole('button', { name: 'Agregar un tipo de proyecto' }).click();
+    await page.locator('#tipo-nombre').fill('Mejora continua');
+    await modal(page).getByRole('button', { name: 'Crear tipo' }).click();
+
+    await expect(tipo(page, 'Mejora continua')).toHaveClass(/activo/);
+    await expect(page.getByText('Proyectos de «Mejora continua»')).toBeVisible();
+
+    await expect(tipo(page, 'Brigada').getByRole('button', { name: 'Inactivar Brigada' })).toHaveCount(0);
+    await expect(tipo(page, 'Organizacional').getByRole('button', { name: 'Inactivar Organizacional' })).toHaveCount(0);
+    await tipo(page, 'Mejora continua').hover();
+    await expect(tipo(page, 'Mejora continua').getByRole('button', { name: 'Inactivar Mejora continua' })).toBeVisible();
+  });
+
+  test('UI-CFG-08 · un tipo repetido se rechaza y un tipo se puede renombrar', async ({ page }) => {
+    await page.getByRole('button', { name: 'Agregar un tipo de proyecto' }).click();
+    await page.locator('#tipo-nombre').fill('Calidad');
+    await modal(page).getByRole('button', { name: 'Crear tipo' }).click();
+    await expect(tipo(page, 'Calidad')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Agregar un tipo de proyecto' }).click();
+    await page.locator('#tipo-nombre').fill('calidad');
+    await modal(page).getByRole('button', { name: 'Crear tipo' }).click();
+    await expect(aviso(page)).toContainText('Ya existe un tipo de proyecto');
+    await aviso(page).getByRole('button', { name: /ok|aceptar/i }).click();
+    await modal(page).getByRole('button', { name: 'Cancelar' }).click();
+
+    await tipo(page, 'Calidad').hover();
+    await page.getByRole('button', { name: 'Renombrar Calidad' }).click();
+    await page.locator('#tipo-nombre').fill('Calidad total');
+    await modal(page).getByRole('button', { name: 'Guardar' }).click();
+    await expect(tipo(page, 'Calidad total')).toBeVisible();
+  });
+
+  test('UI-CFG-09 · un tipo con proyectos activos no se puede inactivar', async ({ page, request }) => {
+    await page.getByRole('button', { name: 'Agregar un tipo de proyecto' }).click();
+    await page.locator('#tipo-nombre').fill('Calidad');
+    await modal(page).getByRole('button', { name: 'Crear tipo' }).click();
+    await crearProyecto(page, 'Proyecto de calidad', 'Calidad', 'Lider Uno');
+    await expect(filaProyecto(page, 'Proyecto de calidad')).toBeVisible();
+
+    await tipo(page, 'Calidad').hover();
+    await page.getByRole('button', { name: 'Inactivar Calidad' }).click();
+    await aviso(page).getByRole('button', { name: 'Inactivar' }).click();
+
+    await expect(aviso(page)).toContainText('proyectos activos');
+  });
+});
