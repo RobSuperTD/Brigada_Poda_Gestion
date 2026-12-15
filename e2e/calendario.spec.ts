@@ -1,5 +1,5 @@
-import { expect, Page, test } from '@playwright/test';
-import { abrirDetalle, aviso, comoApi, elegir, E, entrarComo, irAlMenu, poner, reiniciar, SUGIERE } from './apoyo';
+import { expect, Page } from '@playwright/test';
+import { abrirDetalle, aviso, comoApi, elegir, entrarComo, irAlMenu, reiniciar, test } from './apoyo';
 
 /** UI-CAL · el calendario de seguimientos de propuestas y de proyectos. */
 test.describe('Calendario', () => {
@@ -24,10 +24,11 @@ test.describe('Calendario', () => {
     await expect(page.getByRole('heading', { name: 'Calendario' })).toBeVisible();
   }
 
-  test('UI-CAL-01 · el seguimiento de una propuesta aparece el día que toca en la vista de mes y lleva a la propuesta', async ({ page, request }) => {
-    await poner(request, [{ id: 150, autor: E.autor1, camino: SUGIERE.eliminar }]);
-    await (await comoApi(request, E.brigada1)).seguimiento({ idPropuesta: 150, titulo: 'Llamar a producción', fechaProgramada: cuando(0, 10).iso });
-    await entrarComo(page, E.brigada1);
+  test('UI-CAL-01 · el seguimiento de una propuesta aparece el día que toca en la vista de mes y lleva a la propuesta', async ({ page, request, m }) => {
+    const [l1, l2] = m.lideres(2);
+    const p = m.uno();
+    await (await comoApi(request, m.b1.documento)).seguimiento({ idPropuesta: p.id, titulo: 'Llamar a producción', fechaProgramada: cuando(0, 10).iso });
+    await entrarComo(page, m.b1.documento);
 
     await abrirCalendario(page);
 
@@ -35,15 +36,16 @@ test.describe('Calendario', () => {
     await expect(evento).toHaveCount(1);
     await expect(page.getByRole('gridcell').filter({ has: page.getByRole('button', { name: /Llamar a producción/ }) })).toHaveClass(/hoy/);
     await evento.click();
-    await expect(page).toHaveURL(/\/propuesta\/150/);
+    await expect(page).toHaveURL(new RegExp(`/propuesta/${p.id}`));
   });
 
-  test('UI-CAL-02 · las vistas Semana y Lista muestran los mismos seguimientos y «Hoy» regresa a la fecha actual', async ({ page, request }) => {
-    await poner(request, [{ id: 150, autor: E.autor1, camino: SUGIERE.eliminar }]);
-    const brigada = await comoApi(request, E.brigada1);
-    await brigada.seguimiento({ idPropuesta: 150, titulo: 'Seguimiento de hoy', fechaProgramada: cuando(0, 9).iso });
-    await brigada.seguimiento({ idPropuesta: 150, titulo: 'Seguimiento lejano', fechaProgramada: cuando(60, 9).iso });
-    await entrarComo(page, E.brigada1);
+  test('UI-CAL-02 · las vistas Semana y Lista muestran los mismos seguimientos y «Hoy» regresa a la fecha actual', async ({ page, request, m }) => {
+    const [l1, l2] = m.lideres(2);
+    const p = m.uno();
+    const brigada = await comoApi(request, m.b1.documento);
+    await brigada.seguimiento({ idPropuesta: p.id, titulo: 'Seguimiento de hoy', fechaProgramada: cuando(0, 9).iso });
+    await brigada.seguimiento({ idPropuesta: p.id, titulo: 'Seguimiento lejano', fechaProgramada: cuando(60, 9).iso });
+    await entrarComo(page, m.b1.documento);
     await abrirCalendario(page);
 
     await page.getByRole('button', { name: 'Semana', exact: true }).click();
@@ -51,7 +53,7 @@ test.describe('Calendario', () => {
     await expect(page.getByRole('gridcell').getByRole('button', { name: /Seguimiento lejano/ })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Lista', exact: true }).click();
-    await expect(page.locator('.list-group-item', { hasText: 'Seguimiento de hoy' })).toContainText('Propuesta #150');
+    await expect(page.locator('.list-group-item', { hasText: 'Seguimiento de hoy' })).toContainText(`Propuesta #${p.id}`);
 
     await page.getByRole('button', { name: 'Mes', exact: true }).click();
     await page.getByRole('button', { name: 'Siguiente' }).click();
@@ -60,9 +62,10 @@ test.describe('Calendario', () => {
     await expect(page.getByRole('gridcell').getByRole('button', { name: /Seguimiento de hoy/ })).toHaveCount(1);
   });
 
-  test('UI-CAL-03 · la brigada programa desde el calendario un seguimiento de un proyecto y lo gestiona en un aviso', async ({ page, request }) => {
-    await (await comoApi(request, E.brigada1)).crearProyecto('Taller semanal', 'brigada', E.lider3);
-    await entrarComo(page, E.brigada1);
+  test('UI-CAL-03 · la brigada programa desde el calendario un seguimiento de un proyecto y lo gestiona en un aviso', async ({ page, request, m }) => {
+    const [l1, l2] = m.lideres(2);
+    await (await comoApi(request, m.b1.documento)).crearProyecto('Taller semanal', 'brigada', l1.documento);
+    await entrarComo(page, m.b1.documento);
     await abrirCalendario(page);
 
     await elegir(page.locator('#cal-proyecto'), 'Taller semanal');
@@ -81,9 +84,10 @@ test.describe('Calendario', () => {
     await expect(page.locator('.list-group-item', { hasText: 'Reunión de arranque' })).toContainText('Realizado');
   });
 
-  test('UI-CAL-04 · programar sin proyecto, título o fecha avisa qué falta', async ({ page, request }) => {
-    await (await comoApi(request, E.brigada1)).crearProyecto('Taller semanal', 'brigada', E.lider3);
-    await entrarComo(page, E.brigada1);
+  test('UI-CAL-04 · programar sin proyecto, título o fecha avisa qué falta', async ({ page, request, m }) => {
+    const [l1, l2] = m.lideres(2);
+    await (await comoApi(request, m.b1.documento)).crearProyecto('Taller semanal', 'brigada', l1.documento);
+    await entrarComo(page, m.b1.documento);
     await abrirCalendario(page);
 
     await page.locator('#cal-titulo').fill('Sin proyecto ni fecha');
@@ -92,10 +96,11 @@ test.describe('Calendario', () => {
     await expect(aviso(page)).toContainText('Elija el proyecto');
   });
 
-  test('UI-CAL-05 · un seguimiento cancelado se marca distinto y ya no se puede gestionar', async ({ page, request }) => {
-    await poner(request, [{ id: 150, autor: E.autor1, camino: SUGIERE.eliminar }]);
-    await entrarComo(page, E.brigada1);
-    await abrirDetalle(page, 150);
+  test('UI-CAL-05 · un seguimiento cancelado se marca distinto y ya no se puede gestionar', async ({ page, request, m }) => {
+    const [l1, l2] = m.lideres(2);
+    const p = m.uno();
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
     await page.locator('#seg-titulo').fill('Se cancela');
     await page.locator('#seg-fecha').fill(cuando(0, 11).local);
     await page.getByRole('button', { name: 'Programar' }).click();
@@ -109,13 +114,14 @@ test.describe('Calendario', () => {
     await expect(page.getByRole('gridcell').getByRole('button', { name: /Se cancela/ })).toHaveClass(/cancelado/);
   });
 
-  test('UI-CAL-06 · el líder de un proyecto de brigada ve y programa sus seguimientos; los de otros proyectos no los ve', async ({ page, request }) => {
-    const brigada = await comoApi(request, E.brigada1);
-    const propio = await brigada.crearProyecto('Proyecto del líder', 'brigada', E.lider3);
-    const ajeno = await brigada.crearProyecto('Proyecto ajeno', 'brigada', E.lider1);
+  test('UI-CAL-06 · el líder de un proyecto de brigada ve y programa sus seguimientos; los de otros proyectos no los ve', async ({ page, request, m }) => {
+    const [l1, l2] = m.lideres(2);
+    const brigada = await comoApi(request, m.b1.documento);
+    const propio = await brigada.crearProyecto('Proyecto del líder', 'brigada', l1.documento);
+    const ajeno = await brigada.crearProyecto('Proyecto ajeno', 'brigada', l2.documento);
     await brigada.seguimiento({ idProyecto: propio, titulo: 'Visita propia', fechaProgramada: cuando(0, 9).iso });
     await brigada.seguimiento({ idProyecto: ajeno, titulo: 'Visita ajena', fechaProgramada: cuando(0, 10).iso });
-    await entrarComo(page, E.lider3);
+    await entrarComo(page, l1.documento);
 
     await abrirCalendario(page);
 
@@ -130,8 +136,9 @@ test.describe('Calendario', () => {
     await expect(page.getByRole('gridcell').getByRole('button', { name: /Nueva visita/ })).toHaveCount(1);
   });
 
-  test('UI-CAL-07 · un colaborador sin proyectos entra al calendario y lo ve vacío, sin formulario para programar', async ({ page }) => {
-    await entrarComo(page, E.colaborador);
+  test('UI-CAL-07 · un colaborador sin proyectos entra al calendario y lo ve vacío, sin formulario para programar', async ({ page, m }) => {
+    const [l1, l2] = m.lideres(2);
+    await entrarComo(page, m.libre().documento);
 
     await abrirCalendario(page);
 

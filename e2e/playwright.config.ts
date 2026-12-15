@@ -3,9 +3,9 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
- * Pruebas e2e de interfaz: un navegador real recorre la aplicación completa (frontend compilado + API real + base en memoria),
- * con las fuentes externas (formulario, personas, jerarquía, miembros y Slack) controladas por el servidor de pruebas
- * `MS_Brigada_De_Poda.E2EHost`.
+ * Pruebas e2e de interfaz: un navegador real recorre la aplicación completa con la configuración de desarrollo (frontend compilado + API
+ * real + Snowflake, personas, jerarquía, miembros y Slack reales). Lo único simulado es el ingreso, por cédula; la base de gestión es una
+ * temporal que el servidor `MS_Brigada_De_Poda.E2EHost` crea y borra. Ver `docs/pruebas_e2e_interfaz.md`.
  *
  *   npm run e2e:preparar   # compila el frontend (configuración «e2e») y el servidor de pruebas
  *   npm run e2e            # corre las pruebas (levanta el servidor solo)
@@ -47,6 +47,8 @@ export default defineConfig({
     url: `http://localhost:${puerto}/__e2e/salud`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Apagado ordenado: así el servidor borra su base temporal (con SIGKILL quedaría huérfana hasta la siguiente corrida).
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 20_000 },
     env: { E2E_PUERTO: puerto, E2E_FRONT: front, ASPNETCORE_ENVIRONMENT: 'Development', Logging__LogLevel__Default: 'Warning' }
   }
 });

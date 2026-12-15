@@ -1,91 +1,31 @@
 import { APIRequestContext, expect, Locator, Page } from '@playwright/test';
+import { Prop } from './mundo';
 
-/**
- * Elenco sintético de las pruebas (ninguna persona real); es el mismo del servidor de pruebas (`Mundo.cs`) y de
- * `docs/casos_de_prueba_e2e.md`.
- */
-export const E = {
-  brigada1: '7000001',
-  brigada2: '7000002',
-  brigada3: '7000003',
-  lider1: '8000001',
-  lider2: '8000002',
-  lider3: '8000003',
-  autor1: '9000001',
-  autor2: '9000002',
-  autor3: '9000003',
-  autorSinJefe: '9000004',
-  colaborador: '9000099'
-} as const;
+export { test, Mundo } from './mundo';
+export type { Persona, Prop } from './mundo';
 
-export const NOMBRE = {
-  [E.brigada1]: 'Brigada Uno',
-  [E.brigada2]: 'Brigada Dos',
-  [E.brigada3]: 'Brigada Tres',
-  [E.lider1]: 'Lider Uno',
-  [E.lider2]: 'Lider Dos',
-  [E.lider3]: 'Lider Tres',
-  [E.autor1]: 'Autora Reservada Uno'
-} as Record<string, string>;
-
-export const CORREO = {
-  brigada1: 'brigada1@ejemplo.invalid',
-  brigada2: 'brigada2@ejemplo.invalid',
-  brigada3: 'brigada3@ejemplo.invalid',
-  lider1: 'lider1@ejemplo.invalid',
-  lider3: 'lider3@ejemplo.invalid',
-  autor1: 'autor1@ejemplo.invalid'
-} as const;
-
-/** Lo que sugiere el autor, tal como lo escribe el formulario. */
-export const SUGIERE = {
+/** Cómo se llama cada decisión en pantalla (las del formulario y las de la brigada o el líder). */
+export const ETIQUETA: Record<string, string> = {
   eliminar: 'Eliminar',
-  simplificar: 'Simplificar - Optimizar',
+  simplificar: 'Simplificar',
   automatizar: 'Automatizar',
-  aclarar: 'Aclarar procedimiento',
-  noSe: 'No sé'
-} as const;
-
-export interface RespuestaE2E {
-  id: number;
-  autor: string;
-  camino?: string;
-  actividad?: string;
-  nombreAutor?: string;
-}
+  aclarar_procedimiento: 'Aclarar procedimiento',
+  mantener: 'Mantener',
+  no_se: 'No sé'
+};
 
 // ------------------------------------------------------------------------------------------------ servidor de pruebas
 
-async function enviar(request: APIRequestContext, ruta: string, cuerpo?: unknown): Promise<void> {
-  const respuesta = await request.post(`/__e2e/${ruta}`, cuerpo === undefined ? {} : { data: cuerpo });
-  expect(respuesta.ok(), `/__e2e/${ruta} respondió ${respuesta.status()}`).toBeTruthy();
+/** Deja la base temporal como recién creada: sin fichas, eventos, proyectos ni seguimientos (con los catálogos). */
+export async function reiniciar(request: APIRequestContext): Promise<void> {
+  const respuesta = await request.post('/__e2e/reiniciar', {});
+  expect(respuesta.ok(), `/__e2e/reiniciar respondió ${respuesta.status()}`).toBeTruthy();
 }
 
-/** Deja el mundo como al inicio: base vacía con los catálogos, el elenco completo y ninguna respuesta del formulario. */
-export const reiniciar = (request: APIRequestContext) => enviar(request, 'reiniciar');
-export const poner = (request: APIRequestContext, respuestas: RespuestaE2E[]) => enviar(request, 'respuestas', respuestas);
-export const organizacion = (request: APIRequestContext, cuerpo: { falla?: boolean; jefes?: Record<string, string> }) =>
-  enviar(request, 'organizacion', cuerpo);
-export const miembros = (request: APIRequestContext, lista: { documento: string; nombre: string }[]) => enviar(request, 'miembros', lista);
-export const fuente = (request: APIRequestContext, cuerpo: { caida?: boolean; desactualizada?: boolean }) => enviar(request, 'fuente', cuerpo);
-export const slackFallan = (request: APIRequestContext, correos: string[]) => enviar(request, 'slack/fallan', correos);
-
-export interface MensajeSlack {
-  correo: string;
-  texto: string;
-}
-
-/** Los DM que la aplicación envió (los captura el servidor de pruebas; no sale nada a Slack). */
-export async function slack(request: APIRequestContext): Promise<MensajeSlack[]> {
-  return (await request.get('/__e2e/slack')).json();
-}
-
-export async function estado(request: APIRequestContext): Promise<{ fichas: number; eventos: number; refrescos: number }> {
+/** Cuántas fichas y eventos hay en la base de gestión (para comprobar que consultar no escribe nada). */
+export async function estado(request: APIRequestContext): Promise<{ fichas: number; eventos: number }> {
   return (await request.get('/__e2e/estado')).json();
 }
-
-/** Mensajes de Slack para un correo. */
-export const dmPara = (mensajes: MensajeSlack[], correo: string) => mensajes.filter(m => m.correo === correo);
 
 // ------------------------------------------------------------------------------------------------ sesión y navegación
 
@@ -133,7 +73,7 @@ export async function abrirMisDecisiones(page: Page): Promise<void> {
 }
 
 export async function esperarTabla(page: Page): Promise<void> {
-  await expect(page.locator('.placeholder')).toHaveCount(0);
+  await expect(page.locator('.placeholder')).toHaveCount(0, { timeout: 30_000 });   // las fuentes reales pueden tardar
 }
 
 /** Las filas de propuestas de la tabla (sin las de grupo ni la de «vacío»). */
@@ -187,10 +127,9 @@ export async function etiquetasDeLinea(page: Page): Promise<string[]> {
   return (await tarjetaLinea(page).locator('.linea li .fw-semibold').allTextContents()).map(t => t.trim());
 }
 
-/** Atajo (por la API): deja una propuesta en proceso con decisión final «eliminar» (el líder coincide con el autor). */
-export async function conDecisionFinal(request: APIRequestContext, id = 150): Promise<void> {
-  await poner(request, [{ id, autor: E.autor1, camino: SUGIERE.eliminar, actividad: 'Pegar datos a mano' }]);
-  await (await comoApi(request, E.lider1)).decisionLider(id, 'eliminar');
+/** Atajo (por la API): deja una propuesta en proceso con decisión final: su líder decide lo mismo que sugirió el autor. */
+export async function conDecisionFinal(request: APIRequestContext, p: Prop): Promise<void> {
+  await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, p.camino);
 }
 
 /** Mensaje de SweetAlert abierto (errores y confirmaciones de la aplicación). */
@@ -254,6 +193,6 @@ export async function cerrarPropuesta(page: Page): Promise<void> {
 /** «Cambiar el líder» del detalle: busca a la persona, la elige y acepta la confirmación. */
 export async function cambiarLider(page: Page, nombre: string): Promise<void> {
   await buscadorDeLider(page).fill(nombre);
-  await page.getByRole('option', { name: new RegExp(nombre) }).click();
+  await page.getByRole('option').filter({ hasText: nombre }).first().click();
   await aviso(page).getByRole('button', { name: 'Asignar', exact: true }).click();
 }

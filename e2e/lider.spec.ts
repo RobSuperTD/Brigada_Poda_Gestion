@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
-import { cambiarLider,
-  abrirBacklog, abrirDetalle, abrirMisDecisiones, cambiarA, comoApi, conDecisionFinal, dato, decidirLider, dmPara, CORREO, E, entrarComo, eventoVisible,
-  buscadorDeLider, fila, filas, organizacion, poner, reiniciar, slack, SUGIERE, tarjetaLider
+import { expect } from '@playwright/test';
+import {
+  abrirDetalle, abrirMisDecisiones, buscadorDeLider, cambiarA, cambiarLider, comoApi, conDecisionFinal, dato, decidirLider, entrarComo,
+  eventoVisible, fila, filas, reiniciar, test, tarjetaLider
 } from './apoyo';
 
 /** UI-LID · el líder: lo que ve en «Mis decisiones», el anonimato y cómo la brigada lo cambia. */
@@ -10,61 +10,62 @@ test.describe('Líder', () => {
     await reiniciar(request);
   });
 
-  test('UI-LID-01 · «Mis decisiones» lista solo las propuestas del líder, incluso las derivadas sin ficha', async ({ page, request }) => {
-    await poner(request, [
-      { id: 100, autor: E.autor1, camino: SUGIERE.eliminar },
-      { id: 101, autor: E.autor2, camino: SUGIERE.simplificar },
-      { id: 102, autor: E.autor3, camino: SUGIERE.eliminar }
-    ]);
+  const pendientes = (page: import('@playwright/test').Page) =>
+    page.locator('app-tarjeta-estadistica').filter({ hasText: 'Pendientes de mi decisión' });
 
-    await entrarComo(page, E.lider1);
-    await abrirMisDecisiones(page);
-    await expect(filas(page)).toHaveCount(2);
-    await expect(fila(page, 100)).toBeVisible();
-    await expect(fila(page, 101)).toBeVisible();
-    await expect(page.locator('app-tarjeta-estadistica').filter({ hasText: 'Pendientes de mi decisión' })).toContainText('2');
+  test('UI-LID-01 · «Mis decisiones» lista solo las propuestas del líder, incluso las derivadas sin ficha', async ({ page, m }) => {
+    const [a] = m.delMismoLider(2);
+    const suyas = m.deLider(a.lider!.documento);
+    const otra = m.tomar(1, { excluir: suyas.map(p => p.id) })[0];
+    await entrarComo(page, a.lider!.documento);
 
-    await cambiarA(page, E.lider2);
     await abrirMisDecisiones(page);
-    await expect(filas(page)).toHaveCount(1);
-    await expect(fila(page, 102)).toBeVisible();
+
+    await expect(filas(page)).toHaveCount(suyas.length);
+    for (const p of suyas) await expect(fila(page, p.id)).toBeVisible();
+    await expect(pendientes(page)).toContainText(String(suyas.length));
+
+    await cambiarA(page, otra.lider!.documento);
+    await abrirMisDecisiones(page);
+    await expect(filas(page)).toHaveCount(m.deLider(otra.lider!.documento).length);
+    await expect(fila(page, otra.id)).toBeVisible();
+    await expect(fila(page, a.id)).toHaveCount(0);
   });
 
-  test('UI-LID-02 · un colaborador que no es líder de nada ve «Mis decisiones» vacía', async ({ page, request }) => {
-    await poner(request, [{ id: 100, autor: E.autor1, camino: SUGIERE.eliminar }]);
-
-    await entrarComo(page, E.colaborador);
+  test('UI-LID-02 · un colaborador que no es líder de nada ve «Mis decisiones» vacía', async ({ page, m }) => {
+    await entrarComo(page, m.libre().documento);
     await abrirMisDecisiones(page);
 
     await expect(filas(page)).toHaveCount(0);
     await expect(page.getByText('Sin decisiones pendientes')).toBeVisible();
   });
 
-  test('UI-LID-03 · anonimato: el líder no ve al autor ni al responsable en la lista, el detalle ni la línea de tiempo', async ({ page, request }) => {
-    await poner(request, [{ id: 100, autor: E.autor1, camino: SUGIERE.eliminar, actividad: 'Pegar datos a mano' }]);
-    await (await comoApi(request, E.brigada2)).decisionBrigada(100, 'simplificar');   // crea la ficha: responsable y eventos
+  test('UI-LID-03 · anonimato: el líder no ve al autor ni al responsable en la lista, el detalle ni la línea de tiempo', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'eliminar' });
+    await (await comoApi(request, m.b2.documento)).decisionBrigada(p.id, 'simplificar');   // crea la ficha: responsable y eventos
+    const responsable = m.porDocumento[0];
 
-    await entrarComo(page, E.lider1);
+    await entrarComo(page, p.lider!.documento);
     await abrirMisDecisiones(page);
     await expect(page.locator('thead')).not.toContainText(/autor|responsable/i);
-    await expect(page.locator('body')).not.toContainText('Autora Reservada Uno');
-    await expect(page.locator('body')).not.toContainText(E.autor1);
+    await expect(page.locator('body')).not.toContainText(p.autor.nombre);
+    await expect(page.locator('body')).not.toContainText(p.autor.documento);
 
-    await abrirDetalle(page, 100);
-    await expect(page.locator('body')).not.toContainText('Autora Reservada Uno');
-    await expect(page.locator('body')).not.toContainText(E.autor1);
+    await abrirDetalle(page, p.id);
+    await expect(page.locator('body')).not.toContainText(p.autor.nombre);
+    await expect(page.locator('body')).not.toContainText(p.autor.documento);
     await expect(page.getByText('Responsable de la brigada')).toHaveCount(0);
     await expect(page.locator('.linea')).not.toContainText('Responsable asignado');
-    await expect(page.locator('.linea')).not.toContainText('Brigada Dos');
+    await expect(page.locator('.linea')).not.toContainText(responsable.nombre);
   });
 
-  test('UI-LID-04 · el líder solo ve en su línea de tiempo los eventos que le corresponden', async ({ page, request }) => {
-    await poner(request, [{ id: 100, autor: E.autor1, camino: SUGIERE.eliminar }]);
-    const brigada = await comoApi(request, E.brigada2);
-    await brigada.decisionBrigada(100, 'simplificar');
-    await brigada.comentar(100, 'Nota interna de la brigada.');
-    await entrarComo(page, E.lider1);
-    await abrirDetalle(page, 100);
+  test('UI-LID-04 · el líder solo ve en su línea de tiempo los eventos que le corresponden', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'eliminar' });
+    const brigada = await comoApi(request, m.b2.documento);
+    await brigada.decisionBrigada(p.id, 'simplificar');
+    await brigada.comentar(p.id, 'Nota interna de la brigada.');
+    await entrarComo(page, p.lider!.documento);
+    await abrirDetalle(page, p.id);
 
     await expect(eventoVisible(page, 'Líder asignado')).toBeVisible();
     await expect(eventoVisible(page, 'Ingresada desde el formulario')).toBeVisible();
@@ -73,93 +74,67 @@ test.describe('Líder', () => {
     }
   });
 
-  test('UI-LID-05 · la brigada cambia el líder: el nuevo la ve, el anterior ya no, se descarta su decisión y se avisa por Slack', async ({ page, request }) => {
-    await poner(request, [{ id: 150, autor: E.autor1, camino: SUGIERE.simplificar }]);
-    await (await comoApi(request, E.lider1)).decisionLider(150, 'eliminar');   // sin concordancia: sigue en revisión
-    await entrarComo(page, E.brigada1);
-    await abrirDetalle(page, 150);
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText('Lider Uno');
+  test('UI-LID-05 · la brigada cambia el líder: el nuevo la ve, el anterior ya no y se descarta la decisión del anterior', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'simplificar' });
+    const nuevo = m.otroLider(p);
+    await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'eliminar');   // sin concordancia: sigue en revisión
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
+    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(p.lider!.nombre);
 
-    await cambiarLider(page, 'Lider Tres');
+    await cambiarLider(page, nuevo.nombre);
 
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText('Lider Tres');
+    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(nuevo.nombre);
     await expect(dato(tarjetaLider(page), 'Líder')).not.toContainText('por jerarquía');
     await expect(eventoVisible(page, 'Decisión del líder descartada')).toBeVisible();
-    await expect(page.locator('.card', { hasText: 'Decisiones' }).first().locator('dt', { hasText: 'Decisión del líder' }).locator('xpath=following-sibling::dd[1]')).toContainText('—');
+    await expect(page.locator('.card', { hasText: 'Decisiones' }).first().locator('dt', { hasText: 'Decisión del líder' })
+      .locator('xpath=following-sibling::dd[1]')).toContainText('—');
 
-    const mensajes = await slack(request);
-    expect(dmPara(mensajes, CORREO.lider3)).toHaveLength(1);
-    expect(dmPara(mensajes, CORREO.lider3)[0].texto).toContain('líder');
-
-    await cambiarA(page, E.lider1);
+    await cambiarA(page, p.lider!.documento);
     await abrirMisDecisiones(page);
-    await expect(filas(page)).toHaveCount(0);
-    await cambiarA(page, E.lider3);
+    await expect(fila(page, p.id)).toHaveCount(0);
+    await cambiarA(page, nuevo.documento);
     await abrirMisDecisiones(page);
-    await expect(fila(page, 150)).toBeVisible();
+    await expect(fila(page, p.id)).toBeVisible();
   });
 
-  test('UI-LID-06 · sin líder (autor sin jefe) la propuesta lo pide y, asignado uno, ese líder ya puede decidir', async ({ page, request }) => {
-    await poner(request, [{ id: 150, autor: E.autorSinJefe, camino: SUGIERE.eliminar }]);
-    await entrarComo(page, E.brigada1);
-    await abrirDetalle(page, 150);
+  test('UI-LID-06 · sin líder (autor sin jefe) la propuesta lo pide y, asignado uno, ese líder ya puede decidir', async ({ page, m }) => {
+    const p = m.uno({ conLider: false });
+    const nuevo = m.otroLider(p);
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
     await expect(dato(tarjetaLider(page), 'Líder')).toContainText('Sin líder: asígnelo para poder decidir');
 
-    await cambiarLider(page, 'Lider Tres');
-    await expect(dato(tarjetaLider(page), 'Líder')).toContainText('Lider Tres');
+    await cambiarLider(page, nuevo.nombre);
+    await expect(dato(tarjetaLider(page), 'Líder')).toContainText(nuevo.nombre);
 
-    await cambiarA(page, E.lider3);
-    await abrirDetalle(page, 150);
+    await cambiarA(page, nuevo.documento);
+    await abrirDetalle(page, p.id);
     await decidirLider(page, 'Eliminar');
-    await expect(dato(page.locator('.card', { hasText: 'Decisiones' }).first(), 'Decisión final')).toContainText('Eliminar');
+    await expect(dato(page.locator('.card', { hasText: 'Decisiones' }).first(), 'Decisión del líder')).toContainText('Eliminar');
   });
 
-  test('UI-LID-07 · con decisión final ya no se puede cambiar el líder', async ({ page, request }) => {
-    await conDecisionFinal(request);
-    await entrarComo(page, E.brigada1);
-    await abrirDetalle(page, 150);
+  test('UI-LID-07 · con decisión final ya no se puede cambiar el líder', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'eliminar' });
+    await conDecisionFinal(request, p);
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
 
     await expect(tarjetaLider(page).getByText('Cambiar el líder')).toHaveCount(0);
     await expect(buscadorDeLider(page)).toHaveCount(0);
   });
 
-  test('UI-LID-08 · el buscador de líder muestra nombre y cargo, y avisa de quién no tiene correo; nunca muestra correos', async ({ page, request }) => {
-    await poner(request, [{ id: 150, autor: E.autor1, camino: SUGIERE.eliminar }]);
-    await entrarComo(page, E.brigada1);
-    await abrirDetalle(page, 150);
+  test('UI-LID-08 · el buscador de líder muestra nombre y cargo, y nunca correos', async ({ page, m }) => {
+    const p = m.uno({ camino: 'eliminar' });
+    const buscado = m.otroLider(p);
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
 
-    await buscadorDeLider(page).fill('Lider');
-    const opciones = page.getByRole('option');
-    await expect(opciones.filter({ hasText: 'Lider Tres' })).toContainText('SUPERVISOR');
-    await expect(opciones.filter({ hasText: 'Lider Dos' })).toContainText('sin correo');
-    await expect(page.locator('body')).not.toContainText('@ejemplo.invalid');
-  });
+    await buscadorDeLider(page).fill(buscado.nombre);
 
-  test('UI-LID-09 · el líder guardado no cambia aunque cambie la jerarquía; las propuestas sin ficha sí siguen a la estructura', async ({ page, request }) => {
-    await poner(request, [
-      { id: 150, autor: E.autor1, camino: SUGIERE.eliminar },
-      { id: 151, autor: E.autor1, camino: SUGIERE.eliminar }
-    ]);
-    await (await comoApi(request, E.brigada1)).decisionBrigada(150, 'eliminar');   // guarda a Lider Uno en la 150
-    await organizacion(request, { jefes: { [E.autor1]: E.lider2 } });
-
-    await entrarComo(page, E.brigada1);
-    await abrirBacklog(page);
-
-    await expect(fila(page, 150)).toContainText('Lider Uno');
-    await expect(fila(page, 150).getByText('por jerarquía')).toHaveCount(0);
-    await expect(fila(page, 151)).toContainText('Lider Dos');
-    await expect(fila(page, 151).getByText('por jerarquía')).toBeVisible();
-  });
-
-  test('UI-LID-10 · con la estructura de jefes caída «Mis decisiones» avisa en lugar de mostrar una lista vacía', async ({ page, request }) => {
-    await poner(request, [{ id: 100, autor: E.autor1, camino: SUGIERE.eliminar }]);
-    await organizacion(request, { falla: true });
-
-    await entrarComo(page, E.lider1);
-    await page.goto('/mis-decisiones');
-
-    await expect(page.locator('.alert-warning')).toBeVisible();
-    await expect(filas(page)).toHaveCount(0);
+    const opcion = page.getByRole('option').filter({ hasText: buscado.nombre }).first();
+    await expect(opcion).toBeVisible();
+    if (buscado.cargo) await expect(opcion).toContainText(buscado.cargo);
+    await expect(page.locator('body')).not.toContainText('@');
   });
 });
