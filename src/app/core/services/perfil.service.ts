@@ -29,7 +29,7 @@ export class PerfilService {
     return this.tienePermiso(PERMISO_GESTIONAR);
   }
 
-  /** Permiso 924: puede ver «Mis decisiones» (que solo muestra las propuestas donde es líder). */
+  /** Permiso 924: puede ver «Gestionar decisiones» (que solo muestra las propuestas donde es líder). */
   puedeLider(): boolean {
     return this.tienePermiso(PERMISO_LIDER);
   }

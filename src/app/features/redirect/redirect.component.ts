@@ -28,13 +28,13 @@ export class RedirectComponent implements OnInit {
     forkJoin([this.perfilService.cargar(), this.funcionalidades.asegurar()]).subscribe({
       next: ([perfil, flags]) =>
         this.router.navigate([this.rutaInicial(perfil, flags.formularioPoda)], { replaceUrl: true }),
-      error: () => this.router.navigate(['/mis-decisiones'], { replaceUrl: true })
+      error: () => this.router.navigate(['/gestionar-decisiones'], { replaceUrl: true })
     });
   }
 
   private rutaInicial(perfil: { esMiembroComite: boolean; esJefeInmediato: boolean }, modoHeredado: boolean): string {
     if (perfil.esMiembroComite) return '/backlog';
-    if (!modoHeredado) return '/mis-decisiones';
+    if (!modoHeredado) return '/gestionar-decisiones';
     if (perfil.esJefeInmediato) return '/aprobaciones';
     return '/propuesta/mias';
   }

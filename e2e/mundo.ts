@@ -109,7 +109,7 @@ export class Mundo {
     return grupo.slice(0, n);
   }
 
-  /** Cuántas propuestas tiene un líder en el formulario (las aptas y las demás: lo que ve en «Mis decisiones»). */
+  /** Cuántas propuestas tiene un líder en el formulario (las aptas y las demás: lo que ve en «Gestionar decisiones»). */
   deLider(documento: string): Prop[] {
     return this.props.filter(p => p.lider?.documento === documento);
   }
@@ -135,7 +135,7 @@ export class Mundo {
     return l;
   }
 
-  /** Una persona activa que no es de la brigada ni líder ni autor de ninguna propuesta: ve «Mis decisiones» vacía. */
+  /** Una persona activa que no es de la brigada ni líder ni autor de ninguna propuesta: ve «Gestionar decisiones» vacía. */
   libre(): Persona {
     const ocupados = new Set<string>([...this.props.flatMap(p => [p.autor.documento, p.lider?.documento ?? ''])]);
     const p = this.personas.find(x => !ocupados.has(x.documento));

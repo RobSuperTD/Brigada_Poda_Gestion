@@ -105,9 +105,9 @@ test.describe('Configuración de proyectos', () => {
     await expect(page.getByRole('button', { name: 'Editar Taller semanal' })).toHaveCount(0);
   });
 
-  test('UI-CFG-07 · con el «+» se crea un tipo nuevo, queda elegido y los tipos base no se pueden inactivar', async ({ page, m }) => {
+  test('UI-CFG-07 · con «Nuevo tipo de proyecto» se crea un tipo, queda elegido y los tipos base no se pueden inactivar', async ({ page, m }) => {
     const [l1, l2] = m.lideres(2);
-    await page.getByRole('button', { name: 'Agregar un tipo de proyecto' }).click();
+    await page.getByRole('button', { name: 'Nuevo tipo de proyecto' }).click();
     await page.locator('#tipo-nombre').fill('Mejora continua');
     await modal(page).getByRole('button', { name: 'Crear tipo' }).click();
 
@@ -122,12 +122,12 @@ test.describe('Configuración de proyectos', () => {
 
   test('UI-CFG-08 · un tipo repetido se rechaza y un tipo se puede renombrar', async ({ page, m }) => {
     const [l1, l2] = m.lideres(2);
-    await page.getByRole('button', { name: 'Agregar un tipo de proyecto' }).click();
+    await page.getByRole('button', { name: 'Nuevo tipo de proyecto' }).click();
     await page.locator('#tipo-nombre').fill('Calidad');
     await modal(page).getByRole('button', { name: 'Crear tipo' }).click();
     await expect(tipo(page, 'Calidad')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Agregar un tipo de proyecto' }).click();
+    await page.getByRole('button', { name: 'Nuevo tipo de proyecto' }).click();
     await page.locator('#tipo-nombre').fill('calidad');
     await modal(page).getByRole('button', { name: 'Crear tipo' }).click();
     await expect(aviso(page)).toContainText('Ya existe un tipo de proyecto');
@@ -143,7 +143,7 @@ test.describe('Configuración de proyectos', () => {
 
   test('UI-CFG-09 · un tipo con proyectos activos no se puede inactivar', async ({ page, request, m }) => {
     const [l1, l2] = m.lideres(2);
-    await page.getByRole('button', { name: 'Agregar un tipo de proyecto' }).click();
+    await page.getByRole('button', { name: 'Nuevo tipo de proyecto' }).click();
     await page.locator('#tipo-nombre').fill('Calidad');
     await modal(page).getByRole('button', { name: 'Crear tipo' }).click();
     await crearProyecto(page, 'Proyecto de calidad', 'Calidad', l2.nombre);

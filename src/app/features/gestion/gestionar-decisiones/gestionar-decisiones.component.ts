@@ -18,13 +18,13 @@ import { TarjetaEstadisticaComponent } from '../../../shared/components/tarjeta-
 import { TablaGestionBase } from '../tabla-gestion.base';
 
 /**
- * «Mis decisiones» (tanda 3 §2.9): las propuestas donde el usuario es líder, guardado o derivado por jerarquía.
+ * «Gestionar decisiones» (tanda 3 §2.9): las propuestas donde el usuario es líder, guardado o derivado por jerarquía.
  * Son anónimas: sin autor, responsable ni impacto, y la decisión de la brigada no se ve hasta la final. Mismo patrón
  * de tabla que el backlog: tarjetas de estadísticas, búsqueda y agrupación en la cabecera, filtros y orden en
  * cada encabezado y acciones fijas a la derecha.
  */
 @Component({
-  selector: 'app-mis-decisiones',
+  selector: 'app-gestionar-decisiones',
   providers: [TablaGestionService],
   imports: [
     DatePipe,
@@ -39,7 +39,7 @@ import { TablaGestionBase } from '../tabla-gestion.base';
     LoaderComponent,
     TarjetaEstadisticaComponent
   ],
-  templateUrl: './mis-decisiones.component.html',
+  templateUrl: './gestionar-decisiones.component.html',
   styles: [
     `
       td a { color: var(--primary-700); text-decoration: none; }
@@ -48,7 +48,7 @@ import { TablaGestionBase } from '../tabla-gestion.base';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MisDecisionesComponent extends TablaGestionBase implements OnInit {
+export class GestionarDecisionesComponent extends TablaGestionBase implements OnInit {
   private readonly proyectosApi = inject(ProyectoService);
 
   protected readonly alcance = 'lider' as const;

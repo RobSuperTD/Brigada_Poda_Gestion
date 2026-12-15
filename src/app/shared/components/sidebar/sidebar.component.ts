@@ -76,7 +76,7 @@ export class SidebarComponent implements OnInit {
         const items: ItemMenu[] = [
           { ruta: '/propuesta/mias', etiqueta: 'Mis propuestas', icono: 'bi-clipboard-data', funcionalidad: 'misPropuestas' },
           { ruta: '/backlog', etiqueta: 'Backlog', icono: 'bi-kanban', soloComite: true },
-          { ruta: '/mis-decisiones', etiqueta: 'Mis decisiones', icono: 'bi-clipboard-check', soloLider: true, soloFlujoNuevo: true },
+          { ruta: '/gestionar-decisiones', etiqueta: 'Gestionar decisiones', icono: 'bi-clipboard-check', soloLider: true, soloFlujoNuevo: true },
           { ruta: '/calendario', etiqueta: 'Calendario', icono: 'bi-calendar-event', soloLider: true, soloFlujoNuevo: true },
           { ruta: '/configuracion/proyectos', etiqueta: 'Proyectos', icono: 'bi-diagram-3', soloComite: true, soloFlujoNuevo: true },
           { ruta: '/olas', etiqueta: 'Olas', icono: 'bi-layers', soloComite: true, funcionalidad: 'olas' },

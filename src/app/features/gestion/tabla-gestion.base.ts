@@ -15,7 +15,7 @@ import { CAMINOS_DECISION, OPCIONES_CAMINO, OPCIONES_ESTADO, etiquetaCamino, eti
 import { DireccionOrden, OpcionFiltro } from '../../shared/components/columna-tabla/columna-tabla.component';
 
 /**
- * Comportamiento común de las tablas del flujo nuevo (backlog de la brigada y «Mis decisiones»), con el mismo patrón
+ * Comportamiento común de las tablas del flujo nuevo (backlog de la brigada y «Gestionar decisiones»), con el mismo patrón
  * que las del flujo anterior: tarjetas de estadísticas arriba, búsqueda en la cabecera de la tabla, agrupación con un
  * desplegable, filtros y orden en el encabezado de cada columna (`th[appColumna]`), paginación de 15 y
  * columna de acciones fija a la derecha. Cada pantalla provee su propio `TablaGestionService`.

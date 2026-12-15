@@ -6,22 +6,29 @@
         @if (esBrigada()) { Seguimientos de propuestas y de proyectos. } @else { Seguimientos de los proyectos de brigada que usted lidera. }
       </p>
     </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      @if (proyectosProgramables().length > 0) {
+        <button type="button" class="btn btn-sm btn-primary" (click)="abrirModal()">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Programar seguimiento
+        </button>
+      }
     <div class="btn-group btn-group-sm" role="group" aria-label="Vista del calendario">
       <button type="button" class="btn" [class.btn-primary]="vista() === 'mes'" [class.btn-outline-secondary]="vista() !== 'mes'" (click)="cambiarVista('mes')">Mes</button>
       <button type="button" class="btn" [class.btn-primary]="vista() === 'semana'" [class.btn-outline-secondary]="vista() !== 'semana'" (click)="cambiarVista('semana')">Semana</button>
       <button type="button" class="btn" [class.btn-primary]="vista() === 'lista'" [class.btn-outline-secondary]="vista() !== 'lista'" (click)="cambiarVista('lista')">Lista</button>
     </div>
+    </div>
   </div>
 
-  <div class="card mb-3">
-    <div class="card-header d-flex align-items-center gap-2">
+  <div class="card mb-3 calendario-tarjeta">
+    <div class="card-header d-flex align-items-center gap-2 py-2">
       <button type="button" class="btn btn-sm btn-outline-secondary" (click)="mover(-1)" aria-label="Anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
       <button type="button" class="btn btn-sm btn-outline-secondary" (click)="hoy()">Hoy</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" (click)="mover(1)" aria-label="Siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       <strong class="ms-2 text-capitalize">{{ titulo() }}</strong>
     </div>
 
-    <div class="card-body position-relative">
+    <div class="card-body position-relative p-2">
       @if (ocupado()) { <app-loader tamano="lg" [texto]="guardando() ? 'Guardando…' : 'Cargando seguimientos…'" [superpuesto]="true" /> }
 
       @if (vista() !== 'lista') {
@@ -60,41 +67,53 @@
       }
     </div>
   </div>
-
-  @if (proyectosProgramables().length > 0) {
-    <div class="card">
-      <div class="card-header fw-semibold">Programar un seguimiento de proyecto</div>
-      <div class="card-body">
-        <div class="row g-2 align-items-end">
-          <div class="col-12 col-md-3">
-            <label class="form-label small mb-1" for="cal-proyecto">Proyecto</label>
-            <select id="cal-proyecto" class="form-select form-select-sm" [(ngModel)]="segProyecto">
-              <option [ngValue]="null">Elegir…</option>
-              @for (p of proyectosProgramables(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
-            </select>
-          </div>
-          <div class="col-12 col-md-3">
-            <label class="form-label small mb-1" for="cal-titulo">Título</label>
-            <input id="cal-titulo" class="form-control form-control-sm" maxlength="200" [(ngModel)]="segTitulo">
-          </div>
-          <div class="col-6 col-md-2">
-            <label class="form-label small mb-1" for="cal-fecha">Fecha y hora</label>
-            <input id="cal-fecha" type="datetime-local" class="form-control form-control-sm" [(ngModel)]="segFecha">
-          </div>
-          @if (esBrigada()) {
-            <div class="col-6 col-md-2">
-              <label class="form-label small mb-1" for="cal-resp">Responsable</label>
-              <app-selector-persona #selectorResponsable idCampo="cal-resp" [opciones]="miembros()" placeholder="Yo (por defecto)"
-                                    (seleccionada)="segResponsable = $event.documento" (limpiada)="segResponsable = ''" />
+@if (modalSeguimiento()) {
+  <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="cal-modal-titulo" (click)="cerrarModal()">
+    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="cal-modal-titulo" class="modal-title h6 mb-0">Programar un seguimiento de proyecto</h2>
+          <button type="button" class="btn-close" [disabled]="guardando()" (click)="cerrarModal()" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2">
+            <div class="col-12">
+              <label class="form-label small mb-1" for="cal-proyecto">Proyecto</label>
+              <select id="cal-proyecto" class="form-select form-select-sm" [(ngModel)]="segProyecto">
+                <option [ngValue]="null">Elegir…</option>
+                @for (p of proyectosProgramables(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
+              </select>
             </div>
-          }
-          <div class="col-12 col-md-2"><button type="button" class="btn btn-sm btn-primary w-100" [disabled]="guardando()" (click)="programar()">@if (guardando()) { <app-loader tamano="xs" class="me-1" /> }Programar</button></div>
-          <div class="col-12">
-            <label class="form-label small mb-1" for="cal-desc">Descripción (opcional)</label>
-            <input id="cal-desc" class="form-control form-control-sm" maxlength="4000" [(ngModel)]="segDescripcion">
+            <div class="col-12">
+              <label class="form-label small mb-1" for="cal-titulo">Título</label>
+              <input id="cal-titulo" class="form-control form-control-sm" maxlength="200" [(ngModel)]="segTitulo">
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label small mb-1" for="cal-fecha">Fecha y hora</label>
+              <input id="cal-fecha" type="datetime-local" class="form-control form-control-sm" [(ngModel)]="segFecha">
+            </div>
+            @if (esBrigada()) {
+              <div class="col-12 col-md-6">
+                <label class="form-label small mb-1" for="cal-resp">Responsable</label>
+                <app-selector-persona #selectorResponsable idCampo="cal-resp" [opciones]="miembros()" placeholder="Yo (por defecto)"
+                                      (seleccionada)="segResponsable = $event.documento" (limpiada)="segResponsable = ''" />
+              </div>
+            }
+            <div class="col-12">
+              <label class="form-label small mb-1" for="cal-desc">Descripción (opcional)</label>
+              <input id="cal-desc" class="form-control form-control-sm" maxlength="4000" [(ngModel)]="segDescripcion">
+            </div>
           </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cerrarModal()">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="programar()">
+            @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }Programar
+          </button>
         </div>
       </div>
     </div>
-  }
+  </div>
+  <div class="modal-backdrop show"></div>
+}
 </section>

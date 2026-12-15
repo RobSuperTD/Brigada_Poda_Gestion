@@ -1,7 +1,7 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import Swal from 'sweetalert2';
 
@@ -42,7 +42,6 @@ import { SelectorPersonaComponent } from '../../../shared/components/selector-pe
     DatePipe,
     DecimalPipe,
     FormsModule,
-    RouterLink,
     BadgeEstadoComponent,
     BadgeValorComponent,
     LoaderComponent,
@@ -91,6 +90,29 @@ export class DetalleGestionComponent implements OnInit {
 
   /** Brigada y administrador: permiso 923. */
   protected readonly esBrigada = computed(() => this.perfilService.esBrigada());
+
+  private readonly location = inject(Location);
+  private readonly router = inject(Router);
+
+  /** Destino de «Volver» cuando no hay una página anterior de la aplicación (se abrió el enlace directo, p. ej. desde Slack). */
+  private readonly rutaPorDefecto = computed(() => (this.esBrigada() ? '/backlog' : '/gestionar-decisiones'));
+
+  /** `href` real del enlace (respeta el `baseHref`), para abrirlo en otra pestaña con clic derecho. */
+  protected readonly hrefVolver = computed(() => this.location.prepareExternalUrl(this.rutaPorDefecto()));
+
+  /**
+   * Vuelve a la página desde la que se llegó (backlog, gestionar decisiones, calendario…), con sus filtros. Si no hay
+   * una anterior dentro de la aplicación, va a la lista que le corresponde al rol.
+   */
+  protected volver(evento: Event): void {
+    const mouse = evento as MouseEvent;
+    if (mouse.ctrlKey || mouse.metaKey || mouse.shiftKey || mouse.button === 1) return;   // abrir en otra pestaña
+
+    evento.preventDefault();
+    const idNavegacion = (history.state as { navigationId?: number } | null)?.navigationId ?? 1;
+    if (idNavegacion > 1) this.location.back();
+    else void this.router.navigateByUrl(this.rutaPorDefecto(), { replaceUrl: true });
+  }
   /** El usuario es el líder de esta propuesta (guardado o derivado). */
   protected readonly esLider = computed(() => {
     const documento = this.perfilService.perfil()?.documento;

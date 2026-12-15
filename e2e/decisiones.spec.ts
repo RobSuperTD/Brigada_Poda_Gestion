@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, abrirMisDecisiones, aviso, cambiarA, comoApi, confirmar, conDecisionFinal, dato, decidirBrigada, decidirLider,
+  abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, comoApi, confirmar, conDecisionFinal, dato, decidirBrigada, decidirLider,
   entrarComo, eventoVisible, fila, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLinea
 } from './apoyo';
 
@@ -26,10 +26,10 @@ test.describe('Decisiones', () => {
     await expect(eventoVisible(page, 'Decisión de la brigada')).toBeVisible();
   });
 
-  test('UI-DEC-02 · el líder derivado decide desde «Mis decisiones» sobre una propuesta sin ficha y queda la decisión final', async ({ page, m }) => {
+  test('UI-DEC-02 · el líder derivado decide desde «Gestionar decisiones» sobre una propuesta sin ficha y queda la decisión final', async ({ page, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await entrarComo(page, p.lider!.documento);
-    await abrirMisDecisiones(page);
+    await abrirGestionarDecisiones(page);
     await expect(fila(page, p.id)).toContainText(p.actividad.slice(0, 40));
     await expect(fila(page, p.id).locator('app-badge-estado')).toContainText('Nueva');
 

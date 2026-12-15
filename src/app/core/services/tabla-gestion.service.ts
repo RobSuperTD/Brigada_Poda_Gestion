@@ -4,7 +4,7 @@ import { FiltroGestion } from '../models/gestion.model';
 import { CampoAgrupacionGestion } from '../utils/agrupacion-gestion.util';
 
 /**
- * Estado de las tablas del flujo nuevo (backlog de la brigada y «Mis decisiones»): filtros por columna (los de
+ * Estado de las tablas del flujo nuevo (backlog de la brigada y «Gestionar decisiones»): filtros por columna (los de
  * catálogo aceptan varias opciones), orden, búsqueda, agrupación y rangos. Es el equivalente de
  * `TablaPropuestasService` del flujo anterior; cada pantalla lo provee para tener su propio estado.
  */

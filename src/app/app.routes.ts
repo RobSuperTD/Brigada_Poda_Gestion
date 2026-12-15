@@ -54,10 +54,11 @@ export const routes: Routes = [
       }
     }
   },
+  { path: 'mis-decisiones', redirectTo: 'gestionar-decisiones', pathMatch: 'full' },   // nombre anterior (marcadores guardados)
   {
-    path: 'mis-decisiones',
+    path: 'gestionar-decisiones',
     loadComponent: () =>
-      import('./features/gestion/mis-decisiones/mis-decisiones.component').then(m => m.MisDecisionesComponent),
+      import('./features/gestion/gestionar-decisiones/gestionar-decisiones.component').then(m => m.GestionarDecisionesComponent),
     canActivate: [authGuard, funcionalidadGuard, permisoGuard],
     data: { funcionalidadApagada: 'formularioPoda', permiso: PERMISO_LIDER }
   },

@@ -1,10 +1,10 @@
 import { expect } from '@playwright/test';
 import {
-  abrirDetalle, abrirMisDecisiones, buscadorDeLider, cambiarA, cambiarLider, comoApi, conDecisionFinal, dato, decidirLider, entrarComo, esperarTabla,
+  abrirDetalle, abrirGestionarDecisiones, buscadorDeLider, cambiarA, cambiarLider, comoApi, conDecisionFinal, dato, decidirLider, entrarComo, esperarTabla,
   eventoVisible, fila, filas, reiniciar, test, tarjetaLider
 } from './apoyo';
 
-/** UI-LID · el líder: lo que ve en «Mis decisiones», el anonimato y cómo la brigada lo cambia. */
+/** UI-LID · el líder: lo que ve en «Gestionar decisiones», el anonimato y cómo la brigada lo cambia. */
 test.describe('Líder', () => {
   test.beforeEach(async ({ request }) => {
     await reiniciar(request);
@@ -13,28 +13,28 @@ test.describe('Líder', () => {
   const pendientes = (page: import('@playwright/test').Page) =>
     page.locator('app-tarjeta-estadistica').filter({ hasText: 'Pendientes de mi decisión' });
 
-  test('UI-LID-01 · «Mis decisiones» lista solo las propuestas del líder, incluso las derivadas sin ficha', async ({ page, m }) => {
+  test('UI-LID-01 · «Gestionar decisiones» lista solo las propuestas del líder, incluso las derivadas sin ficha', async ({ page, m }) => {
     const [a] = m.delMismoLider(2);
     const suyas = m.deLider(a.lider!.documento);
     const otra = m.tomar(1, { excluir: suyas.map(p => p.id) })[0];
     await entrarComo(page, a.lider!.documento);
 
-    await abrirMisDecisiones(page);
+    await abrirGestionarDecisiones(page);
 
     await expect(filas(page)).toHaveCount(suyas.length);
     for (const p of suyas) await expect(fila(page, p.id)).toBeVisible();
     await expect(pendientes(page)).toContainText(String(suyas.length));
 
     await cambiarA(page, otra.lider!.documento);
-    await abrirMisDecisiones(page);
+    await abrirGestionarDecisiones(page);
     await expect(filas(page)).toHaveCount(m.deLider(otra.lider!.documento).length);
     await expect(fila(page, otra.id)).toBeVisible();
     await expect(fila(page, a.id)).toHaveCount(0);
   });
 
-  test('UI-LID-02 · un colaborador que no es líder de nada ve «Mis decisiones» vacía', async ({ page, m }) => {
+  test('UI-LID-02 · un colaborador que no es líder de nada ve «Gestionar decisiones» vacía', async ({ page, m }) => {
     await entrarComo(page, m.libre().documento);
-    await abrirMisDecisiones(page);
+    await abrirGestionarDecisiones(page);
 
     await expect(filas(page)).toHaveCount(0);
     await expect(page.getByText('Sin decisiones pendientes')).toBeVisible();
@@ -48,7 +48,7 @@ test.describe('Líder', () => {
     await brigada.decisionBrigada(p.id, 'simplificar');
 
     await entrarComo(page, p.lider!.documento);
-    await abrirMisDecisiones(page);
+    await abrirGestionarDecisiones(page);
     await expect(page.locator('thead')).not.toContainText(/autor|responsable/i);
     await expect(page.locator('body')).not.toContainText(p.autor.nombre);
     await expect(page.locator('body')).not.toContainText(p.autor.documento);
@@ -64,8 +64,8 @@ test.describe('Líder', () => {
   test('UI-LID-09 · el líder no encuentra una propuesta buscando por el nombre del autor, y la búsqueda solo ofrece ID, actividad y proyecto', async ({ page, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await entrarComo(page, p.lider!.documento);
-    await abrirMisDecisiones(page);
-    const caja = page.getByLabel('Buscar en mis decisiones');
+    await abrirGestionarDecisiones(page);
+    const caja = page.getByLabel('Buscar en las decisiones');
     await expect(caja).toHaveAttribute('placeholder', 'ID, actividad o proyecto…');
 
     await caja.fill(p.autor.nombre);
@@ -111,10 +111,10 @@ test.describe('Líder', () => {
       .locator('xpath=following-sibling::dd[1]')).toContainText('—');
 
     await cambiarA(page, p.lider!.documento);
-    await abrirMisDecisiones(page);
+    await abrirGestionarDecisiones(page);
     await expect(fila(page, p.id)).toHaveCount(0);
     await cambiarA(page, nuevo.documento);
-    await abrirMisDecisiones(page);
+    await abrirGestionarDecisiones(page);
     await expect(fila(page, p.id)).toBeVisible();
   });
 

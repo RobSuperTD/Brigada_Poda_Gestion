@@ -11,15 +11,15 @@ test.describe('Acceso y permisos', () => {
     await entrarComo(page, m.b1.documento);
 
     await expect(page).toHaveURL(/\/backlog/);
-    expect(await menu(page)).toEqual(['Backlog', 'Calendario', 'Mis decisiones', 'Proyectos']);
+    expect(await menu(page)).toEqual(['Backlog', 'Calendario', 'Gestionar decisiones', 'Proyectos']);
   });
 
-  test('UI-ACC-02 · un colaborador entra a «Mis decisiones» y no ve las opciones de la brigada', async ({ page, m }) => {
+  test('UI-ACC-02 · un colaborador entra a «Gestionar decisiones» y no ve las opciones de la brigada', async ({ page, m }) => {
     await entrarComo(page, m.libre().documento);
 
-    await expect(page).toHaveURL(/\/mis-decisiones/);
+    await expect(page).toHaveURL(/\/gestionar-decisiones/);
     const opciones = await menu(page);
-    expect(opciones).toContain('Mis decisiones');
+    expect(opciones).toContain('Gestionar decisiones');
     expect(opciones).not.toContain('Backlog');
     expect(opciones).not.toContain('Proyectos');
   });
@@ -77,8 +77,8 @@ test.describe('Acceso y permisos', () => {
     await expect(page).toHaveURL(/\/configuracion\/proyectos/);
     await irAlMenu(page, 'Calendario');
     await expect(page).toHaveURL(/\/calendario/);
-    await irAlMenu(page, 'Mis decisiones');
-    await expect(page).toHaveURL(/\/mis-decisiones/);
+    await irAlMenu(page, 'Gestionar decisiones');
+    await expect(page).toHaveURL(/\/gestionar-decisiones/);
     await irAlMenu(page, 'Backlog');
     await expect(page).toHaveURL(/\/backlog/);
     await abrirDetalle(page, propuesta.id);

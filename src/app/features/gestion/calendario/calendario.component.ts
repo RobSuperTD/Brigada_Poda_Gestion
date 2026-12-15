@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -35,13 +35,14 @@ interface Dia {
   templateUrl: './calendario.component.html',
   styles: [
     `
+      .calendario-tarjeta { max-width: 56rem; }
       .rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--border-color); border-left: 1px solid var(--border-color); }
-      .rejilla > div { border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); min-height: 6.5rem; padding: 0.25rem; }
+      .rejilla > div { border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); min-height: 4.4rem; padding: 0.15rem 0.25rem; }
       .rejilla .encabezado { min-height: 0; text-align: center; font-size: 0.75rem; font-weight: 600; background: var(--bg-secondary); }
       .rejilla .fuera { background: var(--bg-secondary); color: var(--text-muted); }
       .rejilla .hoy .numero { background: var(--primary-600); color: #fff; border-radius: 50%; padding: 0 0.4rem; }
-      .numero { font-size: 0.75rem; font-weight: 600; }
-      .evento { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 1px 4px; margin-top: 2px; font-size: 0.72rem; background: var(--info-light); color: var(--info-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .numero { font-size: 0.7rem; font-weight: 600; }
+      .evento { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 1px 4px; margin-top: 2px; font-size: 0.68rem; line-height: 1.25; background: var(--info-light); color: var(--info-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .evento.realizado { background: var(--success-light); color: var(--success-dark); }
       .evento.cancelado { background: var(--bg-tertiary); color: var(--gray-600); text-decoration: line-through; }
     `
@@ -113,14 +114,12 @@ export class CalendarioComponent implements OnInit {
   });
 
   // Formulario de seguimiento de proyecto
+  protected readonly modalSeguimiento = signal(false);
   protected segProyecto: number | null = null;
   protected segTitulo = '';
   protected segFecha = '';
   protected segDescripcion = '';
   protected segResponsable = '';
-
-  /** El selector del responsable del seguimiento, para volver a «Yo» tras programar. */
-  private readonly selectorResponsable = viewChild<SelectorPersonaComponent>('selectorResponsable');
 
   ngOnInit(): void {
     const iniciar = () => {
@@ -212,6 +211,17 @@ export class CalendarioComponent implements OnInit {
     });
   }
 
+  protected abrirModal(): void {
+    this.segProyecto = null;
+    this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';
+    this.modalSeguimiento.set(true);
+  }
+
+  protected cerrarModal(): void {
+    if (this.guardando()) return;
+    this.modalSeguimiento.set(false);
+  }
+
   protected programar(): void {
     if (!this.segProyecto || !this.segTitulo.trim() || !this.segFecha) {
       void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Elija el proyecto e indique el título y la fecha.' });
@@ -231,7 +241,7 @@ export class CalendarioComponent implements OnInit {
       next: () => {
         this.segProyecto = null;
         this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';
-        this.selectorResponsable()?.limpiar();
+        this.modalSeguimiento.set(false);
         this.cargar();
       },
       error: err => void Swal.fire({ icon: 'error', title: 'No se pudo programar', text: extraerErrorApi(err).mensaje })

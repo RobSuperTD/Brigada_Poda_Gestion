@@ -68,6 +68,7 @@ test.describe('Calendario', () => {
     await entrarComo(page, m.b1.documento);
     await abrirCalendario(page);
 
+    await page.getByRole('button', { name: 'Programar seguimiento' }).click();   // abre el modal
     await elegir(page.locator('#cal-proyecto'), 'Taller semanal');
     await page.locator('#cal-titulo').fill('Reunión de arranque');
     await page.locator('#cal-fecha').fill(cuando(0, 14).local);
@@ -75,7 +76,7 @@ test.describe('Calendario', () => {
 
     const evento = page.getByRole('gridcell').getByRole('button', { name: /Reunión de arranque/ });
     await expect(evento).toHaveCount(1);
-    await expect(page.locator('#cal-titulo')).toHaveValue('');
+    await expect(page.locator('#cal-titulo')).toHaveCount(0);   // el modal se cierra al programar
 
     await evento.click();                                   // un proyecto no tiene detalle: se abre un aviso
     await expect(aviso(page)).toContainText('Taller semanal');
@@ -90,10 +91,13 @@ test.describe('Calendario', () => {
     await entrarComo(page, m.b1.documento);
     await abrirCalendario(page);
 
+    await page.getByRole('button', { name: 'Programar seguimiento' }).click();   // abre el modal
     await page.locator('#cal-titulo').fill('Sin proyecto ni fecha');
     await page.getByRole('button', { name: 'Programar', exact: true }).click();
 
     await expect(aviso(page)).toContainText('Elija el proyecto');
+    await aviso(page).getByRole('button').first().click();
+    await expect(page.locator('#cal-titulo')).toHaveValue('Sin proyecto ni fecha');   // el modal sigue abierto con lo escrito
   });
 
   test('UI-CAL-05 · un seguimiento cancelado se marca distinto y ya no se puede gestionar', async ({ page, request, m }) => {
@@ -129,6 +133,7 @@ test.describe('Calendario', () => {
     await expect(page.getByRole('gridcell').getByRole('button', { name: /Visita propia/ })).toHaveCount(1);
     await expect(page.getByRole('gridcell').getByRole('button', { name: /Visita ajena/ })).toHaveCount(0);
 
+    await page.getByRole('button', { name: 'Programar seguimiento' }).click();   // abre el modal
     await elegir(page.locator('#cal-proyecto'), 'Proyecto del líder');
     await page.locator('#cal-titulo').fill('Nueva visita');
     await page.locator('#cal-fecha').fill(cuando(0, 16).local);
@@ -136,7 +141,7 @@ test.describe('Calendario', () => {
     await expect(page.getByRole('gridcell').getByRole('button', { name: /Nueva visita/ })).toHaveCount(1);
   });
 
-  test('UI-CAL-07 · un colaborador sin proyectos entra al calendario y lo ve vacío, sin formulario para programar', async ({ page, m }) => {
+  test('UI-CAL-07 · un colaborador sin proyectos entra al calendario y lo ve vacío, sin botón para programar', async ({ page, m }) => {
     const [l1, l2] = m.lideres(2);
     await entrarComo(page, m.libre().documento);
 
@@ -144,6 +149,6 @@ test.describe('Calendario', () => {
 
     await expect(page.getByText('Seguimientos de los proyectos de brigada que usted lidera')).toBeVisible();
     await expect(page.getByRole('gridcell').getByRole('button')).toHaveCount(0);
-    await expect(page.locator('#cal-proyecto')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Programar seguimiento' })).toHaveCount(0);
   });
 });

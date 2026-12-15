@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, abrirMisDecisiones, aviso, cambiarA, cerrarPropuesta, confirmar, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, elegir,
+  abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, cerrarPropuesta, confirmar, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, elegir,
   entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLider, tarjetaProyecto,
   tarjetaSeguimientos
 } from './apoyo';
@@ -34,9 +34,9 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await confirmarResponsable(page, 'Asignar');
   await expect(dato(tarjetaLider(page), 'Responsable de la brigada')).toContainText(responsable.nombre);
 
-  // 4. El líder la encuentra en «Mis decisiones» sin ver al autor ni lo que decidió la brigada, y decide lo mismo que la brigada.
+  // 4. El líder la encuentra en «Gestionar decisiones» sin ver al autor ni lo que decidió la brigada, y decide lo mismo que la brigada.
   await cambiarA(page, lider.documento);
-  await abrirMisDecisiones(page);
+  await abrirGestionarDecisiones(page);
   await expect(fila(page, p.id)).toContainText(p.actividad.slice(0, 40));
   await expect(page.locator('body')).not.toContainText(p.autor.nombre);
   await abrirDetalle(page, p.id);
@@ -98,7 +98,7 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
 
   // 9. El líder ve su propuesta cerrada.
   await cambiarA(page, lider.documento);
-  await abrirMisDecisiones(page);
+  await abrirGestionarDecisiones(page);
   await expect(fila(page, p.id).locator('app-badge-estado').first()).toContainText('Cerrada');
 });
 

@@ -60,7 +60,7 @@ Snowflake; con `FormularioPoda` encendido, las del flujo anterior. Las rutas se 
 |---|---|---|
 | `/backlog` | Backlog con filtros múltiples, orden y paginación en servidor y acciones en bloque | brigada (923) |
 | `/propuesta/:id` | Detalle: contenido, decisiones, impacto y cierre, líder, responsable, proyectos, seguimientos, línea de tiempo | brigada; el líder, en versión anónima |
-| `/mis-decisiones` | Propuestas donde el usuario es líder (guardado o derivado) | permiso 924 |
+| `/gestionar-decisiones` | Propuestas donde el usuario es líder (guardado o derivado) | permiso 924 |
 | `/calendario` | Seguimientos en vista mes, semana y lista | brigada y líderes de proyectos de brigada |
 | `/configuracion/proyectos` | Tipos de proyecto (izquierda) y los proyectos del tipo elegido (derecha); crear y editar en modales | brigada |
 

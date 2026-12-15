@@ -66,9 +66,9 @@ export async function abrirBacklog(page: Page): Promise<void> {
   await esperarTabla(page);
 }
 
-export async function abrirMisDecisiones(page: Page): Promise<void> {
-  await page.goto('/mis-decisiones');
-  await expect(page.locator('.mis-decisiones')).toBeVisible();
+export async function abrirGestionarDecisiones(page: Page): Promise<void> {
+  await page.goto('/gestionar-decisiones');
+  await expect(page.locator('.gestionar-decisiones')).toBeVisible();
   await esperarTabla(page);
 }
 
@@ -79,7 +79,7 @@ export async function esperarTabla(page: Page): Promise<void> {
 /** Las filas de propuestas de la tabla (sin las de grupo ni la de «vacío»). */
 export const filas = (page: Page): Locator => page.locator('tbody tr').filter({ has: page.getByRole('link', { name: /^\d+$/ }) });
 
-/** La fila de una propuesta en la tabla (backlog o «Mis decisiones»), por su ID de Forms. */
+/** La fila de una propuesta en la tabla (backlog o «Gestionar decisiones»), por su ID de Forms. */
 export const fila = (page: Page, id: number): Locator =>
   page.locator('tbody tr').filter({ has: page.getByRole('link', { name: String(id), exact: true }) });
 

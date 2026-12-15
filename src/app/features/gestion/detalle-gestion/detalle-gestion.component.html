@@ -1,5 +1,5 @@
 <section class="detalle-gestion">
-  <a class="small text-muted d-inline-block mb-2" [routerLink]="esBrigada() ? '/backlog' : '/mis-decisiones'">
+  <a class="small text-muted d-inline-block mb-2" [attr.href]="hrefVolver()" (click)="volver($event)">
     <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
   </a>
 

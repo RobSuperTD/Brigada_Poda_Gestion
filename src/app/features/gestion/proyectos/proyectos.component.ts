@@ -12,7 +12,7 @@ import { SelectorPersonaComponent } from '../../../shared/components/selector-pe
 
 /**
  * Configuración → Proyectos (tanda 3 §2.6). A la izquierda los tipos de proyecto: al elegir uno, a la derecha se
- * listan sus proyectos. Crear un tipo (icono «+» bajo la lista) y crear o editar un proyecto se hacen en modales.
+ * listan sus proyectos. Crear un tipo (botón «Nuevo tipo de proyecto» bajo la lista) y crear o editar un proyecto se hacen en modales.
  * Los tipos base no se inactivan; inactivar un proyecto no lo desasocia de las propuestas que ya lo tienen.
  */
 @Component({
