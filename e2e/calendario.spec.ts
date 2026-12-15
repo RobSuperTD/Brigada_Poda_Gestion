@@ -22,7 +22,7 @@ test.describe('Calendario', () => {
 
   async function abrirCalendario(page: Page) {
     await irAlMenu(page, 'Calendario');
-    await expect(page.getByRole('heading', { name: 'Calendario' })).toBeVisible();
+    await expect(page.locator('section.calendario')).toBeVisible();
   }
 
   test('UI-CAL-01 · el seguimiento de una propuesta aparece el día que toca en la vista de mes y lleva a la propuesta', async ({ page, request, m }) => {
