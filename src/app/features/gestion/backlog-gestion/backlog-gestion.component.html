@@ -291,7 +291,9 @@
             <td>
               <input type="checkbox" class="form-check-input"
                      [checked]="estaSeleccionada(propuesta.id)"
-                     (change)="alternarSeleccion(propuesta.id)"
+                     (click)="alClicSeleccion($event, propuesta.id)"
+                     (mousedown)="$event.shiftKey && $event.preventDefault()"
+                     title="Shift + clic selecciona un rango de filas"
                      [attr.aria-label]="'Seleccionar la propuesta ' + propuesta.id">
             </td>
             <td class="small text-muted">{{ propuesta.fecha | date: 'dd/MM/yyyy' }}</td>

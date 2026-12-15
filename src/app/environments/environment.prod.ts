@@ -1,5 +1,5 @@
 const apiBaseUrl =
-  'https://app.administracionsuper.com/Microservices/MS_Brigada_Poda_Gestion';
+  'https://api.administracionsuper.com/ms_brigada_poda_gestion';
 const apiPrefix = '/api';
 
 export const environment = {
