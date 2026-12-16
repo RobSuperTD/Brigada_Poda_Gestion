@@ -51,7 +51,7 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
   await page.locator('#py-nombre').fill('Automatizar conciliaciones');
   await page.locator('#py-tipo').selectOption({ label: 'Brigada' });
-  await page.locator('.modal.d-block').getByLabel('Buscar a la persona líder…').fill(proyectoLider.nombre);
+  await page.locator('.modal.d-block').getByLabel('Buscar un líder por nombre, cargo o cédula…').fill(proyectoLider.nombre);
   await page.getByRole('option').filter({ hasText: proyectoLider.nombre }).first().click();
   await page.locator('.modal.d-block').getByRole('button', { name: 'Crear proyecto' }).click();
   await expect(page.locator('tbody tr', { hasText: 'Automatizar conciliaciones' })).toBeVisible();

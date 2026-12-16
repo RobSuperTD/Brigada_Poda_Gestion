@@ -61,7 +61,16 @@ describe('DetalleGestionComponent (brigada)', () => {
         { provide: GestionService, useValue: gestion },
         { provide: ProyectoService, useValue: { listar: () => of({ items: [{ id: 1, nombre: 'Taller semanal', idTipoProyecto: 1, tipo: 'brigada', tipoEtiqueta: 'Brigada', activo: true, propuestas: 1 }] }) } },
         { provide: SeguimientoService, useValue: { listar: () => of({ items: [] }) } },
-        { provide: PersonaService, useValue: { miembrosBrigada: () => of({ items: [{ documento: '20', nombre: 'Rafael Responsable' }] }) } }
+        { provide: PersonaService, useValue: {
+            miembrosBrigada: () => of({ items: [{ documento: '20', nombre: 'Rafael Responsable' }] }),
+            lideres: () => of({
+              items: [
+                { documento: '10', nombre: 'Lina Líder', cargo: 'JEFE', area: 'PRODUCCION', subarea: null, tieneCorreo: true },
+                { documento: '11', nombre: 'Óscar Líder', cargo: 'ANALISTA', area: 'PLANEACIÓN', subarea: null, tieneCorreo: false }
+              ],
+              total: 2
+            })
+          } }
       ]
     }).compileComponents();
 
@@ -114,6 +123,27 @@ describe('DetalleGestionComponent (brigada)', () => {
     fixture.detectChanges();
 
     expect(boton('Cerrar propuesta')!.disabled).toBeFalse();
+  });
+
+  it('el selector del líder ofrece la lista de líderes, filtrada en el navegador', async () => {
+    await abrir(detalle({ estado: 'en_revision', decisionFinal: null }));
+
+    const campoLider = campo('lider');
+    campoLider.click();
+    fixture.detectChanges();
+
+    const opciones = Array.from(document.querySelectorAll('[role="option"]')).map(o => o.textContent ?? '');
+    expect(opciones.length).toBe(2);
+    expect(opciones[0]).toContain('Lina Líder');
+    expect(opciones[1]).toContain('sin correo');
+
+    campoLider.value = '11';
+    campoLider.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const filtradas = Array.from(document.querySelectorAll('[role="option"]')).map(o => o.textContent ?? '');
+    expect(filtradas.length).toBe(1);
+    expect(filtradas[0]).toContain('Óscar Líder');
   });
 
   it('cerrar pide confirmación y, con los valores sin guardar, los registra antes de cerrar', async () => {

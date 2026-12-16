@@ -186,7 +186,7 @@ export async function comoApi(request: APIRequestContext, documento: string) {
 }
 
 /** El buscador de personas del detalle (líder): el campo de texto, no su contenedor. */
-export const buscadorDeLider = (page: Page): Locator => page.getByLabel('Buscar a quién asignar como líder…');
+export const buscadorDeLider = (page: Page): Locator => page.getByLabel('Buscar un líder por nombre, cargo o cédula…');
 
 /** Elige en un `<select>` la opción cuyo texto **contiene** `texto` (Playwright solo admite el texto completo). */
 export async function elegir(select: Locator, texto: string): Promise<void> {

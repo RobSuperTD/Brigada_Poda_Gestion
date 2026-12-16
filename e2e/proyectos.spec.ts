@@ -19,7 +19,7 @@ test.describe('Configuración de proyectos', () => {
     await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
     await page.locator('#py-nombre').fill(nombre);
     await page.locator('#py-tipo').selectOption({ label: tipoNombre });
-    await modal(page).getByLabel('Buscar a la persona líder…').fill(lider);
+    await modal(page).getByLabel('Buscar un líder por nombre, cargo o cédula…').fill(lider);
     await page.getByRole('option').filter({ hasText: lider }).first().click();
     await modal(page).getByRole('button', { name: 'Crear proyecto' }).click();
   }

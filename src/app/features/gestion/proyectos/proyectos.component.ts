@@ -4,6 +4,7 @@ import { Observable, finalize } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import { PersonaActiva, Proyecto, TipoProyecto } from '../../../core/models/gestion.model';
+import { PersonaService } from '../../../core/services/persona.service';
 import { ProyectoService } from '../../../core/services/proyecto.service';
 import { extraerErrorApi } from '../../../core/utils/error-api.util';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
@@ -32,6 +33,7 @@ import { SelectorPersonaComponent } from '../../../shared/components/selector-pe
 })
 export class ProyectosComponent implements OnInit {
   private readonly api = inject(ProyectoService);
+  private readonly personas = inject(PersonaService);
 
   protected readonly cargando = signal(true);
 
@@ -47,6 +49,10 @@ export class ProyectosComponent implements OnInit {
   protected readonly tiposActivos = computed(() => this.tipos().filter(t => t.activo));
   protected readonly tipoActual = computed(() => this.tipos().find(t => t.id === this.tipoElegido()) ?? null);
   protected readonly proyectosDelTipo = computed(() => this.proyectos().filter(p => p.idTipoProyecto === this.tipoElegido()));
+
+  /** Lista de líderes (R-LID-04): se carga completa una vez y el selector la filtra en el navegador. */
+  protected readonly lideres = signal<PersonaActiva[]>([]);
+  protected readonly errorLideres = signal<string | null>(null);
 
   /** Cantidad de proyectos activos por tipo (para el contador de cada tipo). */
   protected readonly conteoPorTipo = computed(() => {
@@ -67,7 +73,22 @@ export class ProyectosComponent implements OnInit {
   protected readonly selector = viewChild(SelectorPersonaComponent);
 
   ngOnInit(): void {
+    this.cargarLideres();
     this.recargar();
+  }
+
+  /** La lista de líderes se carga una sola vez por pantalla (R-LID-04). */
+  private cargarLideres(): void {
+    this.personas.lideres().subscribe({
+      next: r => {
+        this.lideres.set(r.items);
+        this.errorLideres.set(null);
+      },
+      error: err => {
+        this.lideres.set([]);
+        this.errorLideres.set(extraerErrorApi(err).mensaje);
+      }
+    });
   }
 
   protected recargar(): void {
@@ -143,8 +164,14 @@ export class ProyectosComponent implements OnInit {
   protected abrirModalProyecto(editando: Proyecto | null = null): void {
     this.nombre = editando?.nombre ?? '';
     this.idTipo = editando?.idTipoProyecto ?? this.tipoElegido();
+    // Al editar, el líder actual se conserva: no hay que volver a elegirlo.
+    const enLista = this.lideres().find(l => l.documento === editando?.documentoLider);
     this.lider = editando?.documentoLider
-      ? { documento: editando.documentoLider, nombre: editando.nombreLider ?? editando.documentoLider, tieneCorreo: true }
+      ? {
+          documento: editando.documentoLider,
+          nombre: enLista?.nombre ?? editando.nombreLider ?? editando.documentoLider,
+          tieneCorreo: enLista?.tieneCorreo ?? true
+        }
       : null;
     this.modalProyecto.set({ editando });
   }

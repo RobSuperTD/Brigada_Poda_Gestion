@@ -114,6 +114,9 @@ export class DetalleGestionComponent implements OnInit {
   protected readonly eventos = signal<EventoGestion[]>([]);
   protected readonly seguimientos = signal<Seguimiento[]>([]);
   protected readonly miembros = signal<MiembroBrigada[]>([]);
+  /** Lista de líderes (R-LID-04): se carga completa una vez y el selector la filtra en el navegador. */
+  protected readonly lideres = signal<PersonaActiva[]>([]);
+  protected readonly errorLideres = signal<string | null>(null);
   protected readonly proyectos = signal<Proyecto[]>([]);
 
   protected readonly etiquetaCamino = etiquetaCamino;
@@ -204,6 +207,7 @@ export class DetalleGestionComponent implements OnInit {
     const arrancar = () => {
       if (this.esBrigada()) {
         this.personas.miembrosBrigada().subscribe({ next: r => this.miembros.set(r.items), error: () => this.miembros.set([]) });
+        this.cargarLideres();
         this.proyectosApi.listar().subscribe({ next: r => this.proyectos.set(r.items), error: () => this.proyectos.set([]) });
       }
 
@@ -248,6 +252,20 @@ export class DetalleGestionComponent implements OnInit {
     this.seguimientosApi.listar({ propuesta: this.id }).subscribe({
       next: r => this.seguimientos.set(r.items),
       error: () => this.seguimientos.set([])
+    });
+  }
+
+  /** La lista de líderes se carga una sola vez por pantalla (R-LID-04). */
+  private cargarLideres(): void {
+    this.personas.lideres().subscribe({
+      next: r => {
+        this.lideres.set(r.items);
+        this.errorLideres.set(null);
+      },
+      error: err => {
+        this.lideres.set([]);
+        this.errorLideres.set(extraerErrorApi(err).mensaje);
+      }
     });
   }
 

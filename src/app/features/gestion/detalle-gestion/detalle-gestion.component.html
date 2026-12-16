@@ -256,9 +256,17 @@
               <dl class="dato mb-0">
                 <dt><label for="lider">Líder</label></dt>
                 <dd>
-                  <app-selector-persona #selectorLider idCampo="lider" placeholder="Buscar a quién asignar como líder…"
+                  <app-selector-persona #selectorLider idCampo="lider" [opciones]="lideres()"
+                                        placeholder="Buscar un líder por nombre, cargo o cédula…"
                                         [actual]="d.lider" [deshabilitado]="bloqueadaPorFinal()"
                                         (seleccionada)="cambiarLider($event, selectorLider)" />
+                  @if (errorLideres(); as error) {
+                    <span class="form-text d-block text-danger">
+                      <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No se pudo cargar la lista de líderes: {{ error }}
+                    </span>
+                  } @else if (lideres().length === 0) {
+                    <span class="form-text d-block">Cargando la lista de líderes…</span>
+                  }
                   @if (bloqueadaPorFinal()) {
                     <span class="form-text d-block"><i class="bi bi-lock me-1" aria-hidden="true"></i>No se puede cambiar: ya hay decisión final.</span>
                   } @else if (d.lider?.nombre) {

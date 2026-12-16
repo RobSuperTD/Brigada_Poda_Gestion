@@ -139,8 +139,15 @@
       </select>
     </div>
     <div>
-      <label class="form-label small">Líder responsable</label>
-      <app-selector-persona placeholder="Buscar a la persona líder…" (seleccionada)="elegirLider($event)" />
+      <label class="form-label small" for="py-lider">Líder responsable</label>
+      <app-selector-persona idCampo="py-lider" [opciones]="lideres()" [actual]="lider"
+                            placeholder="Buscar un líder por nombre, cargo o cédula…"
+                            (seleccionada)="elegirLider($event)" />
+      @if (errorLideres(); as error) {
+        <div class="form-text text-danger mt-1">
+          <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No se pudo cargar la lista de líderes: {{ error }}
+        </div>
+      }
       @if (lider) {
         <div class="small mt-1">
           <i class="bi bi-person-check me-1" aria-hidden="true"></i>{{ lider.nombre }}
