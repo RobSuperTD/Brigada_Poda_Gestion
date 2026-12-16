@@ -16,7 +16,6 @@ export type EstadoGestion = 'nueva' | 'en_revision' | 'en_proceso' | 'cerrada';
 export type CaminoGestion =
   | 'eliminar'
   | 'simplificar'
-  | 'automatizar'
   | 'aclarar_procedimiento'
   | 'mantener';
 

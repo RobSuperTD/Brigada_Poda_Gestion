@@ -14,7 +14,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class BadgeValorComponent {
-  /** Valor técnico del catálogo (por ejemplo `automatizar`). */
+  /** Valor técnico del catálogo (por ejemplo `aclarar_procedimiento`). */
   readonly valor = input<string | null | undefined>(null);
 
   /** Texto legible que entrega la API. */

@@ -100,7 +100,7 @@ test.describe('Backlog: acciones en bloque', () => {
     await marcar(page, ...grupo.map(p => p.id));
 
     await page.getByRole('button', { name: 'Decisión de brigada' }).click();
-    await page.locator('#mas-decision').selectOption({ label: 'Automatizar' });
+    await page.locator('#mas-decision').selectOption({ label: 'Eliminar' });
     await modal(page).getByRole('button', { name: 'Aplicar a todas' }).click();
 
     await expect(aviso(page)).toContainText('2 de 3 aplicadas');

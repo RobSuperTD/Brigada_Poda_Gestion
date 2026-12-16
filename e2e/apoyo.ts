@@ -7,8 +7,8 @@ export type { Persona, Prop } from './mundo';
 /** Cómo se llama cada decisión en pantalla (las del formulario y las de la brigada o el líder). */
 export const ETIQUETA: Record<string, string> = {
   eliminar: 'Eliminar',
+  automatizar: 'Simplificar',   // R-DEC-10: lo que era «Automatizar» se lee como «Simplificar»
   simplificar: 'Simplificar',
-  automatizar: 'Automatizar',
   aclarar_procedimiento: 'Aclarar procedimiento',
   mantener: 'Mantener',
   no_se: 'No sé'

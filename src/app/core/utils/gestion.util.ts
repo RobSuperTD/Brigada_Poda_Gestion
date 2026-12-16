@@ -10,7 +10,6 @@ export const ETIQUETAS_ESTADO: Record<string, string> = {
 export const ETIQUETAS_CAMINO: Record<string, string> = {
   eliminar: 'Eliminar',
   simplificar: 'Simplificar',
-  automatizar: 'Automatizar',
   aclarar_procedimiento: 'Aclarar procedimiento',
   mantener: 'Mantener',
   no_se: 'No sé'
@@ -20,13 +19,12 @@ export const ETIQUETAS_CAMINO: Record<string, string> = {
 export const CAMINOS_DECISION: CaminoGestion[] = [
   'eliminar',
   'simplificar',
-  'automatizar',
   'aclarar_procedimiento',
   'mantener'
 ];
 
 /** Valores válidos de la confirmación tras «aclarar procedimiento». */
-export const CAMINOS_CONFIRMACION: CaminoGestion[] = ['eliminar', 'simplificar', 'automatizar', 'mantener'];
+export const CAMINOS_CONFIRMACION: CaminoGestion[] = ['eliminar', 'simplificar', 'mantener'];
 
 export function etiquetaEstado(codigo?: string | null): string {
   return codigo ? (ETIQUETAS_ESTADO[codigo] ?? codigo) : '—';
@@ -42,5 +40,5 @@ export const OPCIONES_CAMINO = Object.entries(ETIQUETAS_CAMINO).map(([valor, eti
 
 /** Una decisión que exige personas y horas/mes para cerrar (R-CIERRE-02). */
 export function exigeImpacto(decisionFinal?: string | null): boolean {
-  return decisionFinal === 'eliminar' || decisionFinal === 'simplificar' || decisionFinal === 'automatizar';
+  return decisionFinal === 'eliminar' || decisionFinal === 'simplificar';
 }
