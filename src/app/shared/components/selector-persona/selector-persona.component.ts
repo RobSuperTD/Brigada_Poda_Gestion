@@ -26,8 +26,8 @@ import { LoaderComponent } from '../loader/loader.component';
  * Selector de personas con búsqueda. Muestra nombre y cargo de cada persona y avisa cuando no tiene correo: sin correo
  * no recibe los avisos de Slack (tanda 3 §3.4). Dos modos:
  * <ul>
- *   <li><b>Con `opciones`</b> (por ejemplo los miembros de la brigada): la lista ya viene poblada, se despliega al hacer
- *   clic y se filtra mientras se escribe.</li>
+ *   <li><b>Con `opciones`</b> (por ejemplo los miembros de la brigada o la lista de líderes): la lista ya viene poblada, se despliega al hacer
+ *   clic y se filtra mientras se escribe (por nombre, cargo, área, subárea o cédula).</li>
  *   <li><b>Sin `opciones`</b> (todo el personal activo, unas 3 500 personas): se busca en el servidor a partir de dos letras.</li>
  * </ul>
  * La lista se monta en la capa de superposición (`PanelFlotanteService`) para que no la recorten las tarjetas.
@@ -203,10 +203,13 @@ export class SelectorPersonaComponent {
     this.cerrarLista();
   }
 
-  /** Filtra la lista propia por nombre, cargo o área, sin distinguir mayúsculas ni tildes. */
+  /** Filtra la lista propia por nombre, cargo, área, subárea o cédula, sin distinguir mayúsculas ni tildes. */
   private filtrar(texto: string): OpcionPersona[] {
     const buscado = normalizar(texto);
-    return (this.opciones() ?? []).filter(p => !buscado || normalizar(`${p.nombre} ${p.cargo ?? ''} ${p.area ?? ''}`).includes(buscado));
+    return (this.opciones() ?? []).filter(p =>
+      !buscado ||
+      normalizar(`${p.nombre} ${p.cargo ?? ''} ${p.area ?? ''} ${p.subarea ?? ''} ${p.documento ?? ''}`).includes(buscado)
+    );
   }
 
   private abrirLista(campo: HTMLElement): void {

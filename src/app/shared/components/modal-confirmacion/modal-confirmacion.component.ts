@@ -25,7 +25,7 @@ import { ModalComponent } from '../modal/modal.component';
       </div>
       <div pie class="d-flex gap-2">
         <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cancelar.emit()">Cancelar</button>
-        <button type="button" class="btn btn-sm" [class.btn-primary]="!peligro()" [class.btn-danger]="peligro()" [disabled]="guardando()"
+        <button type="button" class="btn btn-sm" [class.btn-primary]="!peligro()" [class.btn-danger]="peligro()" [disabled]="guardando() || confirmarDeshabilitado()"
                 (click)="confirmar.emit()">
           @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }{{ textoConfirmar() }}
         </button>
@@ -63,6 +63,9 @@ export class ModalConfirmacionComponent {
   /** Acción destructiva: el botón de confirmar va en rojo. */
   readonly peligro = input(false);
   readonly guardando = input(false);
+
+  /** El botón de confirmar no se puede pulsar (p. ej. falta un dato del formulario del modal). */
+  readonly confirmarDeshabilitado = input(false);
 
   readonly confirmar = output<void>();
   readonly cancelar = output<void>();

@@ -1,16 +1,19 @@
 import { DatePipe, DecimalPipe, Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import {
+  DecisionLiderPayload,
+  EstimacionCosteLaboral,
   EventoGestion,
   MiembroBrigada,
   PersonaActiva,
   PropuestaDetalleGestion,
   Proyecto,
+  RechazoAsignacionPayload,
   Seguimiento
 } from '../../../core/models/gestion.model';
 import { GestionService } from '../../../core/services/gestion.service';
@@ -20,16 +23,18 @@ import { ProyectoService } from '../../../core/services/proyecto.service';
 import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import { extraerErrorApi } from '../../../core/utils/error-api.util';
 import {
-  CAMINOS_CONFIRMACION,
   CAMINOS_DECISION,
   etiquetaCamino,
   etiquetaEstado,
-  exigeImpacto
+  impactoValido,
+  textoEstimacionCoste,
+  totalHorasCoste
 } from '../../../core/utils/gestion.util';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { BadgeValorComponent } from '../../../shared/components/badge-valor/badge-valor.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 import { ModalConfirmacionComponent } from '../../../shared/components/modal-confirmacion/modal-confirmacion.component';
+import { ModalDecisionLiderComponent } from '../../../shared/components/modal-decision-lider/modal-decision-lider.component';
 import {
   ModalSeguimientoComponent,
   ResolucionSeguimiento
@@ -46,6 +51,8 @@ interface ConfirmacionPendiente {
   peligro?: boolean;
   /** Consecuencias que se enumeran bajo la pregunta. */
   lineas?: string[];
+  /** El modal muestra el campo de fecha y hora del seguimiento («Pasar a seguimiento»). */
+  conFechaSeguimiento?: boolean;
   ejecutar: () => void;
   /** Qué hacer si la persona se arrepiente (p. ej. devolver el selector a su valor). */
   alCancelar?: () => void;
@@ -66,6 +73,7 @@ interface ConfirmacionPendiente {
     BadgeValorComponent,
     LoaderComponent,
     ModalConfirmacionComponent,
+    ModalDecisionLiderComponent,
     ModalSeguimientoComponent,
     SelectorPersonaComponent,
     SelectorProyectoComponent
@@ -82,6 +90,7 @@ interface ConfirmacionPendiente {
       .borde-nueva { border-left-color: var(--primary-600); }
       .borde-en_revision { border-left-color: var(--gray-500); }
       .borde-en_proceso { border-left-color: var(--warning-color, #b26a00); }
+      .borde-en_seguimiento { border-left-color: var(--info-dark, #13315c); }
       .borde-cerrada { border-left-color: var(--danger-color); }
       .estado-panel { min-width: 14rem; }
       .icono-estado { background: none !important; border: 0 !important; }
@@ -90,6 +99,12 @@ interface ConfirmacionPendiente {
       .linea li::before { content: ''; position: absolute; left: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary-400); }
       .linea li.sistema::before { background: var(--gray-400); }
       .linea li.slack-fallida::before { background: var(--danger-color); }
+      .chip-eventos { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 999px; color: var(--text-primary); font-size: 0.75rem; padding: 0.15rem 0.6rem; }
+      .chip-eventos:hover { border-color: var(--primary-500); }
+      .chip-eventos.chip-alerta { background: var(--warning-color, #b26a00); border-color: var(--warning-color, #b26a00); color: #fff; }
+      .aviso-rechazo { border-left: 4px solid var(--warning-color, #b26a00); }
+      .tarjeta-impacto { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 0.75rem 0.9rem; }
+      .tarjeta-impacto .titulo { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
     `
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -114,12 +129,14 @@ export class DetalleGestionComponent implements OnInit {
   protected readonly eventos = signal<EventoGestion[]>([]);
   protected readonly seguimientos = signal<Seguimiento[]>([]);
   protected readonly miembros = signal<MiembroBrigada[]>([]);
+  /** Lista de líderes (R-LID-04): se carga completa una vez y el selector la filtra en el navegador. */
+  protected readonly lideres = signal<PersonaActiva[]>([]);
+  protected readonly errorLideres = signal<string | null>(null);
   protected readonly proyectos = signal<Proyecto[]>([]);
 
   protected readonly etiquetaCamino = etiquetaCamino;
   protected readonly etiquetaEstado = etiquetaEstado;
   protected readonly caminos = CAMINOS_DECISION;
-  protected readonly confirmaciones = CAMINOS_CONFIRMACION;
 
   /** Brigada y administrador: permiso 923. */
   protected readonly esBrigada = computed(() => this.perfilService.esBrigada());
@@ -153,46 +170,82 @@ export class DetalleGestionComponent implements OnInit {
   });
   protected readonly puedeDecidirComoLider = computed(() => {
     const d = this.detalle();
-    return this.esLider() && !!d && !d.decisionFinal && d.estado !== 'cerrada';
+    return this.esLider() && !!d && !d.decisionFinal && d.estado !== 'cerrada' && d.estado !== 'en_seguimiento';
   });
   protected readonly bloqueadaPorFinal = computed(() => {
     const d = this.detalle();
-    return !!d && (!!d.decisionFinal || d.estado === 'cerrada');
+    return !!d && (!!d.decisionFinal || d.estado === 'cerrada' || d.estado === 'en_seguimiento');
   });
-  protected readonly puedeConfirmar = computed(() => {
-    const d = this.detalle();
-    return this.esBrigada() && !!d?.confirmacionPendiente && d.documentoDecisorBrigada !== this.perfilService.perfil()?.documento;
-  });
-  protected readonly requiereImpacto = computed(() => {
-    const d = this.detalle();
-    return !!d && d.estado === 'en_proceso' && exigeImpacto(d.decisionFinal);
-  });
-  /** Se puede cerrar: está en proceso y ya tiene decisión final (con ella sabemos si exige impacto). */
+  /**
+   * El bloque «Impacto y cierre» solo existe en «En seguimiento» y solo para la brigada (R-IMP-01).
+   */
   protected readonly puedeCerrar = computed(() => {
     const d = this.detalle();
-    return !!d && d.estado === 'en_proceso' && !!d.decisionFinal;
+    return this.esBrigada() && !!d && d.estado === 'en_seguimiento' && !!d.decisionFinal;
+  });
+  /**
+   * «Pasar a seguimiento»: solo la brigada, y solo desde «En proceso» con decisión final (§5.2 y §8.1).
+   */
+  protected readonly puedePasarASeguimiento = computed(() => {
+    const d = this.detalle();
+    return this.esBrigada() && !!d && d.estado === 'en_proceso' && !!d.decisionFinal;
+  });
+
+  // ---------------------------------------------------------------- contador de eventos (§8.1)
+
+  /** Eventos de la línea de tiempo que ve el usuario (sin lecturas, avisos de Slack ni comentarios). */
+  protected readonly cantidadEventos = computed(() => this.detalle()?.cantidadEventos ?? 0);
+
+  /** Desde cuántos eventos el contador avisa de un posible reproceso (20 por defecto). */
+  protected readonly umbralEventos = computed(() => this.detalle()?.umbralEventosAlerta ?? 20);
+
+  /** El contador está en alerta: el texto «Posible reproceso» acompaña al chip (no solo el color). */
+  protected readonly alertaReproceso = computed(() => this.cantidadEventos() >= this.umbralEventos());
+
+  /** «1 evento» o «N eventos». */
+  protected readonly textoEventos = computed(() =>
+    this.cantidadEventos() === 1 ? '1 evento' : `${this.cantidadEventos()} eventos`
+  );
+
+  // ---------------------------------------------------------------- aviso «Asignación rechazada» (R-DEC-14)
+
+  /**
+   * Aviso «Asignación rechazada»: solo la brigada y mientras la propuesta conserve la marca. Desaparece solo cuando
+   * el backend deja de mandarlo (al asignar un líder).
+   */
+  protected readonly avisoRechazo = computed(() => {
+    const d = this.detalle();
+    if (!this.esBrigada() || !d?.asignacionRechazada) return null;
+    return d.asignacionRechazadaDetalle ?? null;
   });
 
   /** La acción que espera confirmación (se muestra en un modal). */
   protected readonly pendiente = signal<ConfirmacionPendiente | null>(null);
+
+  /** El modal de decisión del líder (justificación, estimación y rechazo de la asignación). */
+  protected readonly modalDecisionLider = signal(false);
 
   /** El seguimiento que se está marcando como realizado o cancelado (se muestra en un modal). */
   protected readonly seguimientoModal = signal<{ seguimiento: Seguimiento; modo: 'realizado' | 'cancelado' | null } | null>(null);
 
   // Formularios
   protected decisionBrigada = '';
-  protected decisionLider = '';
-  protected confirmacion = '';
   protected personasImpacto: number | null = null;
   protected horasImpacto: number | null = null;
   protected comentario = '';
   protected segTitulo = '';
   protected segFecha = '';
   protected segDescripcion = '';
-  protected segResponsable = '';
+  /** La casilla «Involucrar al líder» viene marcada por defecto (R-SEG-08). */
+  protected segIncluyeLider = true;
 
-  /** El selector del responsable del seguimiento, para volver a «Yo» tras programar. */
-  private readonly selectorSeguimiento = viewChild<SelectorPersonaComponent>('selectorSeguimiento');
+  /** Fecha y hora del seguimiento que se va a crear, en hora local del navegador (`datetime-local`). */
+  protected readonly fechaSeguimiento = signal('');
+
+  /** El seguimiento que se está editando (reprogramar fecha y hora o cambiar la casilla del líder). */
+  protected readonly editandoSeguimiento = signal<number | null>(null);
+  protected segEditaFecha = '';
+  protected segEditaIncluyeLider = false;
 
   ngOnInit(): void {
     if (!this.id) {
@@ -202,6 +255,7 @@ export class DetalleGestionComponent implements OnInit {
     }
 
     const arrancar = () => {
+      this.cargarLideres();
       if (this.esBrigada()) {
         this.personas.miembrosBrigada().subscribe({ next: r => this.miembros.set(r.items), error: () => this.miembros.set([]) });
         this.proyectosApi.listar().subscribe({ next: r => this.proyectos.set(r.items), error: () => this.proyectos.set([]) });
@@ -233,8 +287,14 @@ export class DetalleGestionComponent implements OnInit {
 
   private aplicar(detalle: PropuestaDetalleGestion): void {
     this.detalle.set(detalle);
-    this.personasImpacto = detalle.impacto?.personas ?? null;
-    this.horasImpacto = detalle.impacto?.horasMes ?? null;
+
+    // El formulario de impacto se precarga con la estimación del líder (R-IMP-05), si la hay; no se pisa lo que la
+    // brigada ya escribió.
+    if (this.personasImpacto === null && this.horasImpacto === null) {
+      const pre = detalle.estimacionLider ?? detalle.impacto ?? null;
+      this.personasImpacto = pre?.personas ?? null;
+      this.horasImpacto = pre?.horasMes ?? null;
+    }
   }
 
   private cargarEventos(): void {
@@ -248,6 +308,20 @@ export class DetalleGestionComponent implements OnInit {
     this.seguimientosApi.listar({ propuesta: this.id }).subscribe({
       next: r => this.seguimientos.set(r.items),
       error: () => this.seguimientos.set([])
+    });
+  }
+
+  /** La lista de líderes se carga una sola vez por pantalla (R-LID-04). La necesita también el líder, para el rechazo. */
+  private cargarLideres(): void {
+    this.personas.lideres().subscribe({
+      next: r => {
+        this.lideres.set(r.items);
+        this.errorLideres.set(null);
+      },
+      error: err => {
+        this.lideres.set([]);
+        this.errorLideres.set(extraerErrorApi(err).mensaje);
+      }
     });
   }
 
@@ -279,7 +353,7 @@ export class DetalleGestionComponent implements OnInit {
     const lineas = ['Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.'];
     lineas.push(
       camino === 'aclarar_procedimiento'
-        ? 'Otro miembro de la brigada deberá confirmar la decisión final.'
+        ? 'Decisión neutral: no fija una decisión final y se puede cambiar mientras no la haya.'
         : 'Si coincide con la decisión del líder, será la decisión final y las decisiones quedarán bloqueadas.'
     );
     this.pedir({
@@ -291,49 +365,133 @@ export class DetalleGestionComponent implements OnInit {
     });
   }
 
-  protected registrarDecisionLider(): void {
-    const camino = this.decisionLider;
-    if (!camino) return;
+  // ---------------------------------------------------------------- decisión del líder
 
-    this.pedir({
-      titulo: 'Registrar mi decisión como líder',
-      mensaje: `¿Registrar «${etiquetaCamino(camino)}» como su decisión sobre la propuesta #${this.id}?`,
-      textoConfirmar: 'Registrar',
-      lineas: [
-        'Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.',
-        'Podrá cambiarla mientras no exista una decisión final.'
-      ],
-      ejecutar: () => this.ejecutar('decisionLider', this.gestion.decisionLider(this.id, camino), () => (this.decisionLider = ''))
+  /** Abre el modal de decisión del líder (justificación, estimación y rechazo de la asignación). */
+  protected abrirModalDecisionLider(): void {
+    this.modalDecisionLider.set(true);
+  }
+
+  /** Registra la decisión del líder con su justificación y su estimación de coste laboral. */
+  protected registrarDecisionLider(datos: DecisionLiderPayload): void {
+    this.accion.set('decisionLider');
+    this.guardando.set(true);
+    this.gestion.decisionLider(this.id, datos).subscribe({
+      next: detalle => {
+        this.aplicar(detalle);
+        this.guardando.set(false);
+        this.modalDecisionLider.set(false);
+        this.cargarEventos();
+      },
+      error: err => {
+        this.guardando.set(false);
+        void Swal.fire({ icon: 'error', title: 'No se pudo registrar', text: extraerErrorApi(err).mensaje });
+      }
     });
   }
 
-  protected confirmar(): void {
-    const camino = this.confirmacion;
-    if (!camino) return;
+  /**
+   * Rechaza la asignación: la propuesta deja de ser del líder, así que no se recarga el detalle y se vuelve a la
+   * lista de «Gestionar decisiones».
+   */
+  protected rechazarAsignacion(datos: RechazoAsignacionPayload): void {
+    this.accion.set('rechazarAsignacion');
+    this.guardando.set(true);
+    this.gestion.rechazarAsignacion(this.id, datos).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.modalDecisionLider.set(false);
+        void Swal.fire({
+          icon: 'success',
+          title: 'Asignación rechazada',
+          text: 'La propuesta vuelve a la brigada.'
+        }).then(() => void this.router.navigateByUrl('/gestionar-decisiones'));
+      },
+      error: err => {
+        this.guardando.set(false);
+        void Swal.fire({ icon: 'error', title: 'No se pudo rechazar', text: extraerErrorApi(err).mensaje });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- pasar a seguimiento
+
+  /**
+   * Abre el modal de «Pasar a seguimiento». La fecha y la hora vienen de la propuesta (`fechaSeguimientoSugerida`,
+   * en ISO UTC) y se muestran en hora local del navegador; se pueden cambiar antes de confirmar.
+   */
+  protected abrirModalPasarSeguimiento(): void {
+    const sugerida = this.detalle()?.fechaSeguimientoSugerida;
+    this.fechaSeguimiento.set(sugerida ? this.aLocal(sugerida) : this.fechaPorDefecto());
 
     this.pedir({
-      titulo: 'Confirmar la decisión final',
-      mensaje: `¿Confirmar «${etiquetaCamino(camino)}» como decisión final de la propuesta #${this.id}?`,
-      textoConfirmar: 'Confirmar',
-      lineas: [
-        camino === 'mantener' ? 'La propuesta se cierra: «Mantener» no requiere impacto.' : 'La propuesta pasa a estar en proceso.',
-        'La decisión final no se puede cambiar después.'
-      ],
-      ejecutar: () => this.ejecutar('confirmar', this.gestion.confirmar(this.id, camino), () => (this.confirmacion = ''))
+      titulo: 'Pasar a seguimiento',
+      mensaje: `¿Pasar la propuesta #${this.id} a seguimiento?`,
+      textoConfirmar: 'Pasar a seguimiento',
+      icono: 'bi-arrow-repeat',
+      conFechaSeguimiento: true,
+      lineas: ['La propuesta pasa a «En seguimiento» y se avisa por Slack al líder y al responsable.'],
+      ejecutar: () => this.pasarASeguimiento()
     });
+  }
+
+  /** Envía el cambio de estado con la fecha y la hora confirmadas (en ISO UTC). */
+  private pasarASeguimiento(): void {
+    const fecha = new Date(this.fechaSeguimiento());
+    this.ejecutar(
+      'pasarSeguimiento',
+      this.gestion.pasarSeguimiento(this.id, Number.isNaN(fecha.getTime()) ? undefined : fecha.toISOString()),
+      () => this.cargarSeguimientos()
+    );
+  }
+
+  /** La fecha del modal tiene que estar puesta y ser futura (§5.3). */
+  protected fechaSeguimientoValida(): boolean {
+    if (!this.fechaSeguimiento()) return false;
+    const fecha = new Date(this.fechaSeguimiento());
+    return !Number.isNaN(fecha.getTime()) && fecha.getTime() > Date.now();
+  }
+
+  /** Si el modal espera una fecha, no se puede confirmar sin una fecha válida. */
+  protected puedeConfirmarPendiente(): boolean {
+    const c = this.pendiente();
+    if (!c) return false;
+    return c.conFechaSeguimiento ? this.fechaSeguimientoValida() : true;
+  }
+
+  /** Un instante ISO UTC, en el formato de `datetime-local` (hora local del navegador). */
+  private aLocal(iso: string): string {
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime())) return '';
+
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    const horas = String(fecha.getHours()).padStart(2, '0');
+    const minutos = String(fecha.getMinutes()).padStart(2, '0');
+    return `${fecha.getFullYear()}-${mes}-${dia}T${horas}:${minutos}`;
+  }
+
+  /** Si el backend no propone una fecha, se sugiere la de la regla: 30 días por delante, a las 09:00. */
+  private fechaPorDefecto(): string {
+    const fecha = new Date();
+    fecha.setDate(fecha.getDate() + 30);
+    fecha.setHours(9, 0, 0, 0);
+    return this.aLocal(fecha.toISOString());
   }
 
   // ---------------------------------------------------------------- impacto y cierre
 
-  /** Personas entero > 0 y horas al mes > 0 (lo que exige el backend para cerrar). */
+  /**
+   * Personas entero > 0 y horas al mes por persona > 0. El impacto se exige **siempre** (R-IMP-02), también con la
+   * decisión final «mantener».
+   */
   protected impactoValido(): boolean {
-    return Number.isInteger(this.personasImpacto) && (this.personasImpacto ?? 0) > 0 && (this.horasImpacto ?? 0) > 0;
+    return impactoValido(this.personasImpacto, this.horasImpacto);
   }
 
-  /** Los valores de los campos difieren de los guardados. */
-  protected impactoCambiado(): boolean {
-    const guardado = this.detalle()?.impacto;
-    return (this.personasImpacto ?? null) !== (guardado?.personas ?? null) || (this.horasImpacto ?? null) !== (guardado?.horasMes ?? null);
+  /** El total de horas al mes: personas × horas al mes por persona (R-IMP-05). */
+  protected totalImpacto(): number | null {
+    return totalHorasCoste({ personas: this.personasImpacto ?? null, horasMes: this.horasImpacto ?? null });
   }
 
   /** Por qué todavía no se puede cerrar (o `null` si se puede). */
@@ -341,33 +499,38 @@ export class DetalleGestionComponent implements OnInit {
     const d = this.detalle();
     if (!d) return null;
     if (d.estado === 'cerrada') return 'La propuesta ya está cerrada.';
-    if (d.confirmacionPendiente) return 'Falta que otro miembro de la brigada confirme la decisión final.';
-    if (d.estado !== 'en_proceso' || !d.decisionFinal) return 'Se podrá cerrar cuando tenga decisión final y esté en proceso.';
-    if (this.requiereImpacto() && !this.impactoValido()) return 'Para cerrar hacen falta las personas afectadas y las horas al mes liberadas.';
+    if (d.estado === 'en_proceso') return d.decisionFinal ? 'Primero pasa la propuesta a seguimiento.' : 'Falta la decisión final.';
+    if (d.estado !== 'en_seguimiento') return 'Se podrá cerrar cuando la propuesta pase a seguimiento.';
+    if (!d.decisionFinal) return 'Falta la decisión final.';
+    if (!this.impactoValido()) return 'Para cerrar hacen falta las personas afectadas y las horas al mes por persona.';
     return null;
   }
 
-  protected guardarImpacto(): void {
-    if (!this.impactoValido()) {
-      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique la cantidad de personas afectadas (entera, mayor que 0) y las horas al mes liberadas (mayor que 0).' });
-      return;
-    }
-
-    this.ejecutar('impacto', this.gestion.impacto(this.id, this.personasImpacto!, this.horasImpacto!));
+  /** Los seguimientos que están programados: al cerrar se cancelan (R-SEG-11). */
+  protected seguimientosProgramados(): Seguimiento[] {
+    return this.seguimientos().filter(s => s.estado === 'programado');
   }
 
+  /**
+   * Cierra la propuesta en un solo paso (R-IMP-01): registra el impacto y cancela los seguimientos pendientes. El
+   * modal avisa de los seguimientos que se van a cancelar (R-IMP-04).
+   */
   protected cerrar(): void {
     if (this.motivoSinCierre()) return;
 
-    const exige = this.requiereImpacto();
     const personas = this.personasImpacto ?? 0;
     const horas = this.horasImpacto ?? 0;
-    const guardarAntes = exige && this.impactoCambiado();
+    const total = this.totalImpacto() ?? 0;
+    const pendientes = this.seguimientosProgramados();
 
-    const lineas = ['Se avisa por Slack al autor, al líder y al responsable.', 'Una propuesta cerrada no se puede reabrir.'];
-    if (exige) {
-      lineas.unshift(`Impacto: ${personas} persona(s) afectadas y ${horas} horas al mes liberadas${guardarAntes ? ' (se registra antes de cerrar)' : ''}.`);
+    const lineas = ['Al cerrar la propuesta se registra el impacto y los seguimientos pendientes se cancelan.'];
+    if (pendientes.length > 0) {
+      lineas.push(`Se cancelarán ${pendientes.length} seguimientos programados al cerrar:`);
+      for (const s of pendientes) lineas.push(`«${s.titulo}» · ${this.fechaLegible(s.fechaProgramada)}`);
     }
+    lineas.push(`Impacto: ${personas} persona(s) afectadas × ${horas} h/mes por persona = ${total} h/mes en total.`);
+    lineas.push('Se avisa por Slack al autor, al líder y al responsable.');
+    lineas.push('Una propuesta cerrada no se puede reabrir.');
 
     this.pedir({
       titulo: 'Cerrar la propuesta',
@@ -376,13 +539,17 @@ export class DetalleGestionComponent implements OnInit {
       peligro: true,
       icono: 'bi-exclamation-triangle',
       lineas,
-      ejecutar: () => {
-        const cierre = guardarAntes
-          ? this.gestion.impacto(this.id, personas, horas).pipe(switchMap(() => this.gestion.cerrar(this.id)))
-          : this.gestion.cerrar(this.id);
-        this.ejecutar('cerrar', cierre);
-      }
+      ejecutar: () => this.ejecutar('cerrar', this.gestion.cerrar(this.id, { personas, horasMes: horas }))
     });
+  }
+
+  /** Una fecha legible: «dd/mm/aaaa hh:mm» (hora local del navegador). */
+  private fechaLegible(iso: string): string {
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime())) return iso;
+
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(fecha.getDate())}/${p(fecha.getMonth() + 1)}/${fecha.getFullYear()} ${p(fecha.getHours())}:${p(fecha.getMinutes())}`;
   }
 
   // ---------------------------------------------------------------- líder, responsable, proyecto
@@ -474,9 +641,19 @@ export class DetalleGestionComponent implements OnInit {
     this.ejecutar('comentar', this.gestion.comentar(this.id, this.comentario.trim()), () => (this.comentario = ''));
   }
 
+  /**
+   * Programa un seguimiento de la propuesta. El responsable es el de la propuesta (no se elige) y el líder se
+   * involucra con la casilla (R-SEG-08).
+   */
   protected programarSeguimiento(): void {
     if (!this.segTitulo.trim() || !this.segFecha) {
       void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique el título y la fecha del seguimiento.' });
+      return;
+    }
+
+    const fecha = new Date(this.segFecha);
+    if (Number.isNaN(fecha.getTime())) {
+      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique una fecha y hora válidas.' });
       return;
     }
 
@@ -487,13 +664,13 @@ export class DetalleGestionComponent implements OnInit {
         idPropuesta: this.id,
         titulo: this.segTitulo.trim(),
         descripcion: this.segDescripcion.trim() || null,
-        fechaProgramada: new Date(this.segFecha).toISOString(),
-        documentoResponsable: this.segResponsable || null
+        fechaProgramada: fecha.toISOString(),
+        incluyeLider: this.segIncluyeLider
       })
       .subscribe({
         next: () => {
-          this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';
-          this.selectorSeguimiento()?.limpiar();
+          this.segTitulo = this.segFecha = this.segDescripcion = '';
+          this.segIncluyeLider = true;
           this.guardando.set(false);
           this.cargarSeguimientos();
           this.cargarEventos();
@@ -505,8 +682,56 @@ export class DetalleGestionComponent implements OnInit {
       });
   }
 
+  /** Abre la edición de un seguimiento programado: se puede cambiar la fecha y la hora y la casilla del líder. */
+  protected editarSeguimiento(seguimiento: Seguimiento): void {
+    this.editandoSeguimiento.set(seguimiento.id);
+    this.segEditaFecha = this.aLocal(seguimiento.fechaProgramada);
+    this.segEditaIncluyeLider = seguimiento.incluyeLider;
+  }
+
+  protected cancelarEdicionSeguimiento(): void {
+    this.editandoSeguimiento.set(null);
+  }
+
+  /** Guarda los cambios del seguimiento (reprogramación y casilla del líder). */
+  protected guardarSeguimiento(seguimiento: Seguimiento): void {
+    const fecha = new Date(this.segEditaFecha);
+    if (!this.segEditaFecha || Number.isNaN(fecha.getTime())) {
+      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique una fecha y hora válidas.' });
+      return;
+    }
+
+    this.accion.set('seguimiento-' + seguimiento.id);
+    this.guardando.set(true);
+    this.seguimientosApi
+      .actualizar(seguimiento.id, {
+        idPropuesta: this.id,
+        titulo: seguimiento.titulo,
+        descripcion: seguimiento.descripcion ?? null,
+        fechaProgramada: fecha.toISOString(),
+        incluyeLider: this.segEditaIncluyeLider
+      })
+      .subscribe({
+        next: () => {
+          this.guardando.set(false);
+          this.editandoSeguimiento.set(null);
+          this.cargarSeguimientos();
+          this.cargarEventos();
+        },
+        error: err => {
+          this.guardando.set(false);
+          void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje });
+        }
+      });
+  }
+
   protected cerrarSeguimiento(seguimiento: Seguimiento, estado: 'realizado' | 'cancelado'): void {
     this.seguimientoModal.set({ seguimiento, modo: estado });
+  }
+
+  /** Abre el detalle de un seguimiento (sin acciones): lo usa el líder, que solo lee. */
+  protected verSeguimiento(seguimiento: Seguimiento): void {
+    this.seguimientoModal.set({ seguimiento, modo: null });
   }
 
   protected resolverSeguimiento(seguimiento: Seguimiento, resolucion: ResolucionSeguimiento): void {
@@ -530,11 +755,11 @@ export class DetalleGestionComponent implements OnInit {
 
   /** Icono y frase corta que explican el estado de la propuesta de un vistazo. */
   protected infoEstado(d: PropuestaDetalleGestion): { icono: string; ayuda: string } {
-    if (d.confirmacionPendiente) return { icono: 'bi-hourglass-split', ayuda: 'Esperando que otro miembro de la brigada confirme' };
     switch (d.estado) {
       case 'nueva': return { icono: 'bi-inbox', ayuda: 'Todavía no tiene decisiones registradas' };
       case 'en_revision': return { icono: 'bi-search', ayuda: 'Faltan decisiones o no coinciden' };
       case 'en_proceso': return { icono: 'bi-gear', ayuda: 'Hay decisión final: se está ejecutando' };
+      case 'en_seguimiento': return { icono: 'bi-calendar-check', ayuda: 'En seguimiento: se revisa el resultado a los 30 días' };
       case 'cerrada': return { icono: 'bi-check2-circle', ayuda: 'La propuesta ya fue cerrada' };
       default: return { icono: 'bi-circle', ayuda: '' };
     }
@@ -542,6 +767,69 @@ export class DetalleGestionComponent implements OnInit {
 
   protected etiquetaSeguimiento(estado: string): string {
     return estado === 'programado' ? 'Programado' : estado === 'realizado' ? 'Realizado' : 'Cancelado';
+  }
+
+  /** La estimación de coste laboral del líder, como se muestra: «N personas × H h/mes por persona = T h/mes en total». */
+  protected textoEstimacion(estimacion?: EstimacionCosteLaboral | null): string {
+    return textoEstimacionCoste(estimacion);
+  }
+
+  // ---------------------------------------------------------------- bloque «Impacto» (§8.1)
+
+  /** Personas del formulario (las anotó el autor). */
+  protected personasAutor(): number | null {
+    return this.detalle()?.personas ?? null;
+  }
+
+  /**
+   * Horas al mes **por persona** del autor: el total del formulario (que ya suma a todas las personas) repartido
+   * entre ellas (R-CALC).
+   */
+  protected horasMesPorPersonaAutor(): number | null {
+    const d = this.detalle();
+    if (!d || !d.personas || d.personas <= 0) return null;
+    return d.horasMes / d.personas;
+  }
+
+  /** El total de las personas: las horas al mes del formulario. */
+  protected totalPersonasAutor(): number | null {
+    return this.detalle()?.horasMes ?? null;
+  }
+
+  /** Las horas al año del autor. */
+  protected horasAnoAutor(): number | null {
+    return this.detalle()?.horasAno ?? null;
+  }
+
+  /** Un número para mostrar (dos decimales, sin ceros de sobra) o «—» si no hay valor. */
+  protected numero(valor?: number | null): string {
+    if (valor === null || valor === undefined) return '—';
+    return String(Math.round(valor * 100) / 100);
+  }
+
+  // ---------------------------------------------------------------- desplazamientos dentro de la página
+
+  /** Baja a un punto de la misma página (la línea de tiempo, los controles de líder y proyecto). */
+  protected irA(id: string): void {
+    const elemento = document.getElementById(id);
+    if (!elemento) return;
+
+    elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  /** El chip de eventos baja a la línea de tiempo. */
+  protected irALineaTiempo(): void {
+    this.irA('linea-tiempo');
+  }
+
+  /** El aviso «Asignación rechazada» lleva al control del líder. */
+  protected irAlLider(): void {
+    this.irA('control-lider');
+  }
+
+  /** El aviso «Asignación rechazada» lleva al control del proyecto. */
+  protected irAlProyecto(): void {
+    this.irA('control-proyecto');
   }
 
   protected etiquetasDe(lista: { etiqueta: string }[] | undefined): string {

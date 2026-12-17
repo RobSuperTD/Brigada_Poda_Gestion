@@ -19,7 +19,7 @@ test.describe('Configuración de proyectos', () => {
     await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
     await page.locator('#py-nombre').fill(nombre);
     await page.locator('#py-tipo').selectOption({ label: tipoNombre });
-    await modal(page).getByLabel('Buscar a la persona líder…').fill(lider);
+    await modal(page).getByLabel('Buscar un líder por nombre, cargo o cédula…').fill(lider);
     await page.getByRole('option').filter({ hasText: lider }).first().click();
     await modal(page).getByRole('button', { name: 'Crear proyecto' }).click();
   }
@@ -142,7 +142,7 @@ test.describe('Configuración de proyectos', () => {
     await expect(tipo(page, 'Calidad total')).toBeVisible();
   });
 
-  test('UI-CFG-09 · un tipo con proyectos activos no se puede inactivar', async ({ page, request, m }) => {
+  test('UI-CFG-09 · un tipo con proyectos activos no se puede inactivar y el aviso ofrece moverlos', async ({ page, request, m }) => {
     const [l1, l2] = m.lideres(2);
     await page.getByRole('button', { name: 'Nuevo tipo de proyecto' }).click();
     await page.locator('#tipo-nombre').fill('Calidad');
@@ -154,6 +154,60 @@ test.describe('Configuración de proyectos', () => {
     await page.getByRole('button', { name: 'Inactivar Calidad' }).click();
     await aviso(page).getByRole('button', { name: 'Inactivar' }).click();
 
-    await expect(aviso(page)).toContainText('proyectos activos');
+    await expect(page.locator('.alert-warning')).toContainText('proyectos activos');
+    await expect(page.getByRole('button', { name: /Mover proyectos/ })).toBeVisible();
+  });
+
+  test('UI-CFG-10 · un proyecto se mueve a otro tipo (R-PRY-06): el modal explica las reglas y no pide líder', async ({ page, request, m }) => {
+    const [l1, l2] = m.lideres(2);
+    await (await comoApi(request, m.b1.documento)).crearProyecto('Taller semanal', 'brigada', l1.documento);
+    await page.reload();
+    await tipo(page, 'Brigada').click();
+
+    await page.getByRole('button', { name: 'Mover Taller semanal a otro tipo' }).click();
+
+    await expect(modal(page)).toContainText('Las propuestas ya asociadas conservan su líder');
+    await expect(modal(page)).toContainText('«Organizacional» con líder fija el líder de la propuesta; otro tipo no lo cambia');
+    await expect(modal(page)).not.toContainText('Líder responsable');
+    await expect(modal(page)).toContainText('Taller semanal');
+
+    await page.locator('#tipo-destino').selectOption({ label: 'Organizacional' });
+    await modal(page).getByRole('button', { name: /Mover 1 proyecto/ }).click();
+
+    await expect(modal(page)).toContainText('proyecto(s) movidos');
+    await modal(page).getByRole('button', { name: 'Cerrar' }).click();
+
+    // El proyecto sale de «Brigada» y aparece en «Organizacional».
+    await expect(filaProyecto(page, 'Taller semanal')).toHaveCount(0);
+    await tipo(page, 'Organizacional').click();
+    await expect(filaProyecto(page, 'Taller semanal')).toBeVisible();
+  });
+
+  test('UI-CFG-11 · varios proyectos se mueven en bloque con «Mover seleccionados»', async ({ page, request, m }) => {
+    const [l1, l2] = m.lideres(2);
+    const brigada = await comoApi(request, m.b1.documento);
+    await brigada.crearProyecto('Taller semanal', 'brigada', l1.documento);
+    await brigada.crearProyecto('Cosecha mensual', 'brigada', l2.documento);
+    await page.reload();
+    await tipo(page, 'Brigada').click();
+
+    await expect(page.getByRole('button', { name: /Mover seleccionados/ })).toBeDisabled();
+    await page.getByLabel('Seleccionar todos').check();
+    await expect(page.getByRole('button', { name: /Mover seleccionados/ })).toBeEnabled();
+
+    await page.getByRole('button', { name: /Mover seleccionados/ }).click();
+    await expect(modal(page)).toContainText('Taller semanal');
+    await expect(modal(page)).toContainText('Cosecha mensual');
+
+    await page.locator('#tipo-destino').selectOption({ label: 'Organizacional' });
+    await modal(page).getByRole('button', { name: /Mover 2 proyecto/ }).click();
+
+    await expect(modal(page)).toContainText('2');
+    await modal(page).getByRole('button', { name: 'Cerrar' }).click();
+
+    await expect(filaProyecto(page, 'Taller semanal')).toHaveCount(0);
+    await tipo(page, 'Organizacional').click();
+    await expect(filaProyecto(page, 'Taller semanal')).toBeVisible();
+    await expect(filaProyecto(page, 'Cosecha mensual')).toBeVisible();
   });
 });

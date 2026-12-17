@@ -4,11 +4,14 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import {
+  DecisionLiderPayload,
   EventoGestion,
   FiltroGestion,
+  ImpactoGestion,
   ListaGestion,
   OpcionesFiltroGestion,
   PropuestaDetalleGestion,
+  RechazoAsignacionPayload,
   ResultadoEnBloque,
   ResumenGestion
 } from '../models/gestion.model';
@@ -47,20 +50,47 @@ export class GestionService {
     return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/decision-brigada`, { camino });
   }
 
-  decisionLider(id: number, camino: string): Observable<PropuestaDetalleGestion> {
-    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/decision-lider`, { camino });
+  /**
+   * Decisión del líder (R-DEC-11 y R-DEC-12): además del camino, la justificación (obligatoria) y la estimación de
+   * coste laboral (personas afectadas y horas al mes **por persona**), también obligatorias.
+   */
+  decisionLider(id: number, datos: DecisionLiderPayload): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/decision-lider`, {
+      camino: datos.camino,
+      justificacion: datos.justificacion,
+      cantidadPersonas: datos.cantidadPersonas,
+      horasMes: datos.horasMes
+    });
   }
 
-  confirmar(id: number, camino: string): Observable<PropuestaDetalleGestion> {
-    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/confirmacion`, { camino });
+  /**
+   * Rechazo de la asignación (R-DEC-13 y R-DEC-14): la justificación siempre y el nuevo líder solo cuando el líder
+   * no llegó por un proyecto (si llegó por un proyecto, lo decide la brigada). No devuelve el detalle: quien rechaza
+   * deja de ver la propuesta.
+   */
+  rechazarAsignacion(id: number, datos: RechazoAsignacionPayload): Observable<{ rechazada: boolean }> {
+    const cuerpo: { justificacion: string; documentoNuevoLider?: string } = { justificacion: datos.justificacion };
+    if (datos.documentoNuevoLider) cuerpo.documentoNuevoLider = datos.documentoNuevoLider;
+    return this.http.post<{ rechazada: boolean }>(`${this.base}/${id}/rechazar-asignacion`, cuerpo);
   }
 
-  impacto(id: number, cantidadPersonas: number, horasMes: number): Observable<PropuestaDetalleGestion> {
-    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/impacto`, { cantidadPersonas, horasMes });
+  /**
+   * Impacto y cierre en un solo paso (R-IMP-01): personas afectadas y horas al mes **por persona**, obligatorias
+   * siempre (también con la decisión final «mantener»). Solo desde «En seguimiento».
+   */
+  cerrar(id: number, datos: ImpactoGestion): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/cerrar`, {
+      cantidadPersonas: datos.personas,
+      horasMes: datos.horasMes
+    });
   }
 
-  cerrar(id: number): Observable<PropuestaDetalleGestion> {
-    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/cerrar`, {});
+  /**
+   * «Pasar a seguimiento»: la brigada mueve la propuesta de «En proceso» a «En seguimiento» y se crea el
+   * seguimiento. La fecha y la hora son opcionales: si no se envían, las calcula el backend (§5.3).
+   */
+  pasarSeguimiento(id: number, fechaSeguimiento?: string): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/pasar-seguimiento`, fechaSeguimiento ? { fechaSeguimiento } : {});
   }
 
   responsable(id: number, documento: string): Observable<PropuestaDetalleGestion> {

@@ -157,7 +157,7 @@ test.describe('Gestión de la propuesta', () => {
     await page.getByRole('button', { name: 'Programar' }).click();
 
     await expect(tarjetaSeguimientos(page)).toContainText('Llamar al área de producción');
-    await expect(tarjetaSeguimientos(page)).toContainText(m.b2.nombre);
+    await expect(tarjetaSeguimientos(page)).toContainText('Sin responsable');   // el responsable es el de la propuesta (R-SEG-08), y esta no tiene
     await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Programado');
     await expect(eventoVisible(page, 'Seguimiento programado')).toBeVisible();
 
@@ -169,17 +169,16 @@ test.describe('Gestión de la propuesta', () => {
     await expect(eventoVisible(page, 'Seguimiento realizado')).toBeVisible();
   });
 
-  test('UI-SEG-02 · un seguimiento puede cancelarse y el responsable puede ser otro miembro de la brigada', async ({ page, m }) => {
+  test('UI-SEG-02 · un seguimiento puede cancelarse; no se elige responsable (es el de la propuesta)', async ({ page, m }) => {
     const p = m.uno();
-    const otro = m.porDocumento[2];
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
+    await expect(page.locator('#seg-resp')).toHaveCount(0);
 
     await page.locator('#seg-titulo').fill('Revisar el avance');
     await page.locator('#seg-fecha').fill('2026-12-23T10:00');
-    await elegirPersona(page, page.locator('#seg-resp'), otro.nombre);
     await page.getByRole('button', { name: 'Programar' }).click();
-    await expect(tarjetaSeguimientos(page)).toContainText(otro.nombre);
+    await expect(tarjetaSeguimientos(page)).toContainText('Revisar el avance');
 
     await tarjetaSeguimientos(page).getByRole('button', { name: 'Cancelar' }).click();
     await confirmarModal(page, 'Cancelar seguimiento');
@@ -226,8 +225,8 @@ test.describe('Gestión de la propuesta', () => {
     await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'simplificar');
     await brigada.decisionBrigada(p.id, 'eliminar');
     await (await comoApi(request, m.b2.documento)).decisionBrigada(p.id, 'simplificar');
-    await brigada.impacto(p.id, 3, 12);
-    await brigada.cerrar(p.id);
+    await brigada.pasarSeguimiento(p.id);      // «En proceso» → «En seguimiento»: solo desde ahí se puede cerrar
+    await brigada.cerrar(p.id, 3, 12);          // el impacto y el cierre van en un solo paso
 
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
@@ -235,7 +234,8 @@ test.describe('Gestión de la propuesta', () => {
     const etiquetas = (await etiquetasDeLinea(page)).filter(e => e !== 'Aviso por Slack').reverse();   // lo más reciente va arriba
     expect(etiquetas).toEqual([
       'Ingresada desde el formulario', 'Líder asignado', 'Responsable asignado', 'Decisión del líder',
-      'Decisión de la brigada', 'Decisión de la brigada', 'Decisión final', 'Impacto registrado', 'Cerrada'
+      'Decisión de la brigada', 'Decisión de la brigada', 'Decisión final', 'Pasada a seguimiento',
+      'Seguimiento programado', 'Impacto registrado', 'Cerrada'
     ]);
     await expect(tarjetaLinea(page).locator('.linea li', { hasText: 'Decisión del líder' })).toContainText(p.lider!.nombre);
     await expect(tarjetaLinea(page).locator('.linea li', { hasText: 'Ingresada desde el formulario' })).toContainText('Sistema');

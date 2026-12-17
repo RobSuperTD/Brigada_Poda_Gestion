@@ -2,21 +2,18 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, finalize, map, of, switchMap } from 'rxjs';
 import Swal from 'sweetalert2';
 
-import { MiembroBrigada, Proyecto, Seguimiento } from '../../../core/models/gestion.model';
+import { PropuestaGestion, Seguimiento } from '../../../core/models/gestion.model';
+import { GestionService } from '../../../core/services/gestion.service';
 import { PerfilService } from '../../../core/services/perfil.service';
-import { PersonaService } from '../../../core/services/persona.service';
-import { ProyectoService } from '../../../core/services/proyecto.service';
 import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import { extraerErrorApi } from '../../../core/utils/error-api.util';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { EstadoVacioComponent } from '../../../shared/components/estado-vacio/estado-vacio.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
-import { ModalSeguimientoComponent, ResolucionSeguimiento } from '../../../shared/components/modal-seguimiento/modal-seguimiento.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
-import { SelectorPersonaComponent } from '../../../shared/components/selector-persona/selector-persona.component';
 
 type Vista = 'mes' | 'semana' | 'lista';
 
@@ -28,22 +25,13 @@ interface Dia {
 }
 
 /**
- * Calendario de seguimientos (tanda 3 §2.7, R-SEG-04): la brigada ve todos; un líder ve los de sus proyectos de
- * brigada. Vistas mes, semana y lista. Al hacer clic se abre la propuesta, o el seguimiento si es de un proyecto.
+ * Calendario de seguimientos (tanda 4 §7, R-SEG): los seguimientos son siempre de una propuesta y solo la brigada los
+ * gestiona. El líder ve, en solo lectura, los seguimientos de sus propuestas en los que está involucrado. Vistas mes,
+ * semana y lista. Al hacer clic se abre la propuesta.
  */
 @Component({
   selector: 'app-calendario',
-  imports: [
-    DatePipe,
-    FormsModule,
-    RouterLink,
-    BadgeEstadoComponent,
-    EstadoVacioComponent,
-    LoaderComponent,
-    ModalComponent,
-    ModalSeguimientoComponent,
-    SelectorPersonaComponent
-  ],
+  imports: [DatePipe, FormsModule, RouterLink, BadgeEstadoComponent, EstadoVacioComponent, LoaderComponent, ModalComponent],
   templateUrl: './calendario.component.html',
   styles: [
     `
@@ -63,8 +51,7 @@ interface Dia {
 })
 export class CalendarioComponent implements OnInit {
   private readonly api = inject(SeguimientoService);
-  private readonly proyectosApi = inject(ProyectoService);
-  private readonly personas = inject(PersonaService);
+  private readonly gestion = inject(GestionService);
   private readonly perfilService = inject(PerfilService);
   private readonly router = inject(Router);
 
@@ -76,18 +63,8 @@ export class CalendarioComponent implements OnInit {
   protected readonly guardando = signal(false);
   protected readonly ocupado = computed(() => this.cargando() || this.guardando());
   protected readonly items = signal<Seguimiento[]>([]);
-  protected readonly proyectos = signal<Proyecto[]>([]);
-  protected readonly miembros = signal<MiembroBrigada[]>([]);
 
   protected readonly esBrigada = computed(() => this.perfilService.esBrigada());
-
-  /** Proyectos sobre los que puede programar: todos los activos (brigada) o los de brigada que lidera. */
-  protected readonly proyectosProgramables = computed(() => {
-    const documento = this.perfilService.perfil()?.documento;
-    return this.proyectos().filter(
-      p => p.activo && (this.esBrigada() || (p.tipo === 'brigada' && p.documentoLider === documento))
-    );
-  });
 
   protected readonly diasSemana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -125,25 +102,46 @@ export class CalendarioComponent implements OnInit {
     return mapa;
   });
 
-  // Formulario de seguimiento de proyecto
+  // ---------------------------------------------------------------- modal de programación (solo brigada)
+
   protected readonly modalSeguimiento = signal(false);
 
-  /** El seguimiento de proyecto abierto en su modal (para marcarlo realizado o cancelarlo). */
-  protected readonly seguimientoAbierto = signal<Seguimiento | null>(null);
-  protected segProyecto: number | null = null;
+  /** El texto que se busca: por ID de Forms o por actividad. */
+  protected readonly busquedaPropuesta = signal('');
+  /** Las propuestas que coinciden con la búsqueda. */
+  protected readonly propuestasEncontradas = signal<PropuestaGestion[]>([]);
+  protected readonly cargandoPropuestas = signal(false);
+  /** La propuesta elegida: el seguimiento se programa sobre ella. */
+  protected readonly propuestaElegida = signal<PropuestaGestion | null>(null);
+
   protected segTitulo = '';
   protected segFecha = '';
   protected segDescripcion = '';
-  protected segResponsable = '';
+  /** La casilla «Involucrar al líder» viene marcada por defecto (R-SEG-08). */
+  protected segIncluyeLider = true;
+
+  /** La búsqueda de propuestas, con espera breve para no consultar en cada tecla. */
+  private readonly busqueda$ = new Subject<string>();
+
+  constructor() {
+    this.busqueda$
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap(texto => {
+          if (!texto.trim()) return of([] as PropuestaGestion[]);
+          return this.gestion.listar({ alcance: 'backlog', busqueda: texto.trim(), pageSize: 10 }).pipe(
+            map(r => r.items),
+            catchError(() => of([] as PropuestaGestion[])),
+            finalize(() => this.cargandoPropuestas.set(false))
+          );
+        })
+      )
+      .subscribe(items => this.propuestasEncontradas.set(items));
+  }
 
   ngOnInit(): void {
-    const iniciar = () => {
-      this.proyectosApi.listar().subscribe({ next: r => this.proyectos.set(r.items), error: () => this.proyectos.set([]) });
-      if (this.esBrigada()) {
-        this.personas.miembrosBrigada().subscribe({ next: r => this.miembros.set(r.items), error: () => this.miembros.set([]) });
-      }
-      this.cargar();
-    };
+    const iniciar = () => this.cargar();
 
     if (this.perfilService.perfil()) iniciar();
     else this.perfilService.cargar().subscribe({ next: iniciar, error: iniciar });
@@ -191,30 +189,21 @@ export class CalendarioComponent implements OnInit {
     return this.porDia().get(dia.clave) ?? [];
   }
 
+  /** Al hacer clic en un seguimiento se abre la propuesta. */
   protected abrir(seguimiento: Seguimiento): void {
     if (seguimiento.idPropuesta) {
       void this.router.navigate(['/propuesta', seguimiento.idPropuesta]);
-      return;
     }
-
-    this.seguimientoAbierto.set(seguimiento);
   }
 
-  /** Marca el seguimiento de un proyecto como realizado o cancelado (con la nota que escribió la persona). */
-  protected resolver(seguimiento: Seguimiento, resolucion: ResolucionSeguimiento): void {
-    this.guardando.set(true);
-    this.api.cambiarEstado(seguimiento.id, resolucion.estado, resolucion.resultado ?? undefined).pipe(finalize(() => this.guardando.set(false))).subscribe({
-      next: () => {
-        this.seguimientoAbierto.set(null);
-        this.cargar();
-      },
-      error: err => void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje })
-    });
-  }
+  // ---------------------------------------------------------------- modal de programación
 
   protected abrirModal(): void {
-    this.segProyecto = null;
-    this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';
+    this.segTitulo = this.segFecha = this.segDescripcion = '';
+    this.segIncluyeLider = true;
+    this.busquedaPropuesta.set('');
+    this.propuestasEncontradas.set([]);
+    this.propuestaElegida.set(null);
     this.modalSeguimiento.set(true);
   }
 
@@ -223,30 +212,57 @@ export class CalendarioComponent implements OnInit {
     this.modalSeguimiento.set(false);
   }
 
+  /** Busca por ID de Forms o por actividad. */
+  protected buscarPropuesta(texto: string): void {
+    this.busquedaPropuesta.set(texto);
+    if (texto.trim()) this.cargandoPropuestas.set(true);
+    this.busqueda$.next(texto);
+  }
+
+  protected elegirPropuesta(propuesta: PropuestaGestion): void {
+    this.propuestaElegida.set(propuesta);
+  }
+
+  protected cambiarPropuesta(): void {
+    this.propuestaElegida.set(null);
+    this.busquedaPropuesta.set('');
+    this.propuestasEncontradas.set([]);
+  }
+
   protected programar(): void {
-    if (!this.segProyecto || !this.segTitulo.trim() || !this.segFecha) {
-      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Elija el proyecto e indique el título y la fecha.' });
+    const propuesta = this.propuestaElegida();
+    if (!propuesta || !this.segTitulo.trim() || !this.segFecha) {
+      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Elija la propuesta e indique el título y la fecha.' });
+      return;
+    }
+
+    const fecha = new Date(this.segFecha);
+    if (Number.isNaN(fecha.getTime())) {
+      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique una fecha y hora válidas.' });
       return;
     }
 
     if (this.guardando()) return;
 
     this.guardando.set(true);
-    this.api.crear({
-      idProyecto: this.segProyecto,
-      titulo: this.segTitulo.trim(),
-      descripcion: this.segDescripcion.trim() || null,
-      fechaProgramada: new Date(this.segFecha).toISOString(),
-      documentoResponsable: this.segResponsable || null
-    }).pipe(finalize(() => this.guardando.set(false))).subscribe({
-      next: () => {
-        this.segProyecto = null;
-        this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';
-        this.modalSeguimiento.set(false);
-        this.cargar();
-      },
-      error: err => void Swal.fire({ icon: 'error', title: 'No se pudo programar', text: extraerErrorApi(err).mensaje })
-    });
+    this.api
+      .crear({
+        idPropuesta: propuesta.id,
+        titulo: this.segTitulo.trim(),
+        descripcion: this.segDescripcion.trim() || null,
+        fechaProgramada: fecha.toISOString(),
+        incluyeLider: this.segIncluyeLider
+      })
+      .pipe(finalize(() => this.guardando.set(false)))
+      .subscribe({
+        next: () => {
+          this.segTitulo = this.segFecha = this.segDescripcion = '';
+          this.segIncluyeLider = true;
+          this.modalSeguimiento.set(false);
+          this.cargar();
+        },
+        error: err => void Swal.fire({ icon: 'error', title: 'No se pudo programar', text: extraerErrorApi(err).mensaje })
+      });
   }
 
   // ---------------------------------------------------------------- fechas (hora local del navegador)

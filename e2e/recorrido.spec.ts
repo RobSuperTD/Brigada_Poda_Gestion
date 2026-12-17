@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, cerrarPropuesta, confirmar, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, elegir,
-  entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLider, tarjetaProyecto,
+  abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, cerrarPropuesta, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, elegir,
+  entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, llenarImpacto, pasarASeguimiento, reiniciar, test, tarjetaDecisiones, tarjetaLider, tarjetaProyecto,
   tarjetaSeguimientos, confirmarModal, elegirProyecto
 } from './apoyo';
 
@@ -51,7 +51,7 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
   await page.locator('#py-nombre').fill('Automatizar conciliaciones');
   await page.locator('#py-tipo').selectOption({ label: 'Brigada' });
-  await page.locator('.modal.d-block').getByLabel('Buscar a la persona líder…').fill(proyectoLider.nombre);
+  await page.locator('.modal.d-block').getByLabel('Buscar un líder por nombre, cargo o cédula…').fill(proyectoLider.nombre);
   await page.getByRole('option').filter({ hasText: proyectoLider.nombre }).first().click();
   await page.locator('.modal.d-block').getByRole('button', { name: 'Crear proyecto' }).click();
   await expect(page.locator('tbody tr', { hasText: 'Automatizar conciliaciones' })).toBeVisible();
@@ -69,11 +69,10 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await confirmarModal(page, 'Marcar realizado');
   await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Realizado');
 
-  // 6. Registra el impacto y cierra.
-  await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
-  await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12');
-  await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
-  await expect(tarjetaImpacto(page).getByLabel('Horas al mes liberadas')).toHaveValue('12');
+  // 6. Pasa la propuesta a seguimiento, registra el impacto y cierra (todo en un solo paso).
+  await pasarASeguimiento(page);
+  await expect(page.locator('app-badge-estado').first()).toContainText('En seguimiento');
+  await llenarImpacto(page, '3', '12');
   await cerrarPropuesta(page);
   await expect(page.locator('app-badge-estado').first()).toContainText('Cerrada');
 
@@ -81,7 +80,8 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   const etiquetas = (await etiquetasDeLinea(page)).filter(e => e !== 'Aviso por Slack').reverse();
   expect(etiquetas).toEqual([
     'Ingresada desde el formulario', 'Líder asignado', 'Decisión de la brigada', 'Responsable asignado', 'Decisión del líder', 'Decisión final',
-    'Proyecto asociado', 'Seguimiento programado', 'Seguimiento realizado', 'Impacto registrado', 'Cerrada'
+    'Proyecto asociado', 'Seguimiento programado', 'Seguimiento realizado', 'Pasada a seguimiento', 'Seguimiento programado',
+    'Impacto registrado', 'Cerrada'
   ]);
 
   // 8. El backlog y las tarjetas reflejan el estado: una cerrada y otra todavía nueva.
@@ -101,7 +101,7 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await expect(fila(page, p.id).locator('app-badge-estado').first()).toContainText('Cerrada');
 });
 
-test('UI-REC-02 · el camino de «aclarar procedimiento»: una persona lo pide, otra confirma y la propuesta se cierra con «Mantener»', async ({ page, request, m }) => {
+test('UI-REC-02 · el camino de «aclarar procedimiento» es neutral: no queda pendiente y cualquiera de la brigada puede cambiarlo', async ({ page, request, m }) => {
   test.setTimeout(90_000);
   await reiniciar(request);
   const p = m.uno({ camino: 'eliminar' });
@@ -109,18 +109,25 @@ test('UI-REC-02 · el camino de «aclarar procedimiento»: una persona lo pide, 
   await entrarComo(page, m.b1.documento);
   await abrirDetalle(page, p.id);
   await decidirBrigada(page, 'Aclarar procedimiento');
-  await expect(page.getByText('Pendiente de confirmación')).toBeVisible();
-  await expect(page.getByText('Usted pidió la aclaración: la confirmación la hace otro miembro')).toBeVisible();
+  await expect(page.getByText('Pendiente de confirmación')).toHaveCount(0);
+  await expect(page.locator('app-badge-estado').first()).not.toContainText('En proceso');
+  await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Aclarar procedimiento');
 
+  // Quien la puso puede cambiarla.
+  await decidirBrigada(page, 'Mantener');
+  await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Mantener');
+
+  // Y otro miembro de la brigada también.
+  await cambiarA(page, m.b3.documento);
+  await abrirDetalle(page, p.id);
+  await decidirBrigada(page, 'Eliminar');
+  await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Eliminar');
+
+  // Con el líder de acuerdo, la propuesta pasa a seguimiento con la decisión final.
   await cambiarA(page, p.lider!.documento);
   await abrirDetalle(page, p.id);
   await decidirLider(page, 'Eliminar');
-  await expect(page.getByText('Pendiente de confirmación')).toBeVisible();   // el líder tampoco puede cambiar mientras se confirma
 
-  await cambiarA(page, m.b3.documento);
-  await abrirDetalle(page, p.id);
-  await confirmar(page, 'Mantener');
-
-  await expect(page.locator('app-badge-estado').first()).toContainText('Cerrada');
-  await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Mantener');
+  await expect(page.locator('app-badge-estado').first()).toContainText('En seguimiento');
+  await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Eliminar');
 });

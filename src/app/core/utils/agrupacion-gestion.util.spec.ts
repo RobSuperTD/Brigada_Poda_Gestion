@@ -4,7 +4,7 @@ import { agruparGestion } from './agrupacion-gestion.util';
 function fila(parcial: Partial<PropuestaGestion>): PropuestaGestion {
   return {
     id: 1, horasMes: 0, horasAno: 0, datosIncompletos: false, estado: 'nueva',
-    confirmacionPendiente: false, liderNoDisponible: false, ...parcial
+    liderNoDisponible: false, ...parcial
   };
 }
 

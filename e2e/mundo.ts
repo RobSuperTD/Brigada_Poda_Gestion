@@ -18,7 +18,7 @@ export interface Lider extends Persona {
 export interface Prop {
   id: number;
   actividad: string;
-  /** Lo que sugirió el autor en el formulario (código: eliminar, simplificar, automatizar, aclarar_procedimiento, no_se). */
+  /** Lo que sugirió el autor en el formulario (código: eliminar, simplificar, aclarar_procedimiento, no_se). */
   camino: string;
   autor: Persona;
   /** El líder que muestra la aplicación desde el principio (el jefe del autor) o `null` si no se puede derivar. */

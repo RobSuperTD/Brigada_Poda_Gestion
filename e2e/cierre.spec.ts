@@ -1,10 +1,10 @@
 import { expect, Page } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, aviso, cerrarPropuesta, comoApi, conDecisionFinal, confirmarModal, dato, entrarComo, eventoVisible, fila, modal, reiniciar, test,
+  abrirBacklog, abrirDetalle, cerrarPropuesta, comoApi, conDecisionFinal, confirmarModal, dato, entrarComo, eventoVisible, fila, llenarImpacto, modal, pasarASeguimiento, reiniciar, test,
   tarjetaDecisiones, tarjetaImpacto
 } from './apoyo';
 
-/** UI-CIE · personas y horas/mes antes de cerrar, y el cierre. */
+/** UI-CIE · personas y horas/mes antes de cerrar, y el cierre en un solo paso. */
 test.describe('Impacto y cierre', () => {
   test.beforeEach(async ({ request }) => {
     await reiniciar(request);
@@ -12,93 +12,119 @@ test.describe('Impacto y cierre', () => {
 
   const estadoDe = (page: Page) => page.locator('app-badge-estado').first();
 
-  test('UI-CIE-01 · para cerrar hacen falta las personas afectadas y las horas al mes liberadas; con ellas la propuesta se cierra', async ({ page, request, m }) => {
+  test('UI-CIE-01 · para cerrar hacen falta las personas afectadas y las horas al mes por persona; con ellas la propuesta se cierra', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await conDecisionFinal(request, p);
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
-    await expect(tarjetaImpacto(page)).toContainText('Para cerrar hacen falta las personas afectadas y las horas al mes liberadas');
+    await expect(tarjetaImpacto(page)).toContainText('Para cerrar hacen falta las personas afectadas y las horas al mes por persona');
 
     // Sin impacto: los campos están a la vista y el cierre queda deshabilitado, con su motivo.
     await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeEnabled();
+    await expect(tarjetaImpacto(page).getByLabel('Horas al mes por persona')).toBeEnabled();
     await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
-    await expect(estadoDe(page)).toContainText('En proceso');
+    await expect(estadoDe(page)).toContainText('En seguimiento');   // la decisión final «Eliminar» lleva a seguimiento
 
-    await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
-    await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12.5');
-    await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
-    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveValue('3');
-    await expect(tarjetaImpacto(page).getByLabel('Horas al mes liberadas')).toHaveValue('12.5');
+    await llenarImpacto(page, '3', '12.5');
     await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeEnabled();
+    await expect(tarjetaImpacto(page)).toContainText('37.5 h/mes en total');
 
     await cerrarPropuesta(page);
 
     await expect(estadoDe(page)).toContainText('Cerrada');
-    await expect(tarjetaImpacto(page).getByText('Cerrada el')).toBeVisible();
-    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
-    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeDisabled();
+    await expect(page.locator('.estado-panel')).toContainText('Cerrada el');
     await expect(eventoVisible(page, 'Impacto registrado')).toBeVisible();
     await expect(eventoVisible(page, 'Cerrada')).toBeVisible();
   });
 
-  test('UI-CIE-02 · un impacto inválido (cero personas o cero horas) se rechaza con un aviso', async ({ page, request, m }) => {
+  test('UI-CIE-02 · un impacto inválido (cero personas o cero horas) no habilita el cierre', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await conDecisionFinal(request, p);
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('0');
-    await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('5');
-    await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
-
-    await expect(aviso(page)).toBeVisible();
-    await aviso(page).getByRole('button', { name: /ok|aceptar/i }).click();
+    await llenarImpacto(page, '0', '5');
     await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();   // el impacto inválido no habilita el cierre
+
+    await llenarImpacto(page, '3', '0');
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
   });
 
-  test('UI-CIE-03 · el impacto se puede corregir antes de cerrar y cada registro queda en la línea de tiempo', async ({ page, request, m }) => {
+  test('UI-CIE-03 · el impacto se puede corregir antes de cerrar y se registra una sola vez al cerrar', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await conDecisionFinal(request, p);
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    for (const [personas, horas] of [['2', '8'], ['5', '20']]) {
-      await tarjetaImpacto(page).getByLabel('Personas afectadas').fill(personas);
-      await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill(horas);
-      await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
-      await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveValue(personas);
-    }
+    await llenarImpacto(page, '2', '8');
+    await llenarImpacto(page, '5', '20');
+    await expect(tarjetaImpacto(page).getByLabel('Horas al mes por persona')).toHaveValue('20');
 
-    await expect(tarjetaImpacto(page).getByLabel('Horas al mes liberadas')).toHaveValue('20');
-    await expect(page.locator('.linea li', { hasText: 'Impacto registrado' })).toHaveCount(2);
+    await cerrarPropuesta(page);
+
+    await expect(page.locator('.linea li', { hasText: 'Impacto registrado' })).toHaveCount(1);
+    await expect(eventoVisible(page, 'Impacto registrado')).toContainText('20');
   });
 
-  test('UI-CIE-07 · al cerrar se guardan los valores escritos aunque no se haya pulsado «Guardar impacto»', async ({ page, request, m }) => {
+  test('UI-CIE-07 · al cerrar se registran los valores escritos, sin guardar antes', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await conDecisionFinal(request, p);
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('4');
-    await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('9');
+    await llenarImpacto(page, '4', '9');
     await tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' }).click();
-    await expect(modal(page)).toContainText('4 persona(s) afectadas y 9 horas al mes liberadas');
-    await expect(modal(page)).toContainText('se registra antes de cerrar');
+    await expect(modal(page)).toContainText('Impacto: 4 persona(s) afectadas × 9 h/mes por persona = 36 h/mes en total.');
+    await expect(modal(page)).toContainText('Al cerrar la propuesta se registra el impacto y los seguimientos pendientes se cancelan.');
     await confirmarModal(page, 'Cerrar propuesta');
 
     await expect(estadoDe(page)).toContainText('Cerrada');
-    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveValue('4');
     await expect(eventoVisible(page, 'Impacto registrado')).toBeVisible();
   });
 
-  test('UI-CIE-04 · antes de la decisión final los campos de impacto y el botón de cerrar están deshabilitados', async ({ page, request, m }) => {
+  test('UI-CIE-09 · el cierre advierte de los seguimientos programados que se cancelan', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'eliminar' });
+    await conDecisionFinal(request, p);
+    await (await comoApi(request, m.b1.documento)).seguimiento({ idPropuesta: p.id, titulo: 'Llamar a producción', fechaProgramada: new Date(Date.now() + 86_400_000).toISOString() });
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
+
+    await llenarImpacto(page, '2', '6');
+    await tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' }).click();
+
+    await expect(modal(page)).toContainText('Se cancelarán 1 seguimientos programados al cerrar');
+    await expect(modal(page)).toContainText('Llamar a producción');
+    await confirmarModal(page, 'Cerrar propuesta');
+
+    await expect(estadoDe(page)).toContainText('Cerrada');
+    await expect(tarjetaImpacto(page)).toHaveCount(0);      // una propuesta cerrada ya no se vuelve a abrir
+  });
+
+  test('UI-CIE-08 · «Pasar a seguimiento» saca la propuesta de «En proceso» y habilita el cierre', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'simplificar' });
+    await conDecisionFinal(request, p);          // el líder decide lo mismo que el autor: «En proceso»
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
+
+    await expect(estadoDe(page)).toContainText('En proceso');
+    await expect(tarjetaImpacto(page)).toHaveCount(0);              // el bloque «Impacto y cierre» solo existe en «En seguimiento»
+
+    await pasarASeguimiento(page);
+
+    await expect(estadoDe(page)).toContainText('En seguimiento');
+    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeEnabled();
+    await llenarImpacto(page, '2', '6');
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeEnabled();
+  });
+
+  test('UI-CIE-04 · antes de la decisión final no hay bloque «Impacto y cierre»', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'simplificar' });
     await (await comoApi(request, m.b1.documento)).decisionBrigada(p.id, 'eliminar');
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
-    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
-    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeDisabled();
+    await expect(tarjetaImpacto(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cerrar propuesta' })).toHaveCount(0);
   });
 
   test('UI-CIE-05 · el líder no ve «Impacto y cierre»', async ({ page, request, m }) => {
@@ -115,8 +141,7 @@ test.describe('Impacto y cierre', () => {
     const p = m.uno({ camino: 'eliminar' });
     const brigada = await comoApi(request, m.b1.documento);
     await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'eliminar');
-    await brigada.impacto(p.id, 3, 12);
-    await brigada.cerrar(p.id);
+    await brigada.cerrar(p.id, 3, 12);
     await entrarComo(page, m.b1.documento);
 
     await abrirDetalle(page, p.id);

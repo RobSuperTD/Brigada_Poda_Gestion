@@ -11,12 +11,11 @@ export interface Funcionalidades {
   caminoDecidido: boolean;
 }
 
-export type EstadoGestion = 'nueva' | 'en_revision' | 'en_proceso' | 'cerrada';
+export type EstadoGestion = 'nueva' | 'en_revision' | 'en_proceso' | 'en_seguimiento' | 'cerrada';
 
 export type CaminoGestion =
   | 'eliminar'
   | 'simplificar'
-  | 'automatizar'
   | 'aclarar_procedimiento'
   | 'mantener';
 
@@ -31,8 +30,12 @@ export interface PersonaRef {
   cargo?: string | null;
 }
 
+/** De dónde viene el líder de la propuesta: el jefe del autor, un proyecto, la brigada o un rechazo anterior. */
+export type OrigenLider = 'jerarquia' | 'proyecto' | 'brigada' | 'rechazo';
+
 export interface LiderGestion extends PersonaRef {
-  origen?: string | null;
+  /** Cómo llegó a ser el líder de la propuesta (R-DEC-13 y R-DEC-14). */
+  origen?: OrigenLider | null;
   /** `false` cuando es solo el jefe del autor derivado por jerarquía y aún no está guardado. */
   confirmado: boolean;
 }
@@ -44,6 +47,23 @@ export interface ProyectoRef {
 }
 
 export interface ImpactoGestion {
+  personas?: number | null;
+  horasMes?: number | null;
+}
+
+/**
+ * Aviso «Asignación rechazada» de la brigada (tanda 4, R-DEC-14): quién rechazó, en qué proyecto y por qué. Solo la
+ * brigada, y mientras la propuesta conserve la marca.
+ */
+export interface AsignacionRechazadaDetalle {
+  fecha: string;
+  lider: PersonaRef;
+  proyecto?: string | null;
+  justificacion?: string | null;
+}
+
+/** Estimación de coste laboral del líder (R-DEC-12): personas afectadas y horas al mes **por persona**. */
+export interface EstimacionCosteLaboral {
   personas?: number | null;
   horasMes?: number | null;
 }
@@ -70,7 +90,7 @@ export interface PropuestaGestion {
   decisionBrigada?: string | null;
   decisionLider?: string | null;
   decisionFinal?: string | null;
-  confirmacionPendiente: boolean;
+  /** Quién registró la última decisión de la brigada (lo mantiene el backend; el frontend no lo usa). */
   documentoDecisorBrigada?: string | null;
   lider?: LiderGestion | null;
   liderNoDisponible: boolean;
@@ -78,11 +98,37 @@ export interface PropuestaGestion {
   /** El proyecto de la propuesta: una propuesta tiene a lo sumo uno. */
   proyecto?: ProyectoRef | null;
   impacto?: ImpactoGestion | null;
+  /** Estimación de coste laboral que hizo el líder al decidir. La ven la brigada y el líder. */
+  estimacionLider?: EstimacionCosteLaboral | null;
   fechaCierre?: string | null;
+  /**
+   * Solo para la brigada: `true` si el líder de un proyecto devolvió la propuesta y sigue sin líder (R-DEC-14). Es la
+   * marca «Asignación rechazada» de las listas.
+   */
+  asignacionRechazada?: boolean;
 }
 
 export interface PropuestaDetalleGestion extends PropuestaGestion {
   quePasa?: string | null;
+  /** Justificación que dio el líder al decidir. La ven la brigada y el líder (nunca el autor). */
+  justificacionLider?: string | null;
+  /**
+   * Fecha y hora (ISO UTC) que propone el modal de «Pasar a seguimiento». Solo la brigada, y solo cuando la
+   * propuesta está en proceso con decisión final. La hora es editable en el modal.
+   */
+  fechaSeguimientoSugerida?: string | null;
+  /**
+   * Solo para la brigada y mientras la propuesta tenga la marca «Asignación rechazada»: quién rechazó, el proyecto
+   * y la justificación.
+   */
+  asignacionRechazadaDetalle?: AsignacionRechazadaDetalle | null;
+  /**
+   * Eventos de la línea de tiempo que ve el usuario, sin `lectura`, `notificacion_slack` ni `comentario`: un
+   * indicador de reproceso (tanda 4 §8.1). El líder cuenta solo los que ve.
+   */
+  cantidadEventos?: number;
+  /** Desde esta cantidad de eventos el contador se pone en alerta («Posible reproceso»). */
+  umbralEventosAlerta?: number;
   veces?: number | null;
   eventosAlMes?: number | null;
   minutosPorVez?: number | null;
@@ -107,12 +153,13 @@ export interface ListaGestion {
 /** Resumen de las tarjetas de estadísticas: mismo corte que el listado (respeta los filtros). */
 export interface ResumenGestion {
   total: number;
-  /** Siempre las cuatro claves: nueva, en_revision, en_proceso y cerrada. */
+  /** Siempre las cinco claves: nueva, en_revision, en_proceso, en_seguimiento y cerrada. */
   porEstado: Record<string, number>;
   conDecisionFinal: number;
   /** Sin decisión del líder ni decisión final: lo que le falta decidir al líder. */
   pendientesDeLider: number;
-  confirmacionPendiente: number;
+  /** Con la marca «Asignación rechazada»: la brigada debe asignarles un líder o un proyecto. Solo para la brigada. */
+  porReasignar?: number;
   conProyecto: number;
   horasMesTotal: number;
   horasAnoTotal: number;
@@ -212,8 +259,10 @@ export type EstadoSeguimiento = 'programado' | 'realizado' | 'cancelado';
 
 export interface Seguimiento {
   id: number;
+  /** `proyecto` solo en datos históricos: los seguimientos de proyecto están deshabilitados (R-SEG-07). */
   tipo: 'propuesta' | 'proyecto';
   idPropuesta?: number | null;
+  /** Solo por datos históricos: los seguimientos nuevos son siempre de una propuesta. */
   idProyecto?: number | null;
   proyecto?: string | null;
   titulo: string;
@@ -221,15 +270,44 @@ export interface Seguimiento {
   fechaProgramada: string;
   estado: EstadoSeguimiento;
   resultado?: string | null;
-  documentoResponsable: string;
+  /** El responsable es el de la propuesta: puede no haber (la propuesta no tiene responsable). */
+  documentoResponsable?: string | null;
   nombreResponsable?: string | null;
+  /** Si el seguimiento involucra al líder de la propuesta (R-SEG-08). */
+  incluyeLider: boolean;
+  /** `automatico` si lo creó el sistema al entrar en «En seguimiento» (§5.3). */
+  origen: 'manual' | 'automatico';
 }
 
+/**
+ * Seguimiento de una propuesta (R-SEG-07 y R-SEG-08): el responsable es el de la propuesta y no se captura; el líder
+ * se involucra con una casilla.
+ */
 export interface SeguimientoPayload {
-  idPropuesta?: number | null;
-  idProyecto?: number | null;
+  /** ID de Forms de la propuesta (obligatorio). */
+  idPropuesta: number;
   titulo: string;
   descripcion?: string | null;
   fechaProgramada: string;
-  documentoResponsable?: string | null;
+  /** Si el seguimiento involucra al líder de la propuesta. */
+  incluyeLider: boolean;
+}
+
+/** Decisión del líder (R-DEC-11 y R-DEC-12): camino, justificación y estimación de coste laboral. */
+export interface DecisionLiderPayload {
+  camino: CaminoGestion;
+  justificacion: string;
+  /** Personas afectadas (entero > 0). */
+  cantidadPersonas: number;
+  /** Horas al mes **por persona** (decimal > 0). */
+  horasMes: number;
+}
+
+/**
+ * Rechazo de la asignación (R-DEC-13 y R-DEC-14): la justificación siempre y el nuevo líder solo cuando el líder no
+ * llegó por un proyecto (en ese caso lo decide la brigada).
+ */
+export interface RechazoAsignacionPayload {
+  justificacion: string;
+  documentoNuevoLider?: string | null;
 }

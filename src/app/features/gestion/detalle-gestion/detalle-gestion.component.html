@@ -22,8 +22,13 @@
           <i class="bi {{ infoEstado(d).icono }} fs-3 icono-estado estado-{{ d.estado }}" aria-hidden="true"></i>
           <app-badge-estado [valor]="d.estado" [label]="etiquetaEstado(d.estado)" [grande]="true" />
         </span>
-        @if (d.confirmacionPendiente) { <span class="badge text-bg-warning">Pendiente de confirmación</span> }
+        @if (d.fechaCierre) { <span class="small text-muted">Cerrada el {{ d.fechaCierre | date: 'dd/MM/yyyy HH:mm' }}</span> }
         <span class="small text-muted">{{ infoEstado(d).ayuda }}</span>
+        <button type="button" class="chip-eventos" [class.chip-alerta]="alertaReproceso()" (click)="irALineaTiempo()"
+                [attr.aria-label]="textoEventos() + (alertaReproceso() ? '. Posible reproceso' : '') + '. Ver la línea de tiempo'">
+          <i class="bi bi-list-check me-1" aria-hidden="true"></i>{{ textoEventos() }}
+          @if (alertaReproceso()) { <span class="ms-1 fw-semibold">Posible reproceso</span> }
+        </button>
       </div>
     </div>
 
@@ -35,6 +40,33 @@
     }
     @if (d.datosIncompletos) {
       <div class="alert alert-info py-2" role="status">La respuesta del formulario está incompleta: algunas cifras pueden faltar.</div>
+    }
+
+    @if (avisoRechazo(); as rechazo) {
+      <div class="alert alert-warning aviso-rechazo" role="alert">
+        <div class="fw-semibold mb-1">
+          <i class="bi bi-person-x me-1" aria-hidden="true"></i>Asignación rechazada
+        </div>
+        <div class="small">
+          <p class="mb-1">
+            {{ rechazo.lider.nombre || 'El líder del proyecto' }} rechazó la asignación
+            @if (rechazo.proyecto) { del proyecto «{{ rechazo.proyecto }}» }
+            el {{ rechazo.fecha | date: 'dd/MM/yyyy HH:mm' }}.
+          </p>
+          @if (rechazo.justificacion) {
+            <p class="mb-1"><strong>Justificación:</strong> {{ rechazo.justificacion }}</p>
+          }
+          <p class="mb-2">La propuesta vuelve a la brigada, sin líder: asígnele uno o asóciele un proyecto.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="irAlLider()">
+              <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Líder
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="irAlProyecto()">
+              <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Proyecto
+            </button>
+          </div>
+        </div>
+      </div>
     }
 
     <div class="row g-3">
@@ -66,6 +98,75 @@
           </div>
         </div>
 
+        <!-- ============================ impacto ============================ -->
+        <div class="card mb-3">
+          <div class="card-header fw-semibold">Impacto</div>
+          <div class="card-body">
+            <p class="small text-muted">
+              @if (esBrigada()) {
+                Los tres momentos son independientes: el del autor (el formulario), el del líder (su estimación de coste
+                laboral) y el de la brigada (el que se registra al cerrar la propuesta).
+              } @else {
+                Los dos momentos que ve: el del autor (el formulario) y el del líder (su estimación de coste laboral).
+              }
+            </p>
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <div class="tarjeta-impacto h-100">
+                  <div class="titulo">Estimación del autor</div>
+                  <div class="small text-muted mb-2">Lo que respondió el autor en el formulario.</div>
+                  <dl class="row dato mb-0">
+                    <div class="col-6"><dt>Personas</dt><dd>{{ personasAutor() ?? '—' }}</dd></div>
+                    <div class="col-6"><dt>Horas/mes por persona</dt><dd>{{ numero(horasMesPorPersonaAutor()) }}</dd></div>
+                    <div class="col-6"><dt>Total de las personas</dt><dd>{{ numero(totalPersonasAutor()) }} h/mes</dd></div>
+                    <div class="col-6"><dt>Horas/año</dt><dd>{{ numero(horasAnoAutor()) }}</dd></div>
+                  </dl>
+                </div>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <div class="tarjeta-impacto h-100">
+                  <div class="titulo">Estimación del líder</div>
+                  <div class="small text-muted mb-2">La estimación de coste laboral que hizo el líder al decidir.</div>
+                  @if (d.estimacionLider) {
+                    <dl class="row dato mb-0">
+                      <div class="col-6"><dt>Personas</dt><dd>{{ d.estimacionLider.personas ?? '—' }}</dd></div>
+                      <div class="col-6"><dt>Horas/mes por persona</dt><dd>{{ numero(d.estimacionLider.horasMes) }}</dd></div>
+                      <div class="col-12">
+                        <dt>Total</dt>
+                        <dd class="mb-0">{{ textoEstimacion(d.estimacionLider) }}</dd>
+                      </div>
+                    </dl>
+                  } @else {
+                    <p class="small text-muted mb-0">El líder todavía no ha estimado el coste laboral.</p>
+                  }
+                </div>
+              </div>
+
+              @if (esBrigada()) {
+                <div class="col-12 col-md-4">
+                  <div class="tarjeta-impacto h-100">
+                    <div class="titulo">Impacto y cierre</div>
+                    <div class="small text-muted mb-2">El impacto que registra la brigada al cerrar la propuesta.</div>
+                    @if (d.impacto) {
+                      <dl class="row dato mb-0">
+                        <div class="col-6"><dt>Personas</dt><dd>{{ d.impacto.personas ?? '—' }}</dd></div>
+                        <div class="col-6"><dt>Horas/mes por persona</dt><dd>{{ numero(d.impacto.horasMes) }}</dd></div>
+                        <div class="col-12">
+                          <dt>Total</dt>
+                          <dd class="mb-0">{{ textoEstimacion(d.impacto) }}</dd>
+                        </div>
+                      </dl>
+                    } @else {
+                      <p class="small text-muted mb-0">Todavía no se ha registrado el impacto.</p>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
         <!-- ============================ seguimientos ============================ -->
         <div class="card mb-3">
           <div class="card-header fw-semibold">Seguimientos</div>
@@ -73,20 +174,45 @@
             @for (s of seguimientos(); track s.id) {
               <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 border-bottom pb-2 mb-2">
                 <div>
-                  <div class="fw-semibold small">{{ s.titulo }} <app-badge-estado [valor]="s.estado" [label]="etiquetaSeguimiento(s.estado)" /></div>
+                  <button type="button" class="btn btn-link p-0 fw-semibold small align-baseline" (click)="verSeguimiento(s)">{{ s.titulo }}</button>
+                  <app-badge-estado [valor]="s.estado" [label]="etiquetaSeguimiento(s.estado)" />
+                  @if (s.origen === 'automatico') { <span class="badge text-bg-light border ms-1" title="Lo creó el sistema al pasar la propuesta a seguimiento">Automático</span> }
+                  @if (s.incluyeLider) { <span class="badge text-bg-light border ms-1" title="El líder de la propuesta participa en este seguimiento">Involucra al líder</span> }
                   <div class="small text-muted">
-                    {{ s.fechaProgramada | date: 'dd/MM/yyyy HH:mm' }} · {{ s.nombreResponsable || s.documentoResponsable }}
+                    {{ s.fechaProgramada | date: 'dd/MM/yyyy HH:mm' }}
+                    @if (esBrigada()) { · {{ s.nombreResponsable || s.documentoResponsable || 'Sin responsable' }} }
                   </div>
                   @if (s.descripcion) { <div class="small">{{ s.descripcion }}</div> }
                   @if (s.resultado) { <div class="small fst-italic">Resultado: {{ s.resultado }}</div> }
                 </div>
                 @if (s.estado === 'programado' && esBrigada()) {
                   <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-primary" [disabled]="guardando()" (click)="editarSeguimiento(s)">Reprogramar</button>
                     <button type="button" class="btn btn-outline-success" [disabled]="guardando()" (click)="cerrarSeguimiento(s, 'realizado')">@if (accion() === 'seguimiento-' + s.id && guardando()) { <app-loader tamano="xs" class="me-1" /> }Realizado</button>
                     <button type="button" class="btn btn-outline-secondary" [disabled]="guardando()" (click)="cerrarSeguimiento(s, 'cancelado')">Cancelar</button>
                   </div>
                 }
               </div>
+              @if (editandoSeguimiento() === s.id) {
+                <div class="border rounded p-2 mb-2">
+                  <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                      <label class="form-label small mb-1" for="seg-edit-fecha-{{ s.id }}">Fecha y hora</label>
+                      <input id="seg-edit-fecha-{{ s.id }}" type="datetime-local" class="form-control form-control-sm" [(ngModel)]="segEditaFecha">
+                    </div>
+                    <div class="col-12 col-md-4">
+                      <div class="form-check mb-1">
+                        <input id="seg-edit-lider-{{ s.id }}" class="form-check-input" type="checkbox" [(ngModel)]="segEditaIncluyeLider">
+                        <label class="form-check-label small" for="seg-edit-lider-{{ s.id }}">Involucrar al líder</label>
+                      </div>
+                    </div>
+                    <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end">
+                      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cancelarEdicionSeguimiento()">Cancelar</button>
+                      <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="guardarSeguimiento(s)">Guardar</button>
+                    </div>
+                  </div>
+                </div>
+              }
             } @empty {
               <p class="text-muted small mb-0">No hay seguimientos programados.</p>
             }
@@ -94,20 +220,21 @@
             @if (esBrigada()) {
               <hr>
               <div class="row g-2 align-items-end">
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-5">
                   <label class="form-label small mb-1" for="seg-titulo">Título</label>
                   <input id="seg-titulo" class="form-control form-control-sm" maxlength="200" [(ngModel)]="segTitulo">
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-4">
                   <label class="form-label small mb-1" for="seg-fecha">Fecha y hora</label>
                   <input id="seg-fecha" type="datetime-local" class="form-control form-control-sm" [(ngModel)]="segFecha">
                 </div>
                 <div class="col-6 col-md-3">
-                  <label class="form-label small mb-1" for="seg-resp">Responsable</label>
-                  <app-selector-persona #selectorSeguimiento idCampo="seg-resp" [opciones]="miembros()" placeholder="Yo (por defecto)"
-                                        (seleccionada)="segResponsable = $event.documento" (limpiada)="segResponsable = ''" />
+                  <div class="form-check mb-1">
+                    <input id="seg-incluye-lider" class="form-check-input" type="checkbox" [(ngModel)]="segIncluyeLider">
+                    <label class="form-check-label small" for="seg-incluye-lider">Involucrar al líder</label>
+                  </div>
                 </div>
-                <div class="col-12 col-md-2">
+                <div class="col-6 col-md-3">
                   <button type="button" class="btn btn-sm btn-primary w-100" [disabled]="guardando()" (click)="programarSeguimiento()">@if (accion() === 'seguimiento' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Programar</button>
                 </div>
                 <div class="col-12">
@@ -115,12 +242,19 @@
                   <input id="seg-desc" class="form-control form-control-sm" maxlength="4000" [(ngModel)]="segDescripcion">
                 </div>
               </div>
+              <p class="form-text mb-0 mt-2">
+                El responsable es el de la propuesta: no se elige. El líder de la propuesta participa si marcas la casilla.
+              </p>
+            } @else {
+              <p class="form-text mb-0 mt-2">
+                Solo la brigada programa y gestiona los seguimientos; usted los ve en solo lectura.
+              </p>
             }
           </div>
         </div>
 
         <!-- ============================ línea de tiempo ============================ -->
-        <div class="card">
+        <div class="card" id="linea-tiempo">
           <div class="card-header fw-semibold">Línea de tiempo</div>
           <div class="card-body">
             @if (esBrigada()) {
@@ -159,11 +293,17 @@
               <div class="col-6"><dt>Decisión final</dt><dd><app-badge-valor [valor]="d.decisionFinal" [label]="etiquetaCamino(d.decisionFinal)" tipo="camino" /></dd></div>
             </dl>
 
+            @if (d.justificacionLider) {
+              <dl class="row dato mb-2">
+                <div class="col-12"><dt>Justificación del líder</dt><dd class="mb-0">{{ d.justificacionLider }}</dd></div>
+              </dl>
+            }
+
             @if (bloqueadaPorFinal()) {
               <p class="small text-muted mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>Ya hay decisión final: las decisiones están bloqueadas.</p>
             }
 
-            @if (esBrigada() && !bloqueadaPorFinal() && !d.confirmacionPendiente) {
+            @if (esBrigada() && !bloqueadaPorFinal()) {
               <label class="form-label small mb-1" for="dec-brigada">Decisión de la brigada</label>
               <div class="input-group input-group-sm mb-2">
                 <select id="dec-brigada" class="form-select" [(ngModel)]="decisionBrigada">
@@ -172,58 +312,65 @@
                 </select>
                 <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionBrigada" (click)="registrarDecisionBrigada()">@if (accion() === 'decisionBrigada' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Registrar</button>
               </div>
-            }
-
-            @if (d.confirmacionPendiente) {
-              <div class="alert alert-warning py-2 small">
-                La brigada pidió aclarar el procedimiento. Otro miembro de la brigada debe confirmar la decisión final.
-              </div>
-              @if (puedeConfirmar()) {
-                <div class="input-group input-group-sm mb-2">
-                  <select class="form-select" aria-label="Confirmación" [(ngModel)]="confirmacion">
-                    <option value="">Confirmar como…</option>
-                    @for (c of confirmaciones; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
-                  </select>
-                  <button type="button" class="btn btn-primary" [disabled]="guardando() || !confirmacion" (click)="confirmar()">@if (accion() === 'confirmar' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Confirmar</button>
-                </div>
-              } @else if (esBrigada()) {
-                <p class="small text-muted">Usted pidió la aclaración: la confirmación la hace otro miembro.</p>
+              @if (decisionBrigada === 'aclarar_procedimiento' || d.decisionBrigada === 'aclarar_procedimiento') {
+                <p class="small text-muted mb-2">
+                  Decisión neutral: no fija una decisión final y se puede cambiar mientras no haya decisión final.
+                </p>
               }
             }
 
             @if (puedeDecidirComoLider()) {
-              <label class="form-label small mb-1" for="dec-lider">Mi decisión como líder</label>
-              <div class="input-group input-group-sm">
-                <select id="dec-lider" class="form-select" [(ngModel)]="decisionLider">
-                  <option value="">Elegir…</option>
-                  @for (c of caminos; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
-                </select>
-                <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionLider" (click)="registrarDecisionLider()">@if (accion() === 'decisionLider' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Registrar</button>
-              </div>
+              <span class="d-block small fw-semibold mb-1">Mi decisión como líder</span>
+              <p class="small text-muted">
+                Elija la decisión, justifíquela y estime el coste laboral. También puede rechazar la asignación.
+              </p>
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="abrirModalDecisionLider()">
+                <i class="bi bi-check2-square me-1" aria-hidden="true"></i>Decidir
+              </button>
             }
           </div>
         </div>
 
-        @if (esBrigada()) {
+        @if (puedePasarASeguimiento()) {
+          <div class="card mb-3">
+            <div class="card-header fw-semibold">Pasar a seguimiento</div>
+            <div class="card-body">
+              <p class="small text-muted">
+                La propuesta ya tiene decisión final. Al pasar a seguimiento se crea el seguimiento a 30 días y queda
+                listo para registrar el impacto y cerrar.
+              </p>
+              <p class="form-text mb-2">Primero pasa la propuesta a seguimiento: el bloque «Impacto y cierre» aparece al pasar.</p>
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="abrirModalPasarSeguimiento()">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Pasar a seguimiento
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (esBrigada() && d.estado === 'en_seguimiento') {
           <div class="card mb-3">
             <div class="card-header fw-semibold">Impacto y cierre</div>
             <div class="card-body">
+              <p class="small text-muted">
+                Registra el impacto de la propuesta y ciérrala en un solo paso. Las personas afectadas y las horas al mes
+                por persona son obligatorias: es la confirmación de la brigada.
+              </p>
               <div class="row g-2">
                 <div class="col-6">
                   <label class="form-label small mb-1" for="imp-personas">Personas afectadas</label>
                   <input id="imp-personas" type="number" min="1" step="1" class="form-control form-control-sm"
-                         [(ngModel)]="personasImpacto" [disabled]="!requiereImpacto() || guardando()">
+                         [(ngModel)]="personasImpacto" [disabled]="guardando()">
                 </div>
                 <div class="col-6">
-                  <label class="form-label small mb-1" for="imp-horas">Horas al mes liberadas</label>
+                  <label class="form-label small mb-1" for="imp-horas">Horas al mes por persona</label>
                   <input id="imp-horas" type="number" min="0.1" step="0.1" class="form-control form-control-sm"
-                         [(ngModel)]="horasImpacto" [disabled]="!requiereImpacto() || guardando()">
+                         [(ngModel)]="horasImpacto" [disabled]="guardando()">
                 </div>
               </div>
-              @if (d.fechaCierre) { <p class="small text-muted mb-0 mt-2">Cerrada el {{ d.fechaCierre | date: 'dd/MM/yyyy HH:mm' }}</p> }
+              <p class="form-text mb-0 mt-1">
+                Total: {{ totalImpacto() ?? 0 }} h/mes en total (personas × horas al mes por persona).
+              </p>
               <div class="d-flex flex-wrap gap-2 mt-3">
-                <button type="button" class="btn btn-sm btn-outline-primary"
-                        [disabled]="guardando() || !requiereImpacto() || !impactoCambiado()" (click)="guardarImpacto()">Guardar impacto</button>
                 <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando() || !!motivoSinCierre()" (click)="cerrar()">
                   <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Cerrar propuesta
                 </button>
@@ -255,10 +402,18 @@
             } @else {
               <dl class="dato mb-0">
                 <dt><label for="lider">Líder</label></dt>
-                <dd>
-                  <app-selector-persona #selectorLider idCampo="lider" placeholder="Buscar a quién asignar como líder…"
+                <dd id="control-lider">
+                  <app-selector-persona #selectorLider idCampo="lider" [opciones]="lideres()"
+                                        placeholder="Buscar un líder por nombre, cargo o cédula…"
                                         [actual]="d.lider" [deshabilitado]="bloqueadaPorFinal()"
                                         (seleccionada)="cambiarLider($event, selectorLider)" />
+                  @if (errorLideres(); as error) {
+                    <span class="form-text d-block text-danger">
+                      <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No se pudo cargar la lista de líderes: {{ error }}
+                    </span>
+                  } @else if (lideres().length === 0) {
+                    <span class="form-text d-block">Cargando la lista de líderes…</span>
+                  }
                   @if (bloqueadaPorFinal()) {
                     <span class="form-text d-block"><i class="bi bi-lock me-1" aria-hidden="true"></i>No se puede cambiar: ya hay decisión final.</span>
                   } @else if (d.lider?.nombre) {
@@ -294,9 +449,11 @@
               }
             } @else {
               <label class="form-label small mb-1" for="proyecto">Proyecto de la propuesta</label>
-              <app-selector-proyecto #selectorProyecto idCampo="proyecto" [proyectos]="proyectos()" [actual]="d.proyecto?.id ?? null"
-                                     placeholder="Buscar un proyecto…" [deshabilitado]="d.estado === 'cerrada'"
-                                     (seleccionado)="elegirProyecto($event, selectorProyecto)" />
+              <div id="control-proyecto">
+                <app-selector-proyecto #selectorProyecto idCampo="proyecto" [proyectos]="proyectos()" [actual]="d.proyecto?.id ?? null"
+                                       placeholder="Buscar un proyecto…" [deshabilitado]="d.estado === 'cerrada'"
+                                       (seleccionado)="elegirProyecto($event, selectorProyecto)" />
+              </div>
               <p class="form-text mb-0">
                 Una propuesta tiene un solo proyecto: al elegir otro se reemplaza el actual. Un proyecto organizacional con
                 líder cambia el líder de la propuesta.
@@ -318,7 +475,16 @@
 
   @if (pendiente(); as c) {
     <app-modal-confirmacion [titulo]="c.titulo" [mensaje]="c.mensaje" [textoConfirmar]="c.textoConfirmar" [peligro]="!!c.peligro"
-                            [icono]="c.icono ?? 'bi-question-circle'" (confirmar)="aceptarPendiente()" (cancelar)="rechazarPendiente()">
+                            [icono]="c.icono ?? 'bi-question-circle'" [confirmarDeshabilitado]="!puedeConfirmarPendiente()"
+                            (confirmar)="aceptarPendiente()" (cancelar)="rechazarPendiente()">
+      @if (c.conFechaSeguimiento) {
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="fecha-seguimiento">Fecha y hora del seguimiento</label>
+          <input id="fecha-seguimiento" type="datetime-local" class="form-control form-control-sm"
+                 [ngModel]="fechaSeguimiento()" (ngModelChange)="fechaSeguimiento.set($event)">
+          <div class="form-text">Se creará un seguimiento a 30 días. Puedes cambiar la fecha y la hora.</div>
+        </div>
+      }
       @if (c.lineas?.length) {
         <ul class="small text-muted mb-0 ps-3">
           @for (linea of c.lineas; track linea) { <li>{{ linea }}</li> }
@@ -327,8 +493,18 @@
     </app-modal-confirmacion>
   }
 
+  @if (modalDecisionLider()) {
+    <app-modal-decision-lider [idPropuesta]="id" [lideres]="lideres()" [origenLider]="detalle()?.lider?.origen ?? null"
+                              [decisionPrevia]="detalle()?.decisionLider ?? null"
+                              [justificacionPrevia]="detalle()?.justificacionLider ?? null"
+                              [estimacionPrevia]="detalle()?.estimacionLider ?? null"
+                              [guardando]="accion() === 'decisionLider' || accion() === 'rechazarAsignacion'"
+                              (guardar)="registrarDecisionLider($event)" (rechazar)="rechazarAsignacion($event)"
+                              (cerrar)="modalDecisionLider.set(false)" />
+  }
+
   @if (seguimientoModal(); as m) {
-    <app-modal-seguimiento [seguimiento]="m.seguimiento" [modoInicial]="m.modo" [guardando]="guardando()"
+    <app-modal-seguimiento [seguimiento]="m.seguimiento" [modoInicial]="m.modo" [guardando]="guardando()" [soloLectura]="!esBrigada()"
                            (cerrar)="seguimientoModal.set(null)" (resolver)="resolverSeguimiento(m.seguimiento, $event)" />
   }
 </section>

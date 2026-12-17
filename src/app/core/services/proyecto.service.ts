@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { Proyecto, ProyectoPayload, TipoProyecto } from '../models/gestion.model';
+import { Proyecto, ProyectoPayload, ResultadoEnBloque, TipoProyecto } from '../models/gestion.model';
 
 /** Tipos de proyecto y proyectos. `DELETE` inactiva: nada se borra. */
 @Injectable({ providedIn: 'root' })
@@ -43,5 +43,14 @@ export class ProyectoService {
 
   inactivar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/proyectos/${id}`);
+  }
+
+  /**
+   * Mueve proyectos a otro tipo (tanda 4, R-PRY-06): de uno en uno o en bloque. No toca al líder ni las propuestas
+   * ya asociadas. Cada proyecto se resuelve por separado: `ok` o un `codigo` (`NOT_FOUND`, `PROYECTO_INACTIVO`,
+   * `MISMO_TIPO`).
+   */
+  moverTipo(ids: number[], idTipoProyecto: number): Observable<{ resultados: ResultadoEnBloque[] }> {
+    return this.http.post<{ resultados: ResultadoEnBloque[] }>(`${this.base}/proyectos/mover-tipo`, { ids, idTipoProyecto });
   }
 }

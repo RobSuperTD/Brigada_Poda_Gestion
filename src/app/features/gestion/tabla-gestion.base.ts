@@ -36,8 +36,11 @@ export abstract class TablaGestionBase {
   /** Campos por los que se puede agrupar esta tabla. */
   protected abstract readonly camposAgrupacion: CampoAgrupacionGestion[];
 
-  /** Plantilla del menú de decisión de una fila (se monta en la capa de superposición). */
-  protected abstract readonly plantillaMenuDecision: Signal<TemplateRef<unknown>>;
+  /**
+   * Plantilla del menú de decisión de una fila (se monta en la capa de superposición). Solo la usan las tablas que
+   * deciden con un menú; las que abren un modal no la necesitan.
+   */
+  protected readonly plantillaMenuDecision?: Signal<TemplateRef<unknown>>;
 
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
@@ -188,23 +191,35 @@ export abstract class TablaGestionBase {
 
   // ---------------------------------------------------------------- Decisión por fila
 
-  /** Mientras no haya decisión final (ni confirmación pendiente) se puede registrar una decisión. */
+  /** Mientras no haya decisión final se puede registrar una decisión. */
   protected puedeDecidir(fila: PropuestaGestion): boolean {
-    return !fila.decisionFinal && fila.estado !== 'cerrada' && !fila.confirmacionPendiente;
+    return !fila.decisionFinal && fila.estado !== 'cerrada' && fila.estado !== 'en_seguimiento';
   }
 
   protected menuDecisionAbierto(id: number): boolean {
     return this.paneles.estaAbierto(`decision-${id}`);
   }
 
+  /**
+   * Un número para mostrar en las columnas de estimación e impacto, o «—» si no hay valor (las columnas vacías se
+   * muestran con raya, no en blanco).
+   */
+  protected numero(valor?: number | null): string {
+    if (valor === null || valor === undefined) return '—';
+    return String(Math.round(valor * 100) / 100);
+  }
+
   /** Abre el menú de decisión de la fila en la capa de superposición (no lo recorta la tarjeta de la tabla). */
   protected alternarMenuDecision(fila: PropuestaGestion, origen: HTMLElement): void {
+    const plantilla = this.plantillaMenuDecision;
+    if (!plantilla) return;
+
     const id = `decision-${fila.id}`;
     if (this.paneles.estaAbierto(id)) {
       this.paneles.cerrar();
       return;
     }
 
-    this.paneles.abrir(id, this.plantillaMenuDecision(), { fila }, { origen, alineacion: 'fin', ancho: 220 }, this.vista);
+    this.paneles.abrir(id, plantilla(), { fila }, { origen, alineacion: 'fin', ancho: 220 }, this.vista);
   }
 }
