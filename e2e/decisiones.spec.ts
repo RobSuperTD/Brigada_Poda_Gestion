@@ -85,9 +85,9 @@ test.describe('Decisiones', () => {
 
     await decidirBrigada(page, 'Eliminar');
     await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Eliminar');
-    await decidirBrigada(page, 'Automatizar');
+    await decidirBrigada(page, 'Mantener');
 
-    await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Automatizar');
+    await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Mantener');
     await expect(tarjetaLinea(page).locator('.linea li', { hasText: 'Decisión de la brigada' })).toHaveCount(2);
   });
 

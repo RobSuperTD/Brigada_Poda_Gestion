@@ -157,7 +157,7 @@ test.describe('Gestión de la propuesta', () => {
     await page.getByRole('button', { name: 'Programar' }).click();
 
     await expect(tarjetaSeguimientos(page)).toContainText('Llamar al área de producción');
-    await expect(tarjetaSeguimientos(page)).toContainText(m.b2.nombre);
+    await expect(tarjetaSeguimientos(page)).toContainText('Sin responsable');   // el responsable es el de la propuesta (R-SEG-08), y esta no tiene
     await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Programado');
     await expect(eventoVisible(page, 'Seguimiento programado')).toBeVisible();
 
@@ -169,17 +169,16 @@ test.describe('Gestión de la propuesta', () => {
     await expect(eventoVisible(page, 'Seguimiento realizado')).toBeVisible();
   });
 
-  test('UI-SEG-02 · un seguimiento puede cancelarse y el responsable puede ser otro miembro de la brigada', async ({ page, m }) => {
+  test('UI-SEG-02 · un seguimiento puede cancelarse; no se elige responsable (es el de la propuesta)', async ({ page, m }) => {
     const p = m.uno();
-    const otro = m.porDocumento[2];
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
+    await expect(page.locator('#seg-resp')).toHaveCount(0);
 
     await page.locator('#seg-titulo').fill('Revisar el avance');
     await page.locator('#seg-fecha').fill('2026-12-23T10:00');
-    await elegirPersona(page, page.locator('#seg-resp'), otro.nombre);
     await page.getByRole('button', { name: 'Programar' }).click();
-    await expect(tarjetaSeguimientos(page)).toContainText(otro.nombre);
+    await expect(tarjetaSeguimientos(page)).toContainText('Revisar el avance');
 
     await tarjetaSeguimientos(page).getByRole('button', { name: 'Cancelar' }).click();
     await confirmarModal(page, 'Cancelar seguimiento');
