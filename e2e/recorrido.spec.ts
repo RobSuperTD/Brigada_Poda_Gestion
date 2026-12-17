@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import {
   abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, cerrarPropuesta, confirmar, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, elegir,
-  entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, pasarASeguimiento, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLider, tarjetaProyecto,
+  entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, llenarImpacto, pasarASeguimiento, reiniciar, test, tarjetaDecisiones, tarjetaLider, tarjetaProyecto,
   tarjetaSeguimientos, confirmarModal, elegirProyecto
 } from './apoyo';
 
@@ -69,13 +69,10 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await confirmarModal(page, 'Marcar realizado');
   await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Realizado');
 
-  // 6. Pasa la propuesta a seguimiento, registra el impacto y cierra.
+  // 6. Pasa la propuesta a seguimiento, registra el impacto y cierra (todo en un solo paso).
   await pasarASeguimiento(page);
   await expect(page.locator('app-badge-estado').first()).toContainText('En seguimiento');
-  await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
-  await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12');
-  await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
-  await expect(tarjetaImpacto(page).getByLabel('Horas al mes liberadas')).toHaveValue('12');
+  await llenarImpacto(page, '3', '12');
   await cerrarPropuesta(page);
   await expect(page.locator('app-badge-estado').first()).toContainText('Cerrada');
 

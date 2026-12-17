@@ -11,7 +11,8 @@ export type ResolucionSeguimiento = { estado: 'realizado' | 'cancelado'; resulta
 
 /**
  * Modal de un seguimiento: muestra su información y permite marcarlo como realizado (con una nota de resultado) o
- * cancelarlo (con el motivo). Se abre ya en uno de los dos pasos (`modo`) o en el resumen, para elegir.
+ * cancelarlo (con el motivo). Se abre ya en uno de los dos pasos (`modo`) o en el resumen, para elegir. El líder
+ * (permiso 924 sin 923) lo ve en solo lectura: no puede crear, reprogramar ni resolver seguimientos (R-SEG-06).
  */
 @Component({
   selector: 'app-modal-seguimiento',
@@ -26,11 +27,14 @@ export type ResolucionSeguimiento = { estado: 'realizado' | 'cancelado'; resulta
           </dd>
         </div>
         <div class="col-6">
-          <dt>{{ seguimiento().idPropuesta ? 'Propuesta' : 'Proyecto' }}</dt>
-          <dd>{{ seguimiento().idPropuesta ? '#' + seguimiento().idPropuesta : (seguimiento().proyecto || '—') }}</dd>
+          <dt>Propuesta</dt>
+          <dd>{{ seguimiento().idPropuesta ? '#' + seguimiento().idPropuesta : '—' }}</dd>
         </div>
         <div class="col-6"><dt>Fecha</dt><dd>{{ seguimiento().fechaProgramada | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
-        <div class="col-12"><dt>Responsable</dt><dd>{{ seguimiento().nombreResponsable || seguimiento().documentoResponsable || 'Sin responsable' }}</dd></div>
+        @if (!soloLectura()) {
+          <div class="col-12"><dt>Responsable</dt><dd>{{ seguimiento().nombreResponsable || seguimiento().documentoResponsable || 'Sin responsable' }}</dd></div>
+        }
+        <div class="col-12"><dt>Involucra al líder</dt><dd>{{ seguimiento().incluyeLider ? 'Sí' : 'No' }}</dd></div>
         @if (seguimiento().descripcion) {
           <div class="col-12"><dt>Descripción</dt><dd>{{ seguimiento().descripcion }}</dd></div>
         }
@@ -50,7 +54,9 @@ export type ResolucionSeguimiento = { estado: 'realizado' | 'cancelado'; resulta
       }
 
       <div pie class="d-flex flex-wrap justify-content-end gap-2">
-        @if (seguimiento().estado !== 'programado') {
+        @if (soloLectura()) {
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrar.emit()">Cerrar</button>
+        } @else if (seguimiento().estado !== 'programado') {
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrar.emit()">Cerrar</button>
         } @else if (!modo()) {
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrar.emit()">Cerrar</button>
@@ -80,6 +86,9 @@ export class ModalSeguimientoComponent implements OnInit {
   /** Paso con el que se abre: ya elegido (desde los botones «Realizado» / «Cancelar») o `null` para elegir en el modal. */
   readonly modoInicial = input<'realizado' | 'cancelado' | null>(null);
   readonly guardando = input(false);
+
+  /** Solo lectura: el líder ve el seguimiento pero no lo gestiona (R-SEG-06). */
+  readonly soloLectura = input(false);
 
   readonly cerrar = output<void>();
   readonly resolver = output<ResolucionSeguimiento>();

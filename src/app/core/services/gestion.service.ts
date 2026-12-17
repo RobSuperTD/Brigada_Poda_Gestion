@@ -7,6 +7,7 @@ import {
   DecisionLiderPayload,
   EventoGestion,
   FiltroGestion,
+  ImpactoGestion,
   ListaGestion,
   OpcionesFiltroGestion,
   PropuestaDetalleGestion,
@@ -77,8 +78,15 @@ export class GestionService {
     return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/confirmacion`, { camino });
   }
 
-  impacto(id: number, cantidadPersonas: number, horasMes: number): Observable<PropuestaDetalleGestion> {
-    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/impacto`, { cantidadPersonas, horasMes });
+  /**
+   * Impacto y cierre en un solo paso (R-IMP-01): personas afectadas y horas al mes **por persona**, obligatorias
+   * siempre (también con la decisión final «mantener»). Solo desde «En seguimiento».
+   */
+  cerrar(id: number, datos: ImpactoGestion): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/cerrar`, {
+      cantidadPersonas: datos.personas,
+      horasMes: datos.horasMes
+    });
   }
 
   /**
@@ -87,10 +95,6 @@ export class GestionService {
    */
   pasarSeguimiento(id: number, fechaSeguimiento?: string): Observable<PropuestaDetalleGestion> {
     return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/pasar-seguimiento`, fechaSeguimiento ? { fechaSeguimiento } : {});
-  }
-
-  cerrar(id: number): Observable<PropuestaDetalleGestion> {
-    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/cerrar`, {});
   }
 
   responsable(id: number, documento: string): Observable<PropuestaDetalleGestion> {

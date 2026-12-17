@@ -204,16 +204,17 @@ export async function comoApi(request: APIRequestContext, documento: string) {
         horasMes: 12.5
       }),
     confirmar: (id: number, camino: string) => llamar('POST', `/api/propuestas/${id}/confirmacion`, { camino }),
-    impacto: (id: number, cantidadPersonas: number, horasMes: number) => llamar('PATCH', `/api/propuestas/${id}/impacto`, { cantidadPersonas, horasMes }),
-    cerrar: (id: number) => llamar('POST', `/api/propuestas/${id}/cerrar`, {}),
+    /** Impacto y cierre en un solo paso: personas y horas/mes por persona, obligatorias siempre. */
+    cerrar: (id: number, cantidadPersonas: number, horasMes: number) =>
+      llamar('POST', `/api/propuestas/${id}/cerrar`, { cantidadPersonas, horasMes }),
     pasarSeguimiento: (id: number, fechaSeguimiento?: string) =>
       llamar('POST', `/api/propuestas/${id}/pasar-seguimiento`, fechaSeguimiento ? { fechaSeguimiento } : {}),
     responsable: (id: number, documentoResponsable: string) => llamar('PATCH', `/api/propuestas/${id}/responsable`, { documento: documentoResponsable }),
     lider: (id: number, documentoLider: string) => llamar('PATCH', `/api/propuestas/${id}/lider`, { documento: documentoLider }),
     proyecto: (id: number, idProyecto: number | null) => llamar('PUT', `/api/propuestas/${id}/proyecto`, { idProyecto }),
     comentar: (id: number, comentario: string) => llamar('POST', `/api/propuestas/${id}/comentarios`, { comentario }),
-    seguimiento: (cuerpo: { idPropuesta?: number; idProyecto?: number; titulo: string; fechaProgramada: string; documentoResponsable?: string }) =>
-      llamar('POST', '/api/seguimientos', cuerpo),
+    seguimiento: (cuerpo: { idPropuesta: number; titulo: string; fechaProgramada: string; incluyeLider?: boolean }) =>
+      llamar('POST', '/api/seguimientos', { incluyeLider: true, ...cuerpo }),
     async crearProyecto(nombre: string, tipo: 'organizacional' | 'brigada', documentoLider: string): Promise<number> {
       const tipos = await llamar('GET', '/api/tipos-proyecto');
       const idTipoProyecto = tipos.items.find((t: { codigo: string }) => t.codigo === tipo).id;
@@ -236,6 +237,15 @@ export async function elegir(select: Locator, texto: string): Promise<void> {
 export async function cerrarPropuesta(page: Page): Promise<void> {
   await tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' }).click();
   await confirmarModal(page, 'Cerrar propuesta');
+}
+
+/**
+ * Llena el bloque «Impacto y cierre» del detalle: personas afectadas y horas al mes por persona. Las dos son
+ * obligatorias siempre (tanda 4, R-IMP-02).
+ */
+export async function llenarImpacto(page: Page, personas: string, horas: string): Promise<void> {
+  await tarjetaImpacto(page).getByLabel('Personas afectadas').fill(personas);
+  await tarjetaImpacto(page).getByLabel('Horas al mes por persona').fill(horas);
 }
 
 /**

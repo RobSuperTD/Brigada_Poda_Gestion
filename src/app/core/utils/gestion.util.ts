@@ -39,9 +39,12 @@ export const OPCIONES_ESTADO = Object.entries(ETIQUETAS_ESTADO).map(([valor, eti
 
 export const OPCIONES_CAMINO = Object.entries(ETIQUETAS_CAMINO).map(([valor, etiqueta]) => ({ valor, etiqueta }));
 
-/** Una decisión que exige personas y horas/mes para cerrar (R-CIERRE-02). */
-export function exigeImpacto(decisionFinal?: string | null): boolean {
-  return decisionFinal === 'eliminar' || decisionFinal === 'simplificar';
+/**
+ * El impacto y cierre se exige **siempre** (R-IMP-02), con cualquier decisión final, «mantener» incluida: es la
+ * confirmación de la brigada antes de cerrar. Ya no depende de la decisión.
+ */
+export function impactoValido(personas?: number | null, horasMes?: number | null): boolean {
+  return estimacionValida(personas, horasMes);
 }
 
 /** La justificación del líder: de 10 a 2 000 caracteres (R-DEC-11). */

@@ -2,13 +2,13 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
       <p class="page-subtitle mb-0">
-        @if (esBrigada()) { Seguimientos de propuestas y de proyectos. } @else { Seguimientos de los proyectos de brigada que usted lidera. }
+        @if (esBrigada()) { Seguimientos de las propuestas. } @else { Seguimientos de sus propuestas en los que está involucrado. }
       </p>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
-      @if (proyectosProgramables().length > 0) {
+      @if (esBrigada()) {
         <button type="button" class="btn btn-sm btn-primary" (click)="abrirModal()">
-          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Programar seguimiento
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Programar seguimiento a una propuesta
         </button>
       }
     <div class="btn-group btn-group-sm" role="group" aria-label="Vista del calendario">
@@ -38,7 +38,7 @@
               <span class="numero">{{ dia.fecha.getDate() }}</span>
               @for (s of delDia(dia); track s.id) {
                 <button type="button" class="evento" [class.realizado]="s.estado === 'realizado'" [class.cancelado]="s.estado === 'cancelado'"
-                        [title]="s.titulo + (s.proyecto ? ' · ' + s.proyecto : '')" (click)="abrir(s)">
+                        [title]="s.titulo" (click)="abrir(s)">
                   {{ s.fechaProgramada | date: 'HH:mm' }} {{ s.titulo }}
                 </button>
               }
@@ -53,10 +53,10 @@
                 <button type="button" class="btn btn-link p-0 fw-semibold" (click)="abrir(s)">{{ s.titulo }}</button>
                 <app-badge-estado [valor]="s.estado" [label]="s.estado === 'programado' ? 'Programado' : s.estado === 'realizado' ? 'Realizado' : 'Cancelado'" class="ms-1" />
                 @if (s.origen === 'automatico') { <span class="badge text-bg-light border ms-1" title="Lo creó el sistema al pasar la propuesta a seguimiento">Automático</span> }
+                @if (s.incluyeLider) { <span class="badge text-bg-light border ms-1" title="El líder de la propuesta participa en este seguimiento">Involucra al líder</span> }
                 <div class="small text-muted">
                   {{ s.fechaProgramada | date: 'EEEE d MMM, HH:mm' }} ·
-                  @if (s.idPropuesta) { Propuesta <a [routerLink]="['/propuesta', s.idPropuesta]">#{{ s.idPropuesta }}</a> } @else { Proyecto {{ s.proyecto }} }
-                  · {{ s.nombreResponsable || s.documentoResponsable || 'Sin responsable' }}
+                  @if (s.idPropuesta) { Propuesta <a [routerLink]="['/propuesta', s.idPropuesta]">#{{ s.idPropuesta }}</a> }
                 </div>
               </div>
             </li>
@@ -67,15 +67,34 @@
       }
     </div>
   </div>
+
 @if (modalSeguimiento()) {
-  <app-modal titulo="Programar un seguimiento de proyecto" [bloqueado]="guardando()" (cerrar)="cerrarModal()">
+  <app-modal titulo="Programar un seguimiento a una propuesta" [bloqueado]="guardando()" (cerrar)="cerrarModal()">
     <div class="row g-2">
     <div class="col-12">
-      <label class="form-label small mb-1" for="cal-proyecto">Proyecto</label>
-      <select id="cal-proyecto" class="form-select form-select-sm" [(ngModel)]="segProyecto">
-        <option [ngValue]="null">Elegir…</option>
-        @for (p of proyectosProgramables(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
-      </select>
+      <label class="form-label small mb-1" for="cal-busqueda">Propuesta</label>
+      <input id="cal-busqueda" class="form-control form-control-sm" placeholder="Busque por ID de Forms o por actividad…"
+             [ngModel]="busquedaPropuesta()" (ngModelChange)="buscarPropuesta($event)">
+      @if (propuestaElegida(); as elegida) {
+        <div class="d-flex align-items-center gap-2 mt-1">
+          <span class="small">Seleccionada: <strong>#{{ elegida.id }} · {{ elegida.actividad || 'Sin actividad' }}</strong></span>
+          <button type="button" class="btn btn-link btn-sm p-0" (click)="cambiarPropuesta()">Cambiar</button>
+        </div>
+      } @else {
+        @if (cargandoPropuestas()) { <div class="form-text">Buscando propuestas…</div> }
+        @else if (busquedaPropuesta().trim() && propuestasEncontradas().length === 0) {
+          <div class="form-text">No hay propuestas que coincidan con la búsqueda.</div>
+        }
+        @if (propuestasEncontradas().length > 0) {
+          <div class="list-group list-group-flush mt-1">
+            @for (p of propuestasEncontradas(); track p.id) {
+              <button type="button" class="list-group-item list-group-item-action py-1" (click)="elegirPropuesta(p)">
+                #{{ p.id }} · {{ p.actividad || 'Sin actividad' }}
+              </button>
+            }
+          </div>
+        }
+      }
     </div>
     <div class="col-12">
       <label class="form-label small mb-1" for="cal-titulo">Título</label>
@@ -85,16 +104,18 @@
       <label class="form-label small mb-1" for="cal-fecha">Fecha y hora</label>
       <input id="cal-fecha" type="datetime-local" class="form-control form-control-sm" [(ngModel)]="segFecha">
     </div>
-    @if (esBrigada()) {
-      <div class="col-12 col-md-6">
-        <label class="form-label small mb-1" for="cal-resp">Responsable</label>
-        <app-selector-persona #selectorResponsable idCampo="cal-resp" [opciones]="miembros()" placeholder="Yo (por defecto)"
-                              (seleccionada)="segResponsable = $event.documento" (limpiada)="segResponsable = ''" />
+    <div class="col-12 col-md-6">
+      <div class="form-check mt-md-4">
+        <input id="cal-incluye-lider" class="form-check-input" type="checkbox" [(ngModel)]="segIncluyeLider">
+        <label class="form-check-label small" for="cal-incluye-lider">Involucrar al líder</label>
       </div>
-    }
+    </div>
     <div class="col-12">
       <label class="form-label small mb-1" for="cal-desc">Descripción (opcional)</label>
       <input id="cal-desc" class="form-control form-control-sm" maxlength="4000" [(ngModel)]="segDescripcion">
+    </div>
+    <div class="col-12">
+      <p class="form-text mb-0">El responsable es el de la propuesta: no se elige. El líder participa si marcas la casilla.</p>
     </div>
   </div>
     <div pie class="d-flex gap-2">
@@ -104,10 +125,5 @@
       </button>
     </div>
   </app-modal>
-}
-
-@if (seguimientoAbierto(); as abierto) {
-  <app-modal-seguimiento [seguimiento]="abierto" [guardando]="guardando()" (cerrar)="seguimientoAbierto.set(null)"
-                         (resolver)="resolver(abierto, $event)" />
 }
 </section>

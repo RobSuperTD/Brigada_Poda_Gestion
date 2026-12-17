@@ -227,8 +227,7 @@ test.describe('Gestión de la propuesta', () => {
     await brigada.decisionBrigada(p.id, 'eliminar');
     await (await comoApi(request, m.b2.documento)).decisionBrigada(p.id, 'simplificar');
     await brigada.pasarSeguimiento(p.id);      // «En proceso» → «En seguimiento»: solo desde ahí se puede cerrar
-    await brigada.impacto(p.id, 3, 12);
-    await brigada.cerrar(p.id);
+    await brigada.cerrar(p.id, 3, 12);          // el impacto y el cierre van en un solo paso
 
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);

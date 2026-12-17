@@ -1,8 +1,8 @@
 import { DatePipe, DecimalPipe, Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import {
@@ -27,8 +27,9 @@ import {
   CAMINOS_DECISION,
   etiquetaCamino,
   etiquetaEstado,
-  exigeImpacto,
-  textoEstimacionCoste
+  impactoValido,
+  textoEstimacionCoste,
+  totalHorasCoste
 } from '../../../core/utils/gestion.util';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { BadgeValorComponent } from '../../../shared/components/badge-valor/badge-valor.component';
@@ -175,14 +176,12 @@ export class DetalleGestionComponent implements OnInit {
     const d = this.detalle();
     return this.esBrigada() && !!d?.confirmacionPendiente && d.documentoDecisorBrigada !== this.perfilService.perfil()?.documento;
   });
-  protected readonly requiereImpacto = computed(() => {
-    const d = this.detalle();
-    return !!d && d.estado === 'en_seguimiento' && exigeImpacto(d.decisionFinal);
-  });
-  /** Se puede cerrar: está en seguimiento y ya tiene decisión final (con ella sabemos si exige impacto). */
+  /**
+   * El bloque «Impacto y cierre» solo existe en «En seguimiento» y solo para la brigada (R-IMP-01).
+   */
   protected readonly puedeCerrar = computed(() => {
     const d = this.detalle();
-    return !!d && d.estado === 'en_seguimiento' && !!d.decisionFinal;
+    return this.esBrigada() && !!d && d.estado === 'en_seguimiento' && !!d.decisionFinal;
   });
   /**
    * «Pasar a seguimiento»: solo la brigada, y solo desde «En proceso» con decisión final y sin confirmación
@@ -211,13 +210,16 @@ export class DetalleGestionComponent implements OnInit {
   protected segTitulo = '';
   protected segFecha = '';
   protected segDescripcion = '';
-  protected segResponsable = '';
+  /** La casilla «Involucrar al líder» viene marcada por defecto (R-SEG-08). */
+  protected segIncluyeLider = true;
 
   /** Fecha y hora del seguimiento que se va a crear, en hora local del navegador (`datetime-local`). */
   protected readonly fechaSeguimiento = signal('');
 
-  /** El selector del responsable del seguimiento, para volver a «Yo» tras programar. */
-  private readonly selectorSeguimiento = viewChild<SelectorPersonaComponent>('selectorSeguimiento');
+  /** El seguimiento que se está editando (reprogramar fecha y hora o cambiar la casilla del líder). */
+  protected readonly editandoSeguimiento = signal<number | null>(null);
+  protected segEditaFecha = '';
+  protected segEditaIncluyeLider = false;
 
   ngOnInit(): void {
     if (!this.id) {
@@ -259,8 +261,14 @@ export class DetalleGestionComponent implements OnInit {
 
   private aplicar(detalle: PropuestaDetalleGestion): void {
     this.detalle.set(detalle);
-    this.personasImpacto = detalle.impacto?.personas ?? null;
-    this.horasImpacto = detalle.impacto?.horasMes ?? null;
+
+    // El formulario de impacto se precarga con la estimación del líder (R-IMP-05), si la hay; no se pisa lo que la
+    // brigada ya escribió.
+    if (this.personasImpacto === null && this.horasImpacto === null) {
+      const pre = detalle.estimacionLider ?? detalle.impacto ?? null;
+      this.personasImpacto = pre?.personas ?? null;
+      this.horasImpacto = pre?.horasMes ?? null;
+    }
   }
 
   private cargarEventos(): void {
@@ -465,15 +473,17 @@ export class DetalleGestionComponent implements OnInit {
 
   // ---------------------------------------------------------------- impacto y cierre
 
-  /** Personas entero > 0 y horas al mes > 0 (lo que exige el backend para cerrar). */
+  /**
+   * Personas entero > 0 y horas al mes por persona > 0. El impacto se exige **siempre** (R-IMP-02), también con la
+   * decisión final «mantener».
+   */
   protected impactoValido(): boolean {
-    return Number.isInteger(this.personasImpacto) && (this.personasImpacto ?? 0) > 0 && (this.horasImpacto ?? 0) > 0;
+    return impactoValido(this.personasImpacto, this.horasImpacto);
   }
 
-  /** Los valores de los campos difieren de los guardados. */
-  protected impactoCambiado(): boolean {
-    const guardado = this.detalle()?.impacto;
-    return (this.personasImpacto ?? null) !== (guardado?.personas ?? null) || (this.horasImpacto ?? null) !== (guardado?.horasMes ?? null);
+  /** El total de horas al mes: personas × horas al mes por persona (R-IMP-05). */
+  protected totalImpacto(): number | null {
+    return totalHorasCoste({ personas: this.personasImpacto ?? null, horasMes: this.horasImpacto ?? null });
   }
 
   /** Por qué todavía no se puede cerrar (o `null` si se puede). */
@@ -485,31 +495,35 @@ export class DetalleGestionComponent implements OnInit {
     if (d.estado === 'en_proceso') return d.decisionFinal ? 'Primero pasa la propuesta a seguimiento.' : 'Falta la decisión final.';
     if (d.estado !== 'en_seguimiento') return 'Se podrá cerrar cuando la propuesta pase a seguimiento.';
     if (!d.decisionFinal) return 'Falta la decisión final.';
-    if (this.requiereImpacto() && !this.impactoValido()) return 'Para cerrar hacen falta las personas afectadas y las horas al mes liberadas.';
+    if (!this.impactoValido()) return 'Para cerrar hacen falta las personas afectadas y las horas al mes por persona.';
     return null;
   }
 
-  protected guardarImpacto(): void {
-    if (!this.impactoValido()) {
-      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique la cantidad de personas afectadas (entera, mayor que 0) y las horas al mes liberadas (mayor que 0).' });
-      return;
-    }
-
-    this.ejecutar('impacto', this.gestion.impacto(this.id, this.personasImpacto!, this.horasImpacto!));
+  /** Los seguimientos que están programados: al cerrar se cancelan (R-SEG-11). */
+  protected seguimientosProgramados(): Seguimiento[] {
+    return this.seguimientos().filter(s => s.estado === 'programado');
   }
 
+  /**
+   * Cierra la propuesta en un solo paso (R-IMP-01): registra el impacto y cancela los seguimientos pendientes. El
+   * modal avisa de los seguimientos que se van a cancelar (R-IMP-04).
+   */
   protected cerrar(): void {
     if (this.motivoSinCierre()) return;
 
-    const exige = this.requiereImpacto();
     const personas = this.personasImpacto ?? 0;
     const horas = this.horasImpacto ?? 0;
-    const guardarAntes = exige && this.impactoCambiado();
+    const total = this.totalImpacto() ?? 0;
+    const pendientes = this.seguimientosProgramados();
 
-    const lineas = ['Se avisa por Slack al autor, al líder y al responsable.', 'Una propuesta cerrada no se puede reabrir.'];
-    if (exige) {
-      lineas.unshift(`Impacto: ${personas} persona(s) afectadas y ${horas} horas al mes liberadas${guardarAntes ? ' (se registra antes de cerrar)' : ''}.`);
+    const lineas = ['Al cerrar la propuesta se registra el impacto y los seguimientos pendientes se cancelan.'];
+    if (pendientes.length > 0) {
+      lineas.push(`Se cancelarán ${pendientes.length} seguimientos programados al cerrar:`);
+      for (const s of pendientes) lineas.push(`«${s.titulo}» · ${this.fechaLegible(s.fechaProgramada)}`);
     }
+    lineas.push(`Impacto: ${personas} persona(s) afectadas × ${horas} h/mes por persona = ${total} h/mes en total.`);
+    lineas.push('Se avisa por Slack al autor, al líder y al responsable.');
+    lineas.push('Una propuesta cerrada no se puede reabrir.');
 
     this.pedir({
       titulo: 'Cerrar la propuesta',
@@ -518,13 +532,17 @@ export class DetalleGestionComponent implements OnInit {
       peligro: true,
       icono: 'bi-exclamation-triangle',
       lineas,
-      ejecutar: () => {
-        const cierre = guardarAntes
-          ? this.gestion.impacto(this.id, personas, horas).pipe(switchMap(() => this.gestion.cerrar(this.id)))
-          : this.gestion.cerrar(this.id);
-        this.ejecutar('cerrar', cierre);
-      }
+      ejecutar: () => this.ejecutar('cerrar', this.gestion.cerrar(this.id, { personas, horasMes: horas }))
     });
+  }
+
+  /** Una fecha legible: «dd/mm/aaaa hh:mm» (hora local del navegador). */
+  private fechaLegible(iso: string): string {
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime())) return iso;
+
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(fecha.getDate())}/${p(fecha.getMonth() + 1)}/${fecha.getFullYear()} ${p(fecha.getHours())}:${p(fecha.getMinutes())}`;
   }
 
   // ---------------------------------------------------------------- líder, responsable, proyecto
@@ -616,9 +634,19 @@ export class DetalleGestionComponent implements OnInit {
     this.ejecutar('comentar', this.gestion.comentar(this.id, this.comentario.trim()), () => (this.comentario = ''));
   }
 
+  /**
+   * Programa un seguimiento de la propuesta. El responsable es el de la propuesta (no se elige) y el líder se
+   * involucra con la casilla (R-SEG-08).
+   */
   protected programarSeguimiento(): void {
     if (!this.segTitulo.trim() || !this.segFecha) {
       void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique el título y la fecha del seguimiento.' });
+      return;
+    }
+
+    const fecha = new Date(this.segFecha);
+    if (Number.isNaN(fecha.getTime())) {
+      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique una fecha y hora válidas.' });
       return;
     }
 
@@ -629,13 +657,13 @@ export class DetalleGestionComponent implements OnInit {
         idPropuesta: this.id,
         titulo: this.segTitulo.trim(),
         descripcion: this.segDescripcion.trim() || null,
-        fechaProgramada: new Date(this.segFecha).toISOString(),
-        documentoResponsable: this.segResponsable || null
+        fechaProgramada: fecha.toISOString(),
+        incluyeLider: this.segIncluyeLider
       })
       .subscribe({
         next: () => {
-          this.segTitulo = this.segFecha = this.segDescripcion = this.segResponsable = '';
-          this.selectorSeguimiento()?.limpiar();
+          this.segTitulo = this.segFecha = this.segDescripcion = '';
+          this.segIncluyeLider = true;
           this.guardando.set(false);
           this.cargarSeguimientos();
           this.cargarEventos();
@@ -647,8 +675,56 @@ export class DetalleGestionComponent implements OnInit {
       });
   }
 
+  /** Abre la edición de un seguimiento programado: se puede cambiar la fecha y la hora y la casilla del líder. */
+  protected editarSeguimiento(seguimiento: Seguimiento): void {
+    this.editandoSeguimiento.set(seguimiento.id);
+    this.segEditaFecha = this.aLocal(seguimiento.fechaProgramada);
+    this.segEditaIncluyeLider = seguimiento.incluyeLider;
+  }
+
+  protected cancelarEdicionSeguimiento(): void {
+    this.editandoSeguimiento.set(null);
+  }
+
+  /** Guarda los cambios del seguimiento (reprogramación y casilla del líder). */
+  protected guardarSeguimiento(seguimiento: Seguimiento): void {
+    const fecha = new Date(this.segEditaFecha);
+    if (!this.segEditaFecha || Number.isNaN(fecha.getTime())) {
+      void Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Indique una fecha y hora válidas.' });
+      return;
+    }
+
+    this.accion.set('seguimiento-' + seguimiento.id);
+    this.guardando.set(true);
+    this.seguimientosApi
+      .actualizar(seguimiento.id, {
+        idPropuesta: this.id,
+        titulo: seguimiento.titulo,
+        descripcion: seguimiento.descripcion ?? null,
+        fechaProgramada: fecha.toISOString(),
+        incluyeLider: this.segEditaIncluyeLider
+      })
+      .subscribe({
+        next: () => {
+          this.guardando.set(false);
+          this.editandoSeguimiento.set(null);
+          this.cargarSeguimientos();
+          this.cargarEventos();
+        },
+        error: err => {
+          this.guardando.set(false);
+          void Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: extraerErrorApi(err).mensaje });
+        }
+      });
+  }
+
   protected cerrarSeguimiento(seguimiento: Seguimiento, estado: 'realizado' | 'cancelado'): void {
     this.seguimientoModal.set({ seguimiento, modo: estado });
+  }
+
+  /** Abre el detalle de un seguimiento (sin acciones): lo usa el líder, que solo lee. */
+  protected verSeguimiento(seguimiento: Seguimiento): void {
+    this.seguimientoModal.set({ seguimiento, modo: null });
   }
 
   protected resolverSeguimiento(seguimiento: Seguimiento, resolucion: ResolucionSeguimiento): void {

@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, cambiarA, cerrarPropuesta, comoApi, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, entrarComo, estado, fila, reiniciar, test,
+  abrirBacklog, abrirDetalle, cambiarA, cerrarPropuesta, comoApi, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, entrarComo, estado, fila, llenarImpacto, reiniciar, test,
   tarjetaDecisiones, tarjetaLider, tarjetaLinea
 } from './apoyo';
 
@@ -74,13 +74,12 @@ test.describe('Avisos por Slack y fuentes de datos', () => {
 
   test('UI-SLK-03 · el cierre manual deja un aviso más en la línea de tiempo', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar', conCorreo: true });
-    const brigada = await comoApi(request, m.b1.documento);
     await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'eliminar');
-    await brigada.impacto(p.id, 4, 16);
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
     const antes = await avisos(page).count();
 
+    await llenarImpacto(page, '4', '16');
     await cerrarPropuesta(page);
     await expect(page.locator('app-badge-estado').first()).toContainText('Cerrada');
 

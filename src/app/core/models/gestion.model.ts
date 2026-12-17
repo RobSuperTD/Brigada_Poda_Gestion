@@ -230,8 +230,10 @@ export type EstadoSeguimiento = 'programado' | 'realizado' | 'cancelado';
 
 export interface Seguimiento {
   id: number;
+  /** `proyecto` solo en datos históricos: los seguimientos de proyecto están deshabilitados (R-SEG-07). */
   tipo: 'propuesta' | 'proyecto';
   idPropuesta?: number | null;
+  /** Solo por datos históricos: los seguimientos nuevos son siempre de una propuesta. */
   idProyecto?: number | null;
   proyecto?: string | null;
   titulo: string;
@@ -248,13 +250,18 @@ export interface Seguimiento {
   origen: 'manual' | 'automatico';
 }
 
+/**
+ * Seguimiento de una propuesta (R-SEG-07 y R-SEG-08): el responsable es el de la propuesta y no se captura; el líder
+ * se involucra con una casilla.
+ */
 export interface SeguimientoPayload {
-  idPropuesta?: number | null;
-  idProyecto?: number | null;
+  /** ID de Forms de la propuesta (obligatorio). */
+  idPropuesta: number;
   titulo: string;
   descripcion?: string | null;
   fechaProgramada: string;
-  documentoResponsable?: string | null;
+  /** Si el seguimiento involucra al líder de la propuesta. */
+  incluyeLider: boolean;
 }
 
 /** Decisión del líder (R-DEC-11 y R-DEC-12): camino, justificación y estimación de coste laboral. */

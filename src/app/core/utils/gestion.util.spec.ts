@@ -7,7 +7,7 @@ import {
   estimacionValida,
   etiquetaCamino,
   etiquetaEstado,
-  exigeImpacto,
+  impactoValido,
   justificacionValida,
   textoEstimacionCoste,
   totalHorasCoste
@@ -29,11 +29,13 @@ describe('gestion.util', () => {
     expect(OPCIONES_ESTADO.map(o => o.etiqueta)).toContain('En seguimiento');
   });
 
-  it('solo eliminar y simplificar exigen impacto para cerrar', () => {
-    expect(['eliminar', 'simplificar'].every(exigeImpacto)).toBeTrue();
-    expect(exigeImpacto('mantener')).toBeFalse();
-    expect(exigeImpacto('aclarar_procedimiento')).toBeFalse();
-    expect(exigeImpacto(null)).toBeFalse();
+  it('el impacto y cierre se exige siempre, con cualquier decisión final', () => {
+    expect(impactoValido(3, 12.5)).toBeTrue();
+    expect(impactoValido(0, 12.5)).toBeFalse();
+    expect(impactoValido(3.5, 12.5)).toBeFalse();
+    expect(impactoValido(3, 0)).toBeFalse();
+    expect(impactoValido(null, 12.5)).toBeFalse();
+    expect(impactoValido(3, null)).toBeFalse();
   });
 
   it('la confirmación no admite aclarar procedimiento', () => {

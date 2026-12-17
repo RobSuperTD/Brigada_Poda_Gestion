@@ -83,6 +83,15 @@ describe('GestionService', () => {
     peticion.flush({ rechazada: true });
   });
 
+  it('el cierre va con el impacto: personas y horas por persona, en un solo paso', () => {
+    servicio.cerrar(7, { personas: 3, horasMes: 12.5 }).subscribe();
+
+    const peticion = http.expectOne('/api/propuestas/7/cerrar');
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ cantidadPersonas: 3, horasMes: 12.5 });
+    peticion.flush({});
+  });
+
   it('«pasar a seguimiento» va al endpoint propio y lleva la fecha solo si la hay', () => {
     servicio.pasarSeguimiento(7, '2027-01-15T14:00:00.000Z').subscribe();
     const conFecha = http.expectOne('/api/propuestas/7/pasar-seguimiento');
