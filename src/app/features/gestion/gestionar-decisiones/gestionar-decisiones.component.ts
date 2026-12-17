@@ -68,6 +68,7 @@ export class GestionarDecisionesComponent extends TablaGestionBase implements On
       { titulo: 'Mis propuestas', valor: r?.total ?? this.total(), icono: 'bi-clipboard-data', variante: 'primary' as const },
       { titulo: 'Pendientes de mi decisión', valor: r?.pendientesDeLider ?? 0, icono: 'bi-hourglass-split', variante: 'warning' as const },
       { titulo: 'Con decisión final', valor: r?.conDecisionFinal ?? 0, icono: 'bi-check2-circle', variante: 'success' as const },
+      { titulo: 'En seguimiento', valor: r?.porEstado?.['en_seguimiento'] ?? 0, icono: 'bi-calendar-check', variante: 'info' as const },
       { titulo: 'Cerradas', valor: r?.porEstado?.['cerrada'] ?? 0, icono: 'bi-archive', variante: 'secondary' as const },
       { titulo: 'Horas/mes', valor: r?.horasMesTotal ?? 0, icono: 'bi-clock-history', variante: 'info' as const }
     ];
@@ -108,6 +109,6 @@ export class GestionarDecisionesComponent extends TablaGestionBase implements On
 
   /** El líder puede registrar o cambiar su decisión mientras no haya decisión final. */
   protected override puedeDecidir(fila: PropuestaGestion): boolean {
-    return !fila.decisionFinal && fila.estado !== 'cerrada';
+    return !fila.decisionFinal && fila.estado !== 'cerrada' && fila.estado !== 'en_seguimiento';
   }
 }

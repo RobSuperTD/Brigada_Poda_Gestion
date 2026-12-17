@@ -131,7 +131,7 @@ test.describe('Backlog', () => {
 
   test('UI-BKL-07 · las tarjetas cuentan lo mismo que la lista, también con filtros', async ({ page, request, m }) => {
     const [a, b] = m.tomar(2, { camino: 'eliminar' });
-    await (await comoApi(request, a.lider!.documento)).decisionLider(a.id, 'eliminar');   // coincide con el autor: «En proceso»
+    await (await comoApi(request, a.lider!.documento)).decisionLider(a.id, 'eliminar');   // coincide con el autor: «En seguimiento»
     await (await comoApi(request, m.b2.documento)).decisionBrigada(b.id, 'simplificar');   // «En revisión»
     await entrarComo(page, m.b1.documento);
     await abrirBacklog(page);
@@ -140,10 +140,10 @@ test.describe('Backlog', () => {
     await expect(tarjetaTotal(page, 'Propuestas')).toContainText(String(total));
     await expect(tarjetaTotal(page, 'Nuevas')).toContainText(String(total - 2));
     await expect(tarjetaTotal(page, 'En revisión')).toContainText('1');
-    await expect(tarjetaTotal(page, 'En proceso')).toContainText('1');
+    await expect(tarjetaTotal(page, 'En seguimiento')).toContainText('1');
     await expect(tarjetaTotal(page, 'Cerradas')).toContainText('0');
 
-    await filtrar(page, 'Estado', 'En proceso');
+    await filtrar(page, 'Estado', 'En seguimiento');
     await expect(tarjetaTotal(page, 'Propuestas')).toContainText('1');
   });
 

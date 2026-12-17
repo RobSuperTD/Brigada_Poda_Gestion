@@ -1,7 +1,9 @@
 import {
   CAMINOS_CONFIRMACION,
   CAMINOS_DECISION,
+  ETIQUETAS_ESTADO,
   OPCIONES_CAMINO,
+  OPCIONES_ESTADO,
   etiquetaCamino,
   etiquetaEstado,
   exigeImpacto
@@ -10,9 +12,17 @@ import {
 describe('gestion.util', () => {
   it('etiqueta estados y caminos conocidos y deja pasar los desconocidos', () => {
     expect(etiquetaEstado('en_revision')).toBe('En revisión');
+    expect(etiquetaEstado('en_proceso')).toBe('En proceso');
+    expect(etiquetaEstado('en_seguimiento')).toBe('En seguimiento');
     expect(etiquetaCamino('aclarar_procedimiento')).toBe('Aclarar procedimiento');
     expect(etiquetaCamino('otro')).toBe('otro');
     expect(etiquetaCamino(null)).toBe('—');
+  });
+
+  it('los estados van en el orden del flujo: nueva, revisión, proceso, seguimiento y cerrada', () => {
+    expect(Object.keys(ETIQUETAS_ESTADO)).toEqual(['nueva', 'en_revision', 'en_proceso', 'en_seguimiento', 'cerrada']);
+    expect(OPCIONES_ESTADO.map(o => o.valor)).toEqual(['nueva', 'en_revision', 'en_proceso', 'en_seguimiento', 'cerrada']);
+    expect(OPCIONES_ESTADO.map(o => o.etiqueta)).toContain('En seguimiento');
   });
 
   it('solo eliminar y simplificar exigen impacto para cerrar', () => {

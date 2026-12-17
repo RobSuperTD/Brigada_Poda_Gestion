@@ -101,6 +101,7 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
       { titulo: 'Nuevas', valor: r?.porEstado?.['nueva'] ?? 0, icono: 'bi-inbox', variante: 'secondary' as const },
       { titulo: 'En revisión', valor: r?.porEstado?.['en_revision'] ?? 0, icono: 'bi-search', variante: 'info' as const },
       { titulo: 'En proceso', valor: r?.porEstado?.['en_proceso'] ?? 0, icono: 'bi-hourglass-split', variante: 'warning' as const },
+      { titulo: 'En seguimiento', valor: r?.porEstado?.['en_seguimiento'] ?? 0, icono: 'bi-calendar-check', variante: 'info' as const },
       { titulo: 'Cerradas', valor: r?.porEstado?.['cerrada'] ?? 0, icono: 'bi-check2-circle', variante: 'success' as const },
       { titulo: 'Horas/mes', valor: r?.horasMesTotal ?? 0, icono: 'bi-clock-history', variante: 'info' as const }
     ];

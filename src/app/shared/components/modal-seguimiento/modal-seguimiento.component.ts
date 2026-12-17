@@ -30,7 +30,7 @@ export type ResolucionSeguimiento = { estado: 'realizado' | 'cancelado'; resulta
           <dd>{{ seguimiento().idPropuesta ? '#' + seguimiento().idPropuesta : (seguimiento().proyecto || '—') }}</dd>
         </div>
         <div class="col-6"><dt>Fecha</dt><dd>{{ seguimiento().fechaProgramada | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
-        <div class="col-12"><dt>Responsable</dt><dd>{{ seguimiento().nombreResponsable || seguimiento().documentoResponsable }}</dd></div>
+        <div class="col-12"><dt>Responsable</dt><dd>{{ seguimiento().nombreResponsable || seguimiento().documentoResponsable || 'Sin responsable' }}</dd></div>
         @if (seguimiento().descripcion) {
           <div class="col-12"><dt>Descripción</dt><dd>{{ seguimiento().descripcion }}</dd></div>
         }

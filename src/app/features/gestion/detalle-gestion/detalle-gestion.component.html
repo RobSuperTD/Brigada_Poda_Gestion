@@ -73,9 +73,11 @@
             @for (s of seguimientos(); track s.id) {
               <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 border-bottom pb-2 mb-2">
                 <div>
-                  <div class="fw-semibold small">{{ s.titulo }} <app-badge-estado [valor]="s.estado" [label]="etiquetaSeguimiento(s.estado)" /></div>
+                  <div class="fw-semibold small">{{ s.titulo }} <app-badge-estado [valor]="s.estado" [label]="etiquetaSeguimiento(s.estado)" />
+                    @if (s.origen === 'automatico') { <span class="badge text-bg-light border ms-1" title="Lo creó el sistema al pasar la propuesta a seguimiento">Automático</span> }
+                  </div>
                   <div class="small text-muted">
-                    {{ s.fechaProgramada | date: 'dd/MM/yyyy HH:mm' }} · {{ s.nombreResponsable || s.documentoResponsable }}
+                    {{ s.fechaProgramada | date: 'dd/MM/yyyy HH:mm' }} · {{ s.nombreResponsable || s.documentoResponsable || 'Sin responsable' }}
                   </div>
                   @if (s.descripcion) { <div class="small">{{ s.descripcion }}</div> }
                   @if (s.resultado) { <div class="small fst-italic">Resultado: {{ s.resultado }}</div> }
@@ -204,6 +206,21 @@
           </div>
         </div>
 
+        @if (puedePasarASeguimiento()) {
+          <div class="card mb-3">
+            <div class="card-header fw-semibold">Pasar a seguimiento</div>
+            <div class="card-body">
+              <p class="small text-muted">
+                La propuesta ya tiene decisión final. Al pasar a seguimiento se crea el seguimiento a 30 días y queda
+                listo para registrar el impacto y cerrar.
+              </p>
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="abrirModalPasarSeguimiento()">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Pasar a seguimiento
+              </button>
+            </div>
+          </div>
+        }
+
         @if (esBrigada()) {
           <div class="card mb-3">
             <div class="card-header fw-semibold">Impacto y cierre</div>
@@ -326,7 +343,16 @@
 
   @if (pendiente(); as c) {
     <app-modal-confirmacion [titulo]="c.titulo" [mensaje]="c.mensaje" [textoConfirmar]="c.textoConfirmar" [peligro]="!!c.peligro"
-                            [icono]="c.icono ?? 'bi-question-circle'" (confirmar)="aceptarPendiente()" (cancelar)="rechazarPendiente()">
+                            [icono]="c.icono ?? 'bi-question-circle'" [confirmarDeshabilitado]="!puedeConfirmarPendiente()"
+                            (confirmar)="aceptarPendiente()" (cancelar)="rechazarPendiente()">
+      @if (c.conFechaSeguimiento) {
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="fecha-seguimiento">Fecha y hora del seguimiento</label>
+          <input id="fecha-seguimiento" type="datetime-local" class="form-control form-control-sm"
+                 [ngModel]="fechaSeguimiento()" (ngModelChange)="fechaSeguimiento.set($event)">
+          <div class="form-text">Se creará un seguimiento a 30 días. Puedes cambiar la fecha y la hora.</div>
+        </div>
+      }
       @if (c.lineas?.length) {
         <ul class="small text-muted mb-0 ps-3">
           @for (linea of c.lineas; track linea) { <li>{{ linea }}</li> }

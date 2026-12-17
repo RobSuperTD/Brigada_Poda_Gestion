@@ -171,6 +171,8 @@ export async function comoApi(request: APIRequestContext, documento: string) {
     confirmar: (id: number, camino: string) => llamar('POST', `/api/propuestas/${id}/confirmacion`, { camino }),
     impacto: (id: number, cantidadPersonas: number, horasMes: number) => llamar('PATCH', `/api/propuestas/${id}/impacto`, { cantidadPersonas, horasMes }),
     cerrar: (id: number) => llamar('POST', `/api/propuestas/${id}/cerrar`, {}),
+    pasarSeguimiento: (id: number, fechaSeguimiento?: string) =>
+      llamar('POST', `/api/propuestas/${id}/pasar-seguimiento`, fechaSeguimiento ? { fechaSeguimiento } : {}),
     responsable: (id: number, documentoResponsable: string) => llamar('PATCH', `/api/propuestas/${id}/responsable`, { documento: documentoResponsable }),
     lider: (id: number, documentoLider: string) => llamar('PATCH', `/api/propuestas/${id}/lider`, { documento: documentoLider }),
     proyecto: (id: number, idProyecto: number | null) => llamar('PUT', `/api/propuestas/${id}/proyecto`, { idProyecto }),
@@ -199,6 +201,17 @@ export async function elegir(select: Locator, texto: string): Promise<void> {
 export async function cerrarPropuesta(page: Page): Promise<void> {
   await tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' }).click();
   await confirmarModal(page, 'Cerrar propuesta');
+}
+
+/**
+ * «Pasar a seguimiento» del detalle: abre el modal, deja la fecha y la hora que propone la aplicación y
+ * confirma. La fecha solo se cambia si se pide (para probar una fecha propia).
+ */
+export async function pasarASeguimiento(page: Page, fecha?: string): Promise<void> {
+  await page.getByRole('button', { name: 'Pasar a seguimiento' }).click();
+  await expect(modal(page)).toContainText('Se creará un seguimiento a 30 días');
+  if (fecha) await modal(page).locator('#fecha-seguimiento').fill(fecha);
+  await confirmarModal(page, 'Pasar a seguimiento');
 }
 
 /** «Cambiar el líder» del detalle: busca a la persona, la elige y acepta la confirmación. */

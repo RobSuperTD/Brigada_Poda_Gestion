@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import {
   abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, cerrarPropuesta, confirmar, confirmarResponsable, elegirPersona, dato, decidirBrigada, decidirLider, elegir,
-  entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLider, tarjetaProyecto,
+  entrarComo, estado, etiquetasDeLinea, fila, irAlMenu, pasarASeguimiento, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLider, tarjetaProyecto,
   tarjetaSeguimientos, confirmarModal, elegirProyecto
 } from './apoyo';
 
@@ -69,7 +69,9 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await confirmarModal(page, 'Marcar realizado');
   await expect(tarjetaSeguimientos(page).locator('app-badge-estado')).toContainText('Realizado');
 
-  // 6. Registra el impacto y cierra.
+  // 6. Pasa la propuesta a seguimiento, registra el impacto y cierra.
+  await pasarASeguimiento(page);
+  await expect(page.locator('app-badge-estado').first()).toContainText('En seguimiento');
   await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
   await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12');
   await tarjetaImpacto(page).getByRole('button', { name: 'Guardar impacto' }).click();
@@ -81,7 +83,8 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   const etiquetas = (await etiquetasDeLinea(page)).filter(e => e !== 'Aviso por Slack').reverse();
   expect(etiquetas).toEqual([
     'Ingresada desde el formulario', 'Líder asignado', 'Decisión de la brigada', 'Responsable asignado', 'Decisión del líder', 'Decisión final',
-    'Proyecto asociado', 'Seguimiento programado', 'Seguimiento realizado', 'Impacto registrado', 'Cerrada'
+    'Proyecto asociado', 'Seguimiento programado', 'Seguimiento realizado', 'Pasada a seguimiento', 'Seguimiento programado',
+    'Impacto registrado', 'Cerrada'
   ]);
 
   // 8. El backlog y las tarjetas reflejan el estado: una cerrada y otra todavía nueva.
@@ -101,7 +104,7 @@ test('UI-REC-01 · una propuesta recorre toda la aplicación: formulario → bri
   await expect(fila(page, p.id).locator('app-badge-estado').first()).toContainText('Cerrada');
 });
 
-test('UI-REC-02 · el camino de «aclarar procedimiento»: una persona lo pide, otra confirma y la propuesta se cierra con «Mantener»', async ({ page, request, m }) => {
+test('UI-REC-02 · el camino de «aclarar procedimiento»: una persona lo pide, otra confirma y la propuesta pasa a seguimiento con «Mantener»', async ({ page, request, m }) => {
   test.setTimeout(90_000);
   await reiniciar(request);
   const p = m.uno({ camino: 'eliminar' });
@@ -121,6 +124,6 @@ test('UI-REC-02 · el camino de «aclarar procedimiento»: una persona lo pide, 
   await abrirDetalle(page, p.id);
   await confirmar(page, 'Mantener');
 
-  await expect(page.locator('app-badge-estado').first()).toContainText('Cerrada');
+  await expect(page.locator('app-badge-estado').first()).toContainText('En seguimiento');
   await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Mantener');
 });

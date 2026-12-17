@@ -59,6 +59,14 @@ export class GestionService {
     return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/impacto`, { cantidadPersonas, horasMes });
   }
 
+  /**
+   * «Pasar a seguimiento»: la brigada mueve la propuesta de «En proceso» a «En seguimiento» y se crea el
+   * seguimiento. La fecha y la hora son opcionales: si no se envían, las calcula el backend (§5.3).
+   */
+  pasarSeguimiento(id: number, fechaSeguimiento?: string): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/pasar-seguimiento`, fechaSeguimiento ? { fechaSeguimiento } : {});
+  }
+
   cerrar(id: number): Observable<PropuestaDetalleGestion> {
     return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/cerrar`, {});
   }

@@ -49,4 +49,17 @@ describe('GestionService', () => {
     const bloque = http.expectOne('/api/propuestas/bulk/responsable');
     expect(bloque.request.body).toEqual({ ids: [1, 2], documento: '700001' });
   });
+
+  it('«pasar a seguimiento» va al endpoint propio y lleva la fecha solo si la hay', () => {
+    servicio.pasarSeguimiento(7, '2027-01-15T14:00:00.000Z').subscribe();
+    const conFecha = http.expectOne('/api/propuestas/7/pasar-seguimiento');
+    expect(conFecha.request.method).toBe('POST');
+    expect(conFecha.request.body).toEqual({ fechaSeguimiento: '2027-01-15T14:00:00.000Z' });
+    conFecha.flush({});
+
+    servicio.pasarSeguimiento(7).subscribe();
+    const sinFecha = http.expectOne('/api/propuestas/7/pasar-seguimiento');
+    expect(sinFecha.request.body).toEqual({});
+    sinFecha.flush({});
+  });
 });

@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, aviso, cerrarPropuesta, comoApi, conDecisionFinal, confirmarModal, dato, entrarComo, eventoVisible, fila, modal, reiniciar, test,
+  abrirBacklog, abrirDetalle, aviso, cerrarPropuesta, comoApi, conDecisionFinal, confirmarModal, dato, entrarComo, eventoVisible, fila, modal, pasarASeguimiento, reiniciar, test,
   tarjetaDecisiones, tarjetaImpacto
 } from './apoyo';
 
@@ -22,7 +22,7 @@ test.describe('Impacto y cierre', () => {
     // Sin impacto: los campos están a la vista y el cierre queda deshabilitado, con su motivo.
     await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeEnabled();
     await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
-    await expect(estadoDe(page)).toContainText('En proceso');
+    await expect(estadoDe(page)).toContainText('En seguimiento');   // la decisión final «Eliminar» lleva a seguimiento
 
     await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('3');
     await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('12.5');
@@ -89,6 +89,24 @@ test.describe('Impacto y cierre', () => {
     await expect(estadoDe(page)).toContainText('Cerrada');
     await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toHaveValue('4');
     await expect(eventoVisible(page, 'Impacto registrado')).toBeVisible();
+  });
+
+  test('UI-CIE-08 · «Pasar a seguimiento» saca la propuesta de «En proceso» y habilita el cierre', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'simplificar' });
+    await conDecisionFinal(request, p);          // el líder decide lo mismo que el autor: «En proceso»
+    await entrarComo(page, m.b1.documento);
+    await abrirDetalle(page, p.id);
+
+    await expect(estadoDe(page)).toContainText('En proceso');
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();
+
+    await pasarASeguimiento(page);
+
+    await expect(estadoDe(page)).toContainText('En seguimiento');
+    await expect(tarjetaImpacto(page).getByLabel('Personas afectadas')).toBeEnabled();
+    await tarjetaImpacto(page).getByLabel('Personas afectadas').fill('2');
+    await tarjetaImpacto(page).getByLabel('Horas al mes liberadas').fill('6');
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeEnabled();
   });
 
   test('UI-CIE-04 · antes de la decisión final los campos de impacto y el botón de cerrar están deshabilitados', async ({ page, request, m }) => {

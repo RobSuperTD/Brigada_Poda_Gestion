@@ -38,7 +38,7 @@ test.describe('Decisiones', () => {
     await expect(modal(page)).toContainText(`¿Registrar «Eliminar» como su decisión sobre la propuesta ${p.id}?`);
     await confirmarModal(page, 'Registrar');
 
-    await expect(fila(page, p.id).locator('app-badge-estado')).toContainText('En proceso');
+    await expect(fila(page, p.id).locator('app-badge-estado')).toContainText('En seguimiento');
     await expect(fila(page, p.id)).toContainText('Eliminar');
   });
 
@@ -62,7 +62,7 @@ test.describe('Decisiones', () => {
 
     await decidirBrigada(page, 'Eliminar');
 
-    await expect(estadoDe(page)).toContainText('En proceso');
+    await expect(estadoDe(page)).toContainText('En seguimiento');
     await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Eliminar');
     await expect(page.getByText('Ya hay decisión final: las decisiones están bloqueadas')).toBeVisible();
     await expect(page.locator('#dec-brigada')).toHaveCount(0);
@@ -115,7 +115,7 @@ test.describe('Decisiones', () => {
     await expect(eventoVisible(page, 'Confirmación final')).toBeVisible();
   });
 
-  test('UI-DEC-08 · confirmar «Mantener» cierra la propuesta sin pedir personas ni horas', async ({ page, request, m }) => {
+  test('UI-DEC-08 · confirmar «Mantener» pasa la propuesta a seguimiento sin pedir personas ni horas', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await (await comoApi(request, m.b1.documento)).decisionBrigada(p.id, 'aclarar_procedimiento');
     await entrarComo(page, m.b2.documento);
@@ -123,12 +123,12 @@ test.describe('Decisiones', () => {
 
     await confirmar(page, 'Mantener');
 
-    await expect(estadoDe(page)).toContainText('Cerrada');
+    await expect(estadoDe(page)).toContainText('En seguimiento');
     await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Mantener');
-    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeDisabled();   // ya está cerrada
+    await expect(tarjetaImpacto(page).getByRole('button', { name: 'Cerrar propuesta' })).toBeEnabled();   // «Mantener» no pide impacto
   });
 
-  test('UI-DEC-09 · brigada y líder coinciden en «Mantener»: la propuesta se cierra sola', async ({ page, request, m }) => {
+  test('UI-DEC-09 · brigada y líder coinciden en «Mantener»: la propuesta pasa a seguimiento y se crea el seguimiento', async ({ page, request, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'mantener');
     await entrarComo(page, m.b1.documento);
@@ -136,9 +136,8 @@ test.describe('Decisiones', () => {
 
     await decidirBrigada(page, 'Mantener');
 
-    await expect(estadoDe(page)).toContainText('Cerrada');
+    await expect(estadoDe(page)).toContainText('En seguimiento');
     await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Mantener');
-    await expect(tarjetaLinea(page).locator('.linea li', { hasText: 'Cerrada' })).toBeVisible();
   });
 
   test('UI-DEC-10 · tabla de decisión: cada combinación de usuario, brigada y líder da el estado y la decisión final esperados', async ({ page, request, m }) => {
@@ -146,13 +145,13 @@ test.describe('Decisiones', () => {
     const filasDeLaTabla: [string | null, string | null, string, string][] = [
       [null, 'simplificar', 'En proceso', 'Simplificar'],                 // líder = usuario, sin la brigada
       ['simplificar', null, 'En revisión', '—'],                          // sin líder no hay decisión final
-      ['eliminar', 'eliminar', 'En proceso', 'Eliminar'],                 // brigada = líder; el usuario no pesa
+      ['eliminar', 'eliminar', 'En seguimiento', 'Eliminar'],             // brigada = líder; el usuario no pesa
       ['eliminar', 'simplificar', 'En proceso', 'Simplificar'],           // líder y usuario prevalecen
       ['simplificar', 'eliminar', 'En revisión', '—'],                    // usuario y brigada no bastan sin el líder
       ['aclarar_procedimiento', 'simplificar', 'En proceso', '—'],        // confirmación pendiente
       ['mantener', 'simplificar', 'En proceso', 'Simplificar'],           // la brigada pedía mantener y no se mantiene
       ['mantener', 'eliminar', 'En revisión', '—'],
-      ['mantener', 'mantener', 'Cerrada', 'Mantener']
+      ['mantener', 'mantener', 'En seguimiento', 'Mantener']
     ];
     const props = m.tomar(filasDeLaTabla.length, { camino: 'simplificar' });
     const brigada = await comoApi(request, m.b1.documento);

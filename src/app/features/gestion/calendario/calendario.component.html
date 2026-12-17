@@ -52,10 +52,11 @@
               <div>
                 <button type="button" class="btn btn-link p-0 fw-semibold" (click)="abrir(s)">{{ s.titulo }}</button>
                 <app-badge-estado [valor]="s.estado" [label]="s.estado === 'programado' ? 'Programado' : s.estado === 'realizado' ? 'Realizado' : 'Cancelado'" class="ms-1" />
+                @if (s.origen === 'automatico') { <span class="badge text-bg-light border ms-1" title="Lo creó el sistema al pasar la propuesta a seguimiento">Automático</span> }
                 <div class="small text-muted">
                   {{ s.fechaProgramada | date: 'EEEE d MMM, HH:mm' }} ·
                   @if (s.idPropuesta) { Propuesta <a [routerLink]="['/propuesta', s.idPropuesta]">#{{ s.idPropuesta }}</a> } @else { Proyecto {{ s.proyecto }} }
-                  · {{ s.nombreResponsable || s.documentoResponsable }}
+                  · {{ s.nombreResponsable || s.documentoResponsable || 'Sin responsable' }}
                 </div>
               </div>
             </li>

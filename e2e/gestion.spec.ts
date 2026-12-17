@@ -226,6 +226,7 @@ test.describe('Gestión de la propuesta', () => {
     await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'simplificar');
     await brigada.decisionBrigada(p.id, 'eliminar');
     await (await comoApi(request, m.b2.documento)).decisionBrigada(p.id, 'simplificar');
+    await brigada.pasarSeguimiento(p.id);      // «En proceso» → «En seguimiento»: solo desde ahí se puede cerrar
     await brigada.impacto(p.id, 3, 12);
     await brigada.cerrar(p.id);
 
@@ -235,7 +236,8 @@ test.describe('Gestión de la propuesta', () => {
     const etiquetas = (await etiquetasDeLinea(page)).filter(e => e !== 'Aviso por Slack').reverse();   // lo más reciente va arriba
     expect(etiquetas).toEqual([
       'Ingresada desde el formulario', 'Líder asignado', 'Responsable asignado', 'Decisión del líder',
-      'Decisión de la brigada', 'Decisión de la brigada', 'Decisión final', 'Impacto registrado', 'Cerrada'
+      'Decisión de la brigada', 'Decisión de la brigada', 'Decisión final', 'Pasada a seguimiento',
+      'Seguimiento programado', 'Impacto registrado', 'Cerrada'
     ]);
     await expect(tarjetaLinea(page).locator('.linea li', { hasText: 'Decisión del líder' })).toContainText(p.lider!.nombre);
     await expect(tarjetaLinea(page).locator('.linea li', { hasText: 'Ingresada desde el formulario' })).toContainText('Sistema');

@@ -46,6 +46,8 @@ interface ConfirmacionPendiente {
   peligro?: boolean;
   /** Consecuencias que se enumeran bajo la pregunta. */
   lineas?: string[];
+  /** El modal muestra el campo de fecha y hora del seguimiento («Pasar a seguimiento»). */
+  conFechaSeguimiento?: boolean;
   ejecutar: () => void;
   /** Qué hacer si la persona se arrepiente (p. ej. devolver el selector a su valor). */
   alCancelar?: () => void;
@@ -82,6 +84,7 @@ interface ConfirmacionPendiente {
       .borde-nueva { border-left-color: var(--primary-600); }
       .borde-en_revision { border-left-color: var(--gray-500); }
       .borde-en_proceso { border-left-color: var(--warning-color, #b26a00); }
+      .borde-en_seguimiento { border-left-color: var(--info-dark, #13315c); }
       .borde-cerrada { border-left-color: var(--danger-color); }
       .estado-panel { min-width: 14rem; }
       .icono-estado { background: none !important; border: 0 !important; }
@@ -156,11 +159,11 @@ export class DetalleGestionComponent implements OnInit {
   });
   protected readonly puedeDecidirComoLider = computed(() => {
     const d = this.detalle();
-    return this.esLider() && !!d && !d.decisionFinal && d.estado !== 'cerrada';
+    return this.esLider() && !!d && !d.decisionFinal && d.estado !== 'cerrada' && d.estado !== 'en_seguimiento';
   });
   protected readonly bloqueadaPorFinal = computed(() => {
     const d = this.detalle();
-    return !!d && (!!d.decisionFinal || d.estado === 'cerrada');
+    return !!d && (!!d.decisionFinal || d.estado === 'cerrada' || d.estado === 'en_seguimiento');
   });
   protected readonly puedeConfirmar = computed(() => {
     const d = this.detalle();
@@ -168,12 +171,20 @@ export class DetalleGestionComponent implements OnInit {
   });
   protected readonly requiereImpacto = computed(() => {
     const d = this.detalle();
-    return !!d && d.estado === 'en_proceso' && exigeImpacto(d.decisionFinal);
+    return !!d && d.estado === 'en_seguimiento' && exigeImpacto(d.decisionFinal);
   });
-  /** Se puede cerrar: está en proceso y ya tiene decisión final (con ella sabemos si exige impacto). */
+  /** Se puede cerrar: está en seguimiento y ya tiene decisión final (con ella sabemos si exige impacto). */
   protected readonly puedeCerrar = computed(() => {
     const d = this.detalle();
-    return !!d && d.estado === 'en_proceso' && !!d.decisionFinal;
+    return !!d && d.estado === 'en_seguimiento' && !!d.decisionFinal;
+  });
+  /**
+   * «Pasar a seguimiento»: solo la brigada, y solo desde «En proceso» con decisión final y sin confirmación
+   * pendiente (§5.2 y §8.1).
+   */
+  protected readonly puedePasarASeguimiento = computed(() => {
+    const d = this.detalle();
+    return this.esBrigada() && !!d && d.estado === 'en_proceso' && !!d.decisionFinal && !d.confirmacionPendiente;
   });
 
   /** La acción que espera confirmación (se muestra en un modal). */
@@ -193,6 +204,9 @@ export class DetalleGestionComponent implements OnInit {
   protected segFecha = '';
   protected segDescripcion = '';
   protected segResponsable = '';
+
+  /** Fecha y hora del seguimiento que se va a crear, en hora local del navegador (`datetime-local`). */
+  protected readonly fechaSeguimiento = signal('');
 
   /** El selector del responsable del seguimiento, para volver a «Yo» tras programar. */
   private readonly selectorSeguimiento = viewChild<SelectorPersonaComponent>('selectorSeguimiento');
@@ -334,11 +348,78 @@ export class DetalleGestionComponent implements OnInit {
       mensaje: `¿Confirmar «${etiquetaCamino(camino)}» como decisión final de la propuesta #${this.id}?`,
       textoConfirmar: 'Confirmar',
       lineas: [
-        camino === 'mantener' ? 'La propuesta se cierra: «Mantener» no requiere impacto.' : 'La propuesta pasa a estar en proceso.',
+        camino === 'simplificar'
+          ? 'La propuesta pasa a estar en proceso: luego la brigada podrá pasararla a seguimiento.'
+          : 'La propuesta pasa a seguimiento y se crea el seguimiento automático.',
         'La decisión final no se puede cambiar después.'
       ],
       ejecutar: () => this.ejecutar('confirmar', this.gestion.confirmar(this.id, camino), () => (this.confirmacion = ''))
     });
+  }
+
+  // ---------------------------------------------------------------- pasar a seguimiento
+
+  /**
+   * Abre el modal de «Pasar a seguimiento». La fecha y la hora vienen de la propuesta (`fechaSeguimientoSugerida`,
+   * en ISO UTC) y se muestran en hora local del navegador; se pueden cambiar antes de confirmar.
+   */
+  protected abrirModalPasarSeguimiento(): void {
+    const sugerida = this.detalle()?.fechaSeguimientoSugerida;
+    this.fechaSeguimiento.set(sugerida ? this.aLocal(sugerida) : this.fechaPorDefecto());
+
+    this.pedir({
+      titulo: 'Pasar a seguimiento',
+      mensaje: `¿Pasar la propuesta #${this.id} a seguimiento?`,
+      textoConfirmar: 'Pasar a seguimiento',
+      icono: 'bi-arrow-repeat',
+      conFechaSeguimiento: true,
+      lineas: ['La propuesta pasa a «En seguimiento» y se avisa por Slack al líder y al responsable.'],
+      ejecutar: () => this.pasarASeguimiento()
+    });
+  }
+
+  /** Envía el cambio de estado con la fecha y la hora confirmadas (en ISO UTC). */
+  private pasarASeguimiento(): void {
+    const fecha = new Date(this.fechaSeguimiento());
+    this.ejecutar(
+      'pasarSeguimiento',
+      this.gestion.pasarSeguimiento(this.id, Number.isNaN(fecha.getTime()) ? undefined : fecha.toISOString()),
+      () => this.cargarSeguimientos()
+    );
+  }
+
+  /** La fecha del modal tiene que estar puesta y ser futura (§5.3). */
+  protected fechaSeguimientoValida(): boolean {
+    if (!this.fechaSeguimiento()) return false;
+    const fecha = new Date(this.fechaSeguimiento());
+    return !Number.isNaN(fecha.getTime()) && fecha.getTime() > Date.now();
+  }
+
+  /** Si el modal espera una fecha, no se puede confirmar sin una fecha válida. */
+  protected puedeConfirmarPendiente(): boolean {
+    const c = this.pendiente();
+    if (!c) return false;
+    return c.conFechaSeguimiento ? this.fechaSeguimientoValida() : true;
+  }
+
+  /** Un instante ISO UTC, en el formato de `datetime-local` (hora local del navegador). */
+  private aLocal(iso: string): string {
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime())) return '';
+
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    const horas = String(fecha.getHours()).padStart(2, '0');
+    const minutos = String(fecha.getMinutes()).padStart(2, '0');
+    return `${fecha.getFullYear()}-${mes}-${dia}T${horas}:${minutos}`;
+  }
+
+  /** Si el backend no propone una fecha, se sugiere la de la regla: 30 días por delante, a las 09:00. */
+  private fechaPorDefecto(): string {
+    const fecha = new Date();
+    fecha.setDate(fecha.getDate() + 30);
+    fecha.setHours(9, 0, 0, 0);
+    return this.aLocal(fecha.toISOString());
   }
 
   // ---------------------------------------------------------------- impacto y cierre
@@ -360,7 +441,9 @@ export class DetalleGestionComponent implements OnInit {
     if (!d) return null;
     if (d.estado === 'cerrada') return 'La propuesta ya está cerrada.';
     if (d.confirmacionPendiente) return 'Falta que otro miembro de la brigada confirme la decisión final.';
-    if (d.estado !== 'en_proceso' || !d.decisionFinal) return 'Se podrá cerrar cuando tenga decisión final y esté en proceso.';
+    if (d.estado === 'en_proceso') return d.decisionFinal ? 'Primero pasa la propuesta a seguimiento.' : 'Falta la decisión final.';
+    if (d.estado !== 'en_seguimiento') return 'Se podrá cerrar cuando la propuesta pase a seguimiento.';
+    if (!d.decisionFinal) return 'Falta la decisión final.';
     if (this.requiereImpacto() && !this.impactoValido()) return 'Para cerrar hacen falta las personas afectadas y las horas al mes liberadas.';
     return null;
   }
@@ -553,6 +636,7 @@ export class DetalleGestionComponent implements OnInit {
       case 'nueva': return { icono: 'bi-inbox', ayuda: 'Todavía no tiene decisiones registradas' };
       case 'en_revision': return { icono: 'bi-search', ayuda: 'Faltan decisiones o no coinciden' };
       case 'en_proceso': return { icono: 'bi-gear', ayuda: 'Hay decisión final: se está ejecutando' };
+      case 'en_seguimiento': return { icono: 'bi-calendar-check', ayuda: 'En seguimiento: se revisa el resultado a los 30 días' };
       case 'cerrada': return { icono: 'bi-check2-circle', ayuda: 'La propuesta ya fue cerrada' };
       default: return { icono: 'bi-circle', ayuda: '' };
     }

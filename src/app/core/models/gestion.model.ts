@@ -11,7 +11,7 @@ export interface Funcionalidades {
   caminoDecidido: boolean;
 }
 
-export type EstadoGestion = 'nueva' | 'en_revision' | 'en_proceso' | 'cerrada';
+export type EstadoGestion = 'nueva' | 'en_revision' | 'en_proceso' | 'en_seguimiento' | 'cerrada';
 
 export type CaminoGestion =
   | 'eliminar'
@@ -82,6 +82,11 @@ export interface PropuestaGestion {
 
 export interface PropuestaDetalleGestion extends PropuestaGestion {
   quePasa?: string | null;
+  /**
+   * Fecha y hora (ISO UTC) que propone el modal de «Pasar a seguimiento». Solo la brigada, y solo cuando la
+   * propuesta está en proceso con decisión final. La hora es editable en el modal.
+   */
+  fechaSeguimientoSugerida?: string | null;
   veces?: number | null;
   eventosAlMes?: number | null;
   minutosPorVez?: number | null;
@@ -106,7 +111,7 @@ export interface ListaGestion {
 /** Resumen de las tarjetas de estadísticas: mismo corte que el listado (respeta los filtros). */
 export interface ResumenGestion {
   total: number;
-  /** Siempre las cuatro claves: nueva, en_revision, en_proceso y cerrada. */
+  /** Siempre las cinco claves: nueva, en_revision, en_proceso, en_seguimiento y cerrada. */
   porEstado: Record<string, number>;
   conDecisionFinal: number;
   /** Sin decisión del líder ni decisión final: lo que le falta decidir al líder. */
@@ -220,8 +225,13 @@ export interface Seguimiento {
   fechaProgramada: string;
   estado: EstadoSeguimiento;
   resultado?: string | null;
-  documentoResponsable: string;
+  /** El responsable es el de la propuesta: puede no haber (la propuesta no tiene responsable). */
+  documentoResponsable?: string | null;
   nombreResponsable?: string | null;
+  /** Si el seguimiento involucra al líder de la propuesta (R-SEG-08). */
+  incluyeLider: boolean;
+  /** `automatico` si lo creó el sistema al entrar en «En seguimiento» (§5.3). */
+  origen: 'manual' | 'automatico';
 }
 
 export interface SeguimientoPayload {

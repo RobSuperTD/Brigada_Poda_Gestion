@@ -4,6 +4,7 @@ export const ETIQUETAS_ESTADO: Record<string, string> = {
   nueva: 'Nueva',
   en_revision: 'En revisión',
   en_proceso: 'En proceso',
+  en_seguimiento: 'En seguimiento',
   cerrada: 'Cerrada'
 };
 
