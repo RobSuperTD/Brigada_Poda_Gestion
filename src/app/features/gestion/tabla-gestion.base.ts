@@ -36,8 +36,11 @@ export abstract class TablaGestionBase {
   /** Campos por los que se puede agrupar esta tabla. */
   protected abstract readonly camposAgrupacion: CampoAgrupacionGestion[];
 
-  /** Plantilla del menú de decisión de una fila (se monta en la capa de superposición). */
-  protected abstract readonly plantillaMenuDecision: Signal<TemplateRef<unknown>>;
+  /**
+   * Plantilla del menú de decisión de una fila (se monta en la capa de superposición). Solo la usan las tablas que
+   * deciden con un menú; las que abren un modal no la necesitan.
+   */
+  protected readonly plantillaMenuDecision?: Signal<TemplateRef<unknown>>;
 
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
@@ -199,12 +202,15 @@ export abstract class TablaGestionBase {
 
   /** Abre el menú de decisión de la fila en la capa de superposición (no lo recorta la tarjeta de la tabla). */
   protected alternarMenuDecision(fila: PropuestaGestion, origen: HTMLElement): void {
+    const plantilla = this.plantillaMenuDecision;
+    if (!plantilla) return;
+
     const id = `decision-${fila.id}`;
     if (this.paneles.estaAbierto(id)) {
       this.paneles.cerrar();
       return;
     }
 
-    this.paneles.abrir(id, this.plantillaMenuDecision(), { fila }, { origen, alineacion: 'fin', ancho: 220 }, this.vista);
+    this.paneles.abrir(id, plantilla(), { fila }, { origen, alineacion: 'fin', ancho: 220 }, this.vista);
   }
 }

@@ -161,6 +161,20 @@
               <div class="col-6"><dt>Decisión final</dt><dd><app-badge-valor [valor]="d.decisionFinal" [label]="etiquetaCamino(d.decisionFinal)" tipo="camino" /></dd></div>
             </dl>
 
+            @if (d.justificacionLider) {
+              <dl class="row dato mb-2">
+                <div class="col-12"><dt>Justificación del líder</dt><dd class="mb-0">{{ d.justificacionLider }}</dd></div>
+              </dl>
+            }
+            @if (d.estimacionLider) {
+              <dl class="row dato mb-2">
+                <div class="col-12">
+                  <dt>Estimación de coste laboral</dt>
+                  <dd class="mb-0">{{ textoEstimacion(d.estimacionLider) }}</dd>
+                </div>
+              </dl>
+            }
+
             @if (bloqueadaPorFinal()) {
               <p class="small text-muted mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>Ya hay decisión final: las decisiones están bloqueadas.</p>
             }
@@ -194,14 +208,13 @@
             }
 
             @if (puedeDecidirComoLider()) {
-              <label class="form-label small mb-1" for="dec-lider">Mi decisión como líder</label>
-              <div class="input-group input-group-sm">
-                <select id="dec-lider" class="form-select" [(ngModel)]="decisionLider">
-                  <option value="">Elegir…</option>
-                  @for (c of caminos; track c) { <option [value]="c">{{ etiquetaCamino(c) }}</option> }
-                </select>
-                <button type="button" class="btn btn-primary" [disabled]="guardando() || !decisionLider" (click)="registrarDecisionLider()">@if (accion() === 'decisionLider' && guardando()) { <app-loader tamano="xs" class="me-1" /> }Registrar</button>
-              </div>
+              <span class="d-block small fw-semibold mb-1">Mi decisión como líder</span>
+              <p class="small text-muted">
+                Elija la decisión, justifíquela y estime el coste laboral. También puede rechazar la asignación.
+              </p>
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="abrirModalDecisionLider()">
+                <i class="bi bi-check2-square me-1" aria-hidden="true"></i>Decidir
+              </button>
             }
           </div>
         </div>
@@ -359,6 +372,16 @@
         </ul>
       }
     </app-modal-confirmacion>
+  }
+
+  @if (modalDecisionLider()) {
+    <app-modal-decision-lider [idPropuesta]="id" [lideres]="lideres()" [origenLider]="detalle()?.lider?.origen ?? null"
+                              [decisionPrevia]="detalle()?.decisionLider ?? null"
+                              [justificacionPrevia]="detalle()?.justificacionLider ?? null"
+                              [estimacionPrevia]="detalle()?.estimacionLider ?? null"
+                              [guardando]="accion() === 'decisionLider' || accion() === 'rechazarAsignacion'"
+                              (guardar)="registrarDecisionLider($event)" (rechazar)="rechazarAsignacion($event)"
+                              (cerrar)="modalDecisionLider.set(false)" />
   }
 
   @if (seguimientoModal(); as m) {

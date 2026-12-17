@@ -30,8 +30,12 @@ export interface PersonaRef {
   cargo?: string | null;
 }
 
+/** De dónde viene el líder de la propuesta: el jefe del autor, un proyecto, la brigada o un rechazo anterior. */
+export type OrigenLider = 'jerarquia' | 'proyecto' | 'brigada' | 'rechazo';
+
 export interface LiderGestion extends PersonaRef {
-  origen?: string | null;
+  /** Cómo llegó a ser el líder de la propuesta (R-DEC-13 y R-DEC-14). */
+  origen?: OrigenLider | null;
   /** `false` cuando es solo el jefe del autor derivado por jerarquía y aún no está guardado. */
   confirmado: boolean;
 }
@@ -43,6 +47,12 @@ export interface ProyectoRef {
 }
 
 export interface ImpactoGestion {
+  personas?: number | null;
+  horasMes?: number | null;
+}
+
+/** Estimación de coste laboral del líder (R-DEC-12): personas afectadas y horas al mes **por persona**. */
+export interface EstimacionCosteLaboral {
   personas?: number | null;
   horasMes?: number | null;
 }
@@ -77,11 +87,15 @@ export interface PropuestaGestion {
   /** El proyecto de la propuesta: una propuesta tiene a lo sumo uno. */
   proyecto?: ProyectoRef | null;
   impacto?: ImpactoGestion | null;
+  /** Estimación de coste laboral que hizo el líder al decidir. La ven la brigada y el líder. */
+  estimacionLider?: EstimacionCosteLaboral | null;
   fechaCierre?: string | null;
 }
 
 export interface PropuestaDetalleGestion extends PropuestaGestion {
   quePasa?: string | null;
+  /** Justificación que dio el líder al decidir. La ven la brigada y el líder (nunca el autor). */
+  justificacionLider?: string | null;
   /**
    * Fecha y hora (ISO UTC) que propone el modal de «Pasar a seguimiento». Solo la brigada, y solo cuando la
    * propuesta está en proceso con decisión final. La hora es editable en el modal.
@@ -241,4 +255,23 @@ export interface SeguimientoPayload {
   descripcion?: string | null;
   fechaProgramada: string;
   documentoResponsable?: string | null;
+}
+
+/** Decisión del líder (R-DEC-11 y R-DEC-12): camino, justificación y estimación de coste laboral. */
+export interface DecisionLiderPayload {
+  camino: CaminoGestion;
+  justificacion: string;
+  /** Personas afectadas (entero > 0). */
+  cantidadPersonas: number;
+  /** Horas al mes **por persona** (decimal > 0). */
+  horasMes: number;
+}
+
+/**
+ * Rechazo de la asignación (R-DEC-13 y R-DEC-14): la justificación siempre y el nuevo líder solo cuando el líder no
+ * llegó por un proyecto (en ese caso lo decide la brigada).
+ */
+export interface RechazoAsignacionPayload {
+  justificacion: string;
+  documentoNuevoLider?: string | null;
 }

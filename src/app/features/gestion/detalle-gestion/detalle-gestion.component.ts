@@ -6,11 +6,14 @@ import { Observable, switchMap } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import {
+  DecisionLiderPayload,
+  EstimacionCosteLaboral,
   EventoGestion,
   MiembroBrigada,
   PersonaActiva,
   PropuestaDetalleGestion,
   Proyecto,
+  RechazoAsignacionPayload,
   Seguimiento
 } from '../../../core/models/gestion.model';
 import { GestionService } from '../../../core/services/gestion.service';
@@ -24,12 +27,14 @@ import {
   CAMINOS_DECISION,
   etiquetaCamino,
   etiquetaEstado,
-  exigeImpacto
+  exigeImpacto,
+  textoEstimacionCoste
 } from '../../../core/utils/gestion.util';
 import { BadgeEstadoComponent } from '../../../shared/components/badge-estado/badge-estado.component';
 import { BadgeValorComponent } from '../../../shared/components/badge-valor/badge-valor.component';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 import { ModalConfirmacionComponent } from '../../../shared/components/modal-confirmacion/modal-confirmacion.component';
+import { ModalDecisionLiderComponent } from '../../../shared/components/modal-decision-lider/modal-decision-lider.component';
 import {
   ModalSeguimientoComponent,
   ResolucionSeguimiento
@@ -68,6 +73,7 @@ interface ConfirmacionPendiente {
     BadgeValorComponent,
     LoaderComponent,
     ModalConfirmacionComponent,
+    ModalDecisionLiderComponent,
     ModalSeguimientoComponent,
     SelectorPersonaComponent,
     SelectorProyectoComponent
@@ -190,12 +196,14 @@ export class DetalleGestionComponent implements OnInit {
   /** La acción que espera confirmación (se muestra en un modal). */
   protected readonly pendiente = signal<ConfirmacionPendiente | null>(null);
 
+  /** El modal de decisión del líder (justificación, estimación y rechazo de la asignación). */
+  protected readonly modalDecisionLider = signal(false);
+
   /** El seguimiento que se está marcando como realizado o cancelado (se muestra en un modal). */
   protected readonly seguimientoModal = signal<{ seguimiento: Seguimiento; modo: 'realizado' | 'cancelado' | null } | null>(null);
 
   // Formularios
   protected decisionBrigada = '';
-  protected decisionLider = '';
   protected confirmacion = '';
   protected personasImpacto: number | null = null;
   protected horasImpacto: number | null = null;
@@ -219,9 +227,9 @@ export class DetalleGestionComponent implements OnInit {
     }
 
     const arrancar = () => {
+      this.cargarLideres();
       if (this.esBrigada()) {
         this.personas.miembrosBrigada().subscribe({ next: r => this.miembros.set(r.items), error: () => this.miembros.set([]) });
-        this.cargarLideres();
         this.proyectosApi.listar().subscribe({ next: r => this.proyectos.set(r.items), error: () => this.proyectos.set([]) });
       }
 
@@ -269,7 +277,7 @@ export class DetalleGestionComponent implements OnInit {
     });
   }
 
-  /** La lista de líderes se carga una sola vez por pantalla (R-LID-04). */
+  /** La lista de líderes se carga una sola vez por pantalla (R-LID-04). La necesita también el líder, para el rechazo. */
   private cargarLideres(): void {
     this.personas.lideres().subscribe({
       next: r => {
@@ -323,19 +331,52 @@ export class DetalleGestionComponent implements OnInit {
     });
   }
 
-  protected registrarDecisionLider(): void {
-    const camino = this.decisionLider;
-    if (!camino) return;
+  // ---------------------------------------------------------------- decisión del líder
 
-    this.pedir({
-      titulo: 'Registrar mi decisión como líder',
-      mensaje: `¿Registrar «${etiquetaCamino(camino)}» como su decisión sobre la propuesta #${this.id}?`,
-      textoConfirmar: 'Registrar',
-      lineas: [
-        'Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.',
-        'Podrá cambiarla mientras no exista una decisión final.'
-      ],
-      ejecutar: () => this.ejecutar('decisionLider', this.gestion.decisionLider(this.id, camino), () => (this.decisionLider = ''))
+  /** Abre el modal de decisión del líder (justificación, estimación y rechazo de la asignación). */
+  protected abrirModalDecisionLider(): void {
+    this.modalDecisionLider.set(true);
+  }
+
+  /** Registra la decisión del líder con su justificación y su estimación de coste laboral. */
+  protected registrarDecisionLider(datos: DecisionLiderPayload): void {
+    this.accion.set('decisionLider');
+    this.guardando.set(true);
+    this.gestion.decisionLider(this.id, datos).subscribe({
+      next: detalle => {
+        this.aplicar(detalle);
+        this.guardando.set(false);
+        this.modalDecisionLider.set(false);
+        this.cargarEventos();
+      },
+      error: err => {
+        this.guardando.set(false);
+        void Swal.fire({ icon: 'error', title: 'No se pudo registrar', text: extraerErrorApi(err).mensaje });
+      }
+    });
+  }
+
+  /**
+   * Rechaza la asignación: la propuesta deja de ser del líder, así que no se recarga el detalle y se vuelve a la
+   * lista de «Gestionar decisiones».
+   */
+  protected rechazarAsignacion(datos: RechazoAsignacionPayload): void {
+    this.accion.set('rechazarAsignacion');
+    this.guardando.set(true);
+    this.gestion.rechazarAsignacion(this.id, datos).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.modalDecisionLider.set(false);
+        void Swal.fire({
+          icon: 'success',
+          title: 'Asignación rechazada',
+          text: 'La propuesta vuelve a la brigada.'
+        }).then(() => void this.router.navigateByUrl('/gestionar-decisiones'));
+      },
+      error: err => {
+        this.guardando.set(false);
+        void Swal.fire({ icon: 'error', title: 'No se pudo rechazar', text: extraerErrorApi(err).mensaje });
+      }
     });
   }
 
@@ -644,6 +685,11 @@ export class DetalleGestionComponent implements OnInit {
 
   protected etiquetaSeguimiento(estado: string): string {
     return estado === 'programado' ? 'Programado' : estado === 'realizado' ? 'Realizado' : 'Cancelado';
+  }
+
+  /** La estimación de coste laboral del líder, como se muestra: «N personas × H h/mes por persona = T h/mes en total». */
+  protected textoEstimacion(estimacion?: EstimacionCosteLaboral | null): string {
+    return textoEstimacionCoste(estimacion);
   }
 
   protected etiquetasDe(lista: { etiqueta: string }[] | undefined): string {

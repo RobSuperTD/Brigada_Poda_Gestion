@@ -1,7 +1,7 @@
 import { expect, Page } from '@playwright/test';
 import {
   abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, comoApi, confirmar, conDecisionFinal, dato, decidirBrigada, decidirLider,
-  entrarComo, eventoVisible, fila, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLinea, confirmarModal, modal
+  entrarComo, eventoVisible, fila, llenarDecisionLider, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLinea, confirmarModal, modal
 } from './apoyo';
 
 /** UI-DEC · las decisiones (usuario, brigada, líder), la decisión final, la confirmación y los bloqueos. */
@@ -33,10 +33,9 @@ test.describe('Decisiones', () => {
     await expect(fila(page, p.id)).toContainText(p.actividad.slice(0, 40));
     await expect(fila(page, p.id).locator('app-badge-estado')).toContainText('Nueva');
 
-    await fila(page, p.id).getByRole('button', { name: 'Registrar mi decisión' }).click();
-    await page.locator('.acciones-menu-item', { hasText: 'Eliminar' }).click();
-    await expect(modal(page)).toContainText(`¿Registrar «Eliminar» como su decisión sobre la propuesta ${p.id}?`);
-    await confirmarModal(page, 'Registrar');
+    await fila(page, p.id).getByRole('button', { name: 'Decidir' }).click();
+    await expect(modal(page)).toContainText('No meniones al autor de la propuesta');
+    await llenarDecisionLider(page, 'Eliminar');
 
     await expect(fila(page, p.id).locator('app-badge-estado')).toContainText('En seguimiento');
     await expect(fila(page, p.id)).toContainText('Eliminar');
@@ -76,7 +75,7 @@ test.describe('Decisiones', () => {
     await abrirDetalle(page, p.id);
 
     await expect(page.getByText('Ya hay decisión final: las decisiones están bloqueadas')).toBeVisible();
-    await expect(page.locator('#dec-lider')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Decidir', exact: true })).toHaveCount(0);
   });
 
   test('UI-DEC-06 · mientras no hay decisión final se puede cambiar la decisión y el historial lo muestra', async ({ page, m }) => {

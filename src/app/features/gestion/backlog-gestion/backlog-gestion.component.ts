@@ -70,7 +70,7 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
   protected readonly camposAgrupacion: CampoAgrupacionGestion[] = [
     'autor', 'estado', 'decisionusuario', 'decisionbrigada', 'decisionlider', 'decisionfinal', 'lider', 'responsable'
   ];
-  protected readonly plantillaMenuDecision = viewChild.required<TemplateRef<unknown>>('menuDecision');
+  protected override readonly plantillaMenuDecision = viewChild.required<TemplateRef<unknown>>('menuDecision');
 
   protected readonly miembros = signal<MiembroBrigada[]>([]);
   protected readonly proyectos = signal<Proyecto[]>([]);

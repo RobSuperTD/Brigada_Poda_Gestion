@@ -298,3 +298,171 @@ describe('DetalleGestionComponent (brigada)', () => {
     expect(raiz().querySelector('.modal')).toBeNull();
   });
 });
+
+describe('DetalleGestionComponent (líder)', () => {
+  let fixture: ComponentFixture<DetalleGestionComponent>;
+  let gestion: jasmine.SpyObj<GestionService>;
+
+  const raiz = () => fixture.nativeElement as HTMLElement;
+  const texto = (selector: string) => raiz().querySelector(selector)?.textContent ?? '';
+  const boton = (nombre: string) => Array.from(raiz().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.includes(nombre));
+  const botonModal = (nombre: string) =>
+    Array.from(raiz().querySelectorAll<HTMLButtonElement>('.modal-footer button')).find(b => b.textContent?.includes(nombre));
+  const campo = (id: string) => raiz().querySelector<HTMLElement>(`#${id}`)!;
+
+  /** Escribe en un campo del modal abierto. */
+  function escribir(id: string, valor: string): void {
+    const input = raiz().querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${id}`)!;
+    input.value = valor;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  /** Elige la decisión en el modal (los radios). */
+  function elegirDecision(valor: string): void {
+    raiz().querySelector<HTMLInputElement>(`#dl-${valor}`)!.click();
+    fixture.detectChanges();
+  }
+
+  async function abrir(d: PropuestaDetalleGestion): Promise<void> {
+    gestion = jasmine.createSpyObj<GestionService>('GestionService', ['obtener', 'eventos', 'decisionLider', 'rechazarAsignacion']);
+    gestion.obtener.and.returnValue(of(d));
+    gestion.eventos.and.returnValue(of({ items: [], total: 0 }));
+    gestion.decisionLider.and.returnValue(of({ ...d, decisionLider: 'eliminar' }));
+    gestion.rechazarAsignacion.and.returnValue(of({ rechazada: true }));
+
+    await TestBed.configureTestingModule({
+      imports: [DetalleGestionComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '7' } } } },
+        { provide: GestionService, useValue: gestion },
+        { provide: ProyectoService, useValue: { listar: () => of({ items: [] }) } },
+        { provide: SeguimientoService, useValue: { listar: () => of({ items: [] }) } },
+        { provide: PersonaService, useValue: {
+            miembrosBrigada: () => of({ items: [] }),
+            lideres: () => of({
+              items: [
+                { documento: '10', nombre: 'Lina Líder', cargo: 'JEFE', area: 'PRODUCCION', subarea: null, tieneCorreo: true },
+                { documento: '11', nombre: 'Óscar Líder', cargo: 'ANALISTA', area: 'PLANEACIÓN', subarea: null, tieneCorreo: false },
+                { documento: '99', nombre: 'Yo Líder', cargo: 'JEFE', area: 'PRODUCCION', subarea: null, tieneCorreo: true }
+              ],
+              total: 3
+            })
+          } }
+      ]
+    }).compileComponents();
+
+    TestBed.inject(PerfilService).perfil.set({
+      documento: '99', nombre: 'Yo Líder', esMiembroComite: false, esJefeInmediato: true, cantidadColaboradores: 0, permisos: []
+    } as never);
+
+    fixture = TestBed.createComponent(DetalleGestionComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach(c => (c.innerHTML = '')));
+
+  it('el líder decide desde el modal, con justificación y estimación de coste laboral', async () => {
+    await abrir(detalle({ estado: 'en_revision', decisionFinal: null, decisionLider: null, lider: { documento: '99', nombre: 'Yo Líder', origen: 'jerarquia', confirmado: true } }));
+
+    expect(boton('Decidir')).toBeDefined();
+
+    boton('Decidir')!.click();
+    fixture.detectChanges();
+
+    expect(texto('.modal')).toContain('No menciones al autor de la propuesta');
+    expect(texto('.modal')).toContain('Personas que hoy hacen esta actividad o dependen de ella.');
+    expect(texto('.modal')).toContain('Horas que cada una de esas personas dedica a la actividad en un mes.');
+
+    elegirDecision('eliminar');
+    escribir('dl-justificacion', 'La actividad ya no aporta valor.');
+    escribir('dl-personas', '3');
+    escribir('dl-horas', '12.5');
+    fixture.detectChanges();
+
+    botonModal('Continuar')!.click();
+    fixture.detectChanges();
+    botonModal('Registrar decisión')!.click();
+    fixture.detectChanges();
+
+    expect(gestion.decisionLider).toHaveBeenCalledWith(7, {
+      camino: 'eliminar',
+      justificacion: 'La actividad ya no aporta valor.',
+      cantidadPersonas: 3,
+      horasMes: 12.5
+    });
+  });
+
+  it('el detalle muestra la justificación y la estimación de coste laboral del líder, con su total', async () => {
+    await abrir(detalle({
+      estado: 'en_revision',
+      decisionFinal: null,
+      decisionLider: 'simplificar',
+      justificacionLider: 'La actividad ya no aporta valor.',
+      estimacionLider: { personas: 3, horasMes: 12.5 },
+      lider: { documento: '99', nombre: 'Yo Líder', origen: 'jerarquia', confirmado: true }
+    }));
+
+    const tarjeta = Array.from(raiz().querySelectorAll<HTMLElement>('.card'))
+      .find(c => c.querySelector('.card-header')?.textContent?.includes('Decisiones'))!;
+
+    expect(tarjeta.textContent).toContain('La actividad ya no aporta valor.');
+    expect(tarjeta.textContent).toContain('3 persona(s) × 12.5 h/mes por persona = 37.5 h/mes en total');
+  });
+  it('al rechazar la asignación se eligen el nuevo líder y la justificación', async () => {
+    await abrir(detalle({ estado: 'en_revision', decisionFinal: null, decisionLider: null, lider: { documento: '99', nombre: 'Yo Líder', origen: 'jerarquia', confirmado: true } }));
+
+    boton('Decidir')!.click();
+    fixture.detectChanges();
+
+    elegirDecision('rechazar');
+    escribir('dl-justificacion', 'Esta actividad no es de mi área.');
+    fixture.detectChanges();
+
+    const campoLider = campo('dl-nuevo-lider') as HTMLInputElement;
+    campoLider.click();
+    fixture.detectChanges();
+    (document.querySelectorAll('[role="option"]')[0] as HTMLElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    botonModal('Continuar')!.click();
+    fixture.detectChanges();
+    botonModal('Rechazar asignación')!.click();
+    fixture.detectChanges();
+
+    expect(gestion.rechazarAsignacion).toHaveBeenCalledWith(7, {
+      justificacion: 'Esta actividad no es de mi área.',
+      documentoNuevoLider: '10'
+    });
+  });
+
+  it('si el líder llegó por un proyecto, el rechazo no pide un nuevo líder', async () => {
+    await abrir(detalle({ estado: 'en_revision', decisionFinal: null, decisionLider: null, lider: { documento: '99', nombre: 'Yo Líder', origen: 'proyecto', confirmado: true } }));
+
+    boton('Decidir')!.click();
+    fixture.detectChanges();
+
+    elegirDecision('rechazar');
+    escribir('dl-justificacion', 'El proyecto no es de mi área.');
+    fixture.detectChanges();
+
+    expect(texto('.modal')).toContain('Se quitará el proyecto y la propuesta volverá a la brigada');
+    expect(raiz().querySelector('#dl-nuevo-lider')).toBeNull();
+
+    botonModal('Continuar')!.click();
+    fixture.detectChanges();
+    botonModal('Rechazar asignación')!.click();
+    fixture.detectChanges();
+
+    expect(gestion.rechazarAsignacion).toHaveBeenCalledWith(7, {
+      justificacion: 'El proyecto no es de mi área.',
+      documentoNuevoLider: null
+    });
+  });
+});

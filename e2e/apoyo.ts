@@ -14,6 +14,14 @@ export const ETIQUETA: Record<string, string> = {
   no_se: 'No sé'
 };
 
+/** El código de cada decisión, por su etiqueta en pantalla (el que usa el modal del líder). */
+export const CODIGO: Record<string, string> = {
+  'Eliminar': 'eliminar',
+  'Simplificar': 'simplificar',
+  'Aclarar procedimiento': 'aclarar_procedimiento',
+  'Mantener': 'mantener'
+};
+
 // ------------------------------------------------------------------------------------------------ servidor de pruebas
 
 /** Deja la base temporal como recién creada: sin fichas, eventos, proyectos ni seguimientos (con los catálogos). */
@@ -118,10 +126,31 @@ export async function decidirBrigada(page: Page, etiqueta: string): Promise<void
   await confirmarModal(page, 'Registrar');
 }
 
-export async function decidirLider(page: Page, etiqueta: string): Promise<void> {
-  await page.locator('#dec-lider').selectOption({ label: etiqueta });
-  await page.locator('.input-group', { has: page.locator('#dec-lider') }).getByRole('button', { name: 'Registrar' }).click();
-  await confirmarModal(page, 'Registrar');
+/** Abre el modal de decisión del líder (en el detalle o en «Gestionar decisiones»). */
+export async function abrirDecisionLider(page: Page, alcance?: Locator): Promise<void> {
+  await (alcance ?? page).getByRole('button', { name: 'Decidir', exact: true }).click();
+  await expect(modal(page)).toContainText('No menciones al autor de la propuesta');
+}
+
+/** Llena el modal de decisión del líder (decisión, justificación y estimación) y lo confirma. */
+export async function llenarDecisionLider(page: Page, etiqueta: string): Promise<void> {
+  const dialogo = modal(page);
+  await dialogo.locator(`#dl-${CODIGO[etiqueta]}`).check();
+  await dialogo.locator('#dl-justificacion').fill('La actividad no aporta valor al proceso.');
+  await dialogo.locator('#dl-personas').fill('3');
+  await dialogo.locator('#dl-horas').fill('12.5');
+
+  await dialogo.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await confirmarModal(page, 'Registrar decisión');
+}
+
+/**
+ * La decisión del líder: abre el modal (en el detalle o en «Gestionar decisiones»), elige la decisión, deja la
+ * justificación y la estimación de coste laboral —obligatorias— y confirma.
+ */
+export async function decidirLider(page: Page, etiqueta: string, alcance?: Locator): Promise<void> {
+  await abrirDecisionLider(page, alcance);
+  await llenarDecisionLider(page, etiqueta);
 }
 
 export async function confirmar(page: Page, etiqueta: string): Promise<void> {
@@ -167,7 +196,13 @@ export async function comoApi(request: APIRequestContext, documento: string) {
 
   return {
     decisionBrigada: (id: number, camino: string) => llamar('PATCH', `/api/propuestas/${id}/decision-brigada`, { camino }),
-    decisionLider: (id: number, camino: string) => llamar('PATCH', `/api/propuestas/${id}/decision-lider`, { camino }),
+    decisionLider: (id: number, camino: string) =>
+      llamar('PATCH', `/api/propuestas/${id}/decision-lider`, {
+        camino,
+        justificacion: 'La actividad no aporta valor al proceso (preparado por la prueba).',
+        cantidadPersonas: 3,
+        horasMes: 12.5
+      }),
     confirmar: (id: number, camino: string) => llamar('POST', `/api/propuestas/${id}/confirmacion`, { camino }),
     impacto: (id: number, cantidadPersonas: number, horasMes: number) => llamar('PATCH', `/api/propuestas/${id}/impacto`, { cantidadPersonas, horasMes }),
     cerrar: (id: number) => llamar('POST', `/api/propuestas/${id}/cerrar`, {}),

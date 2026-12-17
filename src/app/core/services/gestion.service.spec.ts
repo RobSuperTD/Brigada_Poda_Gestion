@@ -34,9 +34,6 @@ describe('GestionService', () => {
     servicio.decisionBrigada(7, 'eliminar').subscribe();
     expect(http.expectOne('/api/propuestas/7/decision-brigada').request.method).toBe('PATCH');
 
-    servicio.decisionLider(7, 'mantener').subscribe();
-    expect(http.expectOne('/api/propuestas/7/decision-lider').request.method).toBe('PATCH');
-
     servicio.confirmar(7, 'simplificar').subscribe();
     expect(http.expectOne('/api/propuestas/7/confirmacion').request.method).toBe('POST');
 
@@ -48,6 +45,42 @@ describe('GestionService', () => {
     servicio.enBloque('responsable', { ids: [1, 2], documento: '700001' }).subscribe();
     const bloque = http.expectOne('/api/propuestas/bulk/responsable');
     expect(bloque.request.body).toEqual({ ids: [1, 2], documento: '700001' });
+  });
+
+  it('la decisión del líder lleva el camino, la justificación y la estimación', () => {
+    servicio
+      .decisionLider(7, { camino: 'eliminar', justificacion: 'La actividad ya no aporta valor.', cantidadPersonas: 3, horasMes: 12.5 })
+      .subscribe();
+
+    const peticion = http.expectOne('/api/propuestas/7/decision-lider');
+    expect(peticion.request.method).toBe('PATCH');
+    expect(peticion.request.body).toEqual({
+      camino: 'eliminar',
+      justificacion: 'La actividad ya no aporta valor.',
+      cantidadPersonas: 3,
+      horasMes: 12.5
+    });
+    peticion.flush({});
+  });
+
+  it('el rechazo de la asignación va a su endpoint y devuelve «rechazada»', () => {
+    let respuesta: { rechazada: boolean } | undefined;
+    servicio.rechazarAsignacion(7, { justificacion: 'No es mi área.', documentoNuevoLider: '700002' }).subscribe(r => (respuesta = r));
+
+    const peticion = http.expectOne('/api/propuestas/7/rechazar-asignacion');
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ justificacion: 'No es mi área.', documentoNuevoLider: '700002' });
+
+    peticion.flush({ rechazada: true });
+    expect(respuesta).toEqual({ rechazada: true });
+  });
+
+  it('el rechazo por proyecto no envía el nuevo líder', () => {
+    servicio.rechazarAsignacion(7, { justificacion: 'El proyecto no es de mi área.', documentoNuevoLider: null }).subscribe();
+
+    const peticion = http.expectOne('/api/propuestas/7/rechazar-asignacion');
+    expect(peticion.request.body).toEqual({ justificacion: 'El proyecto no es de mi área.' });
+    peticion.flush({ rechazada: true });
   });
 
   it('«pasar a seguimiento» va al endpoint propio y lleva la fecha solo si la hay', () => {

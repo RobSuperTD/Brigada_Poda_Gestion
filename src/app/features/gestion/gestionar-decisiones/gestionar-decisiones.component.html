@@ -231,11 +231,10 @@
                    title="Ver el detalle" aria-label="Ver el detalle">
                   <i class="bi bi-eye" aria-hidden="true"></i>
                 </a>
-                <button #botonDecision type="button" class="btn btn-outline-secondary"
+                <button type="button" class="btn btn-outline-secondary"
                         [disabled]="!puedeDecidir(propuesta)"
-                        [attr.aria-expanded]="menuDecisionAbierto(propuesta.id)"
-                        title="Registrar mi decisión" aria-label="Registrar mi decisión"
-                        (click)="alternarMenuDecision(propuesta, botonDecision)">
+                        title="Decidir" aria-label="Decidir"
+                        (click)="decidir(propuesta)">
                   <i class="bi bi-check2-square" aria-hidden="true"></i>
                 </button>
               </div>
@@ -245,19 +244,6 @@
       </table>
 
     </div>
-
-    <!-- Menú de decisión: se monta en la capa de superposición para que no lo recorte la tarjeta de la tabla. -->
-    <ng-template #menuDecision let-fila="fila">
-      <ul class="acciones-menu">
-        @for (camino of caminosDecision; track camino) {
-          <li>
-            <button type="button" class="acciones-menu-item" (click)="decidir(fila, camino)">
-              {{ etiquetaCamino(camino) }}
-            </button>
-          </li>
-        }
-      </ul>
-    </ng-template>
 
     @if (total() > 0) {
       <div class="card-footer d-flex justify-content-between align-items-center small">
@@ -273,14 +259,12 @@
   </div>
 </section>
 
-@if (decisionPendiente(); as d) {
-  <app-modal-confirmacion titulo="Registrar mi decisión como líder" textoConfirmar="Registrar"
-                          [mensaje]="'¿Registrar «' + etiquetaCamino(d.camino) + '» como su decisión sobre la propuesta ' + d.fila.id + '?'"
-                          (confirmar)="confirmarDecision()" (cancelar)="cancelarDecision()">
-    <ul class="small text-muted mb-0 ps-3">
-      <li>Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.</li>
-      <li>Podrá cambiarla mientras no exista una decisión final.</li>
-    </ul>
-  </app-modal-confirmacion>
+@if (modalDecision(); as fila) {
+  <app-modal-decision-lider [idPropuesta]="fila.id" [lideres]="lideres()" [origenLider]="fila.lider?.origen ?? null"
+                            [decisionPrevia]="fila.decisionLider ?? null"
+                            [estimacionPrevia]="fila.estimacionLider ?? null"
+                            [guardando]="guardandoDecision()"
+                            (guardar)="registrarDecision($event)" (rechazar)="rechazarAsignacion($event)"
+                            (cerrar)="cerrarDecision()" />
 }
 
