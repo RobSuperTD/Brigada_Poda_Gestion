@@ -19,7 +19,6 @@ function fila(cambios: Partial<PropuestaGestion> = {}): PropuestaGestion {
     horasMes: 10,
     horasAno: 120,
     datosIncompletos: false,
-    confirmacionPendiente: false,
     liderNoDisponible: false,
     decisionFinal: null,
     lider: { documento: '99', nombre: 'Yo Líder', cargo: 'JEFE', origen: 'jerarquia', confirmado: true },
@@ -57,7 +56,6 @@ describe('GestionarDecisionesComponent', () => {
       porEstado: { nueva: items.length, en_revision: 0, en_proceso: 0, en_seguimiento: 0, cerrada: 0 },
       conDecisionFinal: 0,
       pendientesDeLider: items.length,
-      confirmacionPendiente: 0,
       conProyecto: 0,
       horasMesTotal: 0,
       horasAnoTotal: 0

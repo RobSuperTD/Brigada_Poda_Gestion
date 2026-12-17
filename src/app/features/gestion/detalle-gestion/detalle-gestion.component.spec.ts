@@ -43,7 +43,6 @@ function detalle(cambios: Partial<PropuestaDetalleGestion> = {}): PropuestaDetal
     otrasAreas: [],
     herramientas: [],
     decisionFinal: 'eliminar',
-    confirmacionPendiente: false,
     liderNoDisponible: false,
     lider: { documento: '10', nombre: 'Lina Líder', cargo: 'JEFE', confirmado: true },
     responsable: { documento: '20', nombre: 'Rafael Responsable' },

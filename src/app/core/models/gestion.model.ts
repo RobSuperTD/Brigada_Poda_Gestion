@@ -90,7 +90,7 @@ export interface PropuestaGestion {
   decisionBrigada?: string | null;
   decisionLider?: string | null;
   decisionFinal?: string | null;
-  confirmacionPendiente: boolean;
+  /** Quién registró la última decisión de la brigada (lo mantiene el backend; el frontend no lo usa). */
   documentoDecisorBrigada?: string | null;
   lider?: LiderGestion | null;
   liderNoDisponible: boolean;
@@ -158,7 +158,6 @@ export interface ResumenGestion {
   conDecisionFinal: number;
   /** Sin decisión del líder ni decisión final: lo que le falta decidir al líder. */
   pendientesDeLider: number;
-  confirmacionPendiente: number;
   /** Con la marca «Asignación rechazada»: la brigada debe asignarles un líder o un proyecto. Solo para la brigada. */
   porReasignar?: number;
   conProyecto: number;

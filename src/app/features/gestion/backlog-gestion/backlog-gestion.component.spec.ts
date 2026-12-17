@@ -13,7 +13,7 @@ import { BacklogGestionComponent } from './backlog-gestion.component';
 
 const fila = (id: number): PropuestaGestion => ({
   id, actividad: `Actividad ${id}`, estado: 'nueva', horasMes: 1, horasAno: 12, datosIncompletos: false,
-  confirmacionPendiente: false, liderNoDisponible: false
+  liderNoDisponible: false
 });
 
 describe('BacklogGestionComponent · selección de filas', () => {
@@ -32,7 +32,7 @@ describe('BacklogGestionComponent · selección de filas', () => {
   beforeEach(async () => {
     const gestion = jasmine.createSpyObj<GestionService>('GestionService', ['listar', 'resumen', 'opcionesFiltro', 'refrescar']);
     gestion.listar.and.returnValue(of({ items: [1, 2, 3, 4, 5, 6].map(fila), total: 6, page: 1, pageSize: 15 }));
-    gestion.resumen.and.returnValue(of({ total: 6, porEstado: { en_seguimiento: 2 }, conDecisionFinal: 0, pendientesDeLider: 0, confirmacionPendiente: 0, conProyecto: 0, horasMesTotal: 0, horasAnoTotal: 0 }));
+    gestion.resumen.and.returnValue(of({ total: 6, porEstado: { en_seguimiento: 2 }, conDecisionFinal: 0, pendientesDeLider: 0, conProyecto: 0, horasMesTotal: 0, horasAnoTotal: 0 }));
     gestion.opcionesFiltro.and.returnValue(of({ lideres: [] }));
 
     await TestBed.configureTestingModule({
@@ -123,7 +123,7 @@ describe('BacklogGestionComponent · columnas de estimación, impacto y reasigna
       total: 2, page: 1, pageSize: 15
     }));
     gestion.resumen.and.returnValue(of({
-      total: 2, porEstado: { en_seguimiento: 0 }, conDecisionFinal: 0, pendientesDeLider: 0, confirmacionPendiente: 0,
+      total: 2, porEstado: { en_seguimiento: 0 }, conDecisionFinal: 0, pendientesDeLider: 0,
       porReasignar: 1, conProyecto: 0, horasMesTotal: 0, horasAnoTotal: 0
     }));
     gestion.opcionesFiltro.and.returnValue(of({ lideres: [{ valor: '__rechazada', etiqueta: 'Asignación rechazada' }] }));

@@ -1,5 +1,4 @@
 import {
-  CAMINOS_CONFIRMACION,
   CAMINOS_DECISION,
   ETIQUETAS_ESTADO,
   OPCIONES_CAMINO,
@@ -38,20 +37,17 @@ describe('gestion.util', () => {
     expect(impactoValido(3, null)).toBeFalse();
   });
 
-  it('la confirmación no admite aclarar procedimiento', () => {
+  it('«Aclarar procedimiento» es una decisión más de la brigada (neutral: no se confirma)', () => {
     expect(CAMINOS_DECISION).toContain('aclarar_procedimiento');
-    expect(CAMINOS_CONFIRMACION).not.toContain('aclarar_procedimiento');
   });
 
   it('«Automatizar» ya no se ofrece en ninguna decisión', () => {
     expect(CAMINOS_DECISION as string[]).not.toContain('automatizar');
-    expect(CAMINOS_CONFIRMACION as string[]).not.toContain('automatizar');
     expect(OPCIONES_CAMINO.map(o => o.valor)).not.toContain('automatizar');
   });
 
   it('la decisión de la brigada y la del líder ofrecen los cuatro valores', () => {
     expect(CAMINOS_DECISION).toEqual(['eliminar', 'simplificar', 'aclarar_procedimiento', 'mantener']);
-    expect(CAMINOS_CONFIRMACION).toEqual(['eliminar', 'simplificar', 'mantener']);
   });
 
   it('la justificación del líder va de 10 a 2 000 caracteres', () => {

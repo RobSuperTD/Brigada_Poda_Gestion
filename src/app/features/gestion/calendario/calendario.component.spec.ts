@@ -18,7 +18,6 @@ function propuesta(cambios: Partial<PropuestaGestion> = {}): PropuestaGestion {
     horasAno: 120,
     datosIncompletos: false,
     estado: 'en_revision',
-    confirmacionPendiente: false,
     liderNoDisponible: false,
     ...cambios
   };

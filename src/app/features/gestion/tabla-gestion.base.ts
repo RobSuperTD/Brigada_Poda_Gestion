@@ -191,9 +191,9 @@ export abstract class TablaGestionBase {
 
   // ---------------------------------------------------------------- Decisión por fila
 
-  /** Mientras no haya decisión final (ni confirmación pendiente) se puede registrar una decisión. */
+  /** Mientras no haya decisión final se puede registrar una decisión. */
   protected puedeDecidir(fila: PropuestaGestion): boolean {
-    return !fila.decisionFinal && fila.estado !== 'cerrada' && fila.estado !== 'en_seguimiento' && !fila.confirmacionPendiente;
+    return !fila.decisionFinal && fila.estado !== 'cerrada' && fila.estado !== 'en_seguimiento';
   }
 
   protected menuDecisionAbierto(id: number): boolean {

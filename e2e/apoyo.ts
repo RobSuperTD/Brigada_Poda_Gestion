@@ -153,12 +153,6 @@ export async function decidirLider(page: Page, etiqueta: string, alcance?: Locat
   await llenarDecisionLider(page, etiqueta);
 }
 
-export async function confirmar(page: Page, etiqueta: string): Promise<void> {
-  await page.getByLabel('Confirmación').selectOption({ label: etiqueta });
-  await page.locator('.input-group', { has: page.getByLabel('Confirmación') }).getByRole('button', { name: 'Confirmar', exact: true }).click();
-  await confirmarModal(page, 'Confirmar');
-}
-
 /** Espera a que la línea de tiempo muestre un evento con ese texto (etiqueta o descripción). */
 export const eventoVisible = (page: Page, texto: string | RegExp) => tarjetaLinea(page).locator('.linea li', { hasText: texto });
 
@@ -203,7 +197,6 @@ export async function comoApi(request: APIRequestContext, documento: string) {
         cantidadPersonas: 3,
         horasMes: 12.5
       }),
-    confirmar: (id: number, camino: string) => llamar('POST', `/api/propuestas/${id}/confirmacion`, { camino }),
     /** Impacto y cierre en un solo paso: personas y horas/mes por persona, obligatorias siempre. */
     cerrar: (id: number, cantidadPersonas: number, horasMes: number) =>
       llamar('POST', `/api/propuestas/${id}/cerrar`, { cantidadPersonas, horasMes }),

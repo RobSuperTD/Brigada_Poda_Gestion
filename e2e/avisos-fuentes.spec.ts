@@ -66,7 +66,7 @@ test.describe('Avisos por Slack y fuentes de datos', () => {
     const antes = await avisos(page).count();
 
     await decidirBrigada(page, 'Aclarar procedimiento');
-    await expect(page.getByText('Pendiente de confirmación')).toBeVisible();
+    await expect(page.getByText('Pendiente de confirmación')).toHaveCount(0);   // la decisión es neutral: no queda pendiente
 
     await expect(avisos(page)).toHaveCount(antes + 2);
     await expect(avisos(page).filter({ hasText: '(autor)' })).toHaveCount(0);

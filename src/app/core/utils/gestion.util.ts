@@ -16,16 +16,13 @@ export const ETIQUETAS_CAMINO: Record<string, string> = {
   no_se: 'No sé'
 };
 
-/** Valores que puede registrar la brigada o el líder (R-DEC-05). */
+/** Valores que puede registrar la brigada o el líder (R-DEC-05). «Aclarar procedimiento» es una decisión neutral. */
 export const CAMINOS_DECISION: CaminoGestion[] = [
   'eliminar',
   'simplificar',
   'aclarar_procedimiento',
   'mantener'
 ];
-
-/** Valores válidos de la confirmación tras «aclarar procedimiento». */
-export const CAMINOS_CONFIRMACION: CaminoGestion[] = ['eliminar', 'simplificar', 'mantener'];
 
 export function etiquetaEstado(codigo?: string | null): string {
   return codigo ? (ETIQUETAS_ESTADO[codigo] ?? codigo) : '—';

@@ -23,7 +23,6 @@ import { ProyectoService } from '../../../core/services/proyecto.service';
 import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import { extraerErrorApi } from '../../../core/utils/error-api.util';
 import {
-  CAMINOS_CONFIRMACION,
   CAMINOS_DECISION,
   etiquetaCamino,
   etiquetaEstado,
@@ -138,7 +137,6 @@ export class DetalleGestionComponent implements OnInit {
   protected readonly etiquetaCamino = etiquetaCamino;
   protected readonly etiquetaEstado = etiquetaEstado;
   protected readonly caminos = CAMINOS_DECISION;
-  protected readonly confirmaciones = CAMINOS_CONFIRMACION;
 
   /** Brigada y administrador: permiso 923. */
   protected readonly esBrigada = computed(() => this.perfilService.esBrigada());
@@ -178,10 +176,6 @@ export class DetalleGestionComponent implements OnInit {
     const d = this.detalle();
     return !!d && (!!d.decisionFinal || d.estado === 'cerrada' || d.estado === 'en_seguimiento');
   });
-  protected readonly puedeConfirmar = computed(() => {
-    const d = this.detalle();
-    return this.esBrigada() && !!d?.confirmacionPendiente && d.documentoDecisorBrigada !== this.perfilService.perfil()?.documento;
-  });
   /**
    * El bloque «Impacto y cierre» solo existe en «En seguimiento» y solo para la brigada (R-IMP-01).
    */
@@ -190,12 +184,11 @@ export class DetalleGestionComponent implements OnInit {
     return this.esBrigada() && !!d && d.estado === 'en_seguimiento' && !!d.decisionFinal;
   });
   /**
-   * «Pasar a seguimiento»: solo la brigada, y solo desde «En proceso» con decisión final y sin confirmación
-   * pendiente (§5.2 y §8.1).
+   * «Pasar a seguimiento»: solo la brigada, y solo desde «En proceso» con decisión final (§5.2 y §8.1).
    */
   protected readonly puedePasarASeguimiento = computed(() => {
     const d = this.detalle();
-    return this.esBrigada() && !!d && d.estado === 'en_proceso' && !!d.decisionFinal && !d.confirmacionPendiente;
+    return this.esBrigada() && !!d && d.estado === 'en_proceso' && !!d.decisionFinal;
   });
 
   // ---------------------------------------------------------------- contador de eventos (§8.1)
@@ -237,7 +230,6 @@ export class DetalleGestionComponent implements OnInit {
 
   // Formularios
   protected decisionBrigada = '';
-  protected confirmacion = '';
   protected personasImpacto: number | null = null;
   protected horasImpacto: number | null = null;
   protected comentario = '';
@@ -361,7 +353,7 @@ export class DetalleGestionComponent implements OnInit {
     const lineas = ['Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.'];
     lineas.push(
       camino === 'aclarar_procedimiento'
-        ? 'Otro miembro de la brigada deberá confirmar la decisión final.'
+        ? 'Decisión neutral: no fija una decisión final y se puede cambiar mientras no la haya.'
         : 'Si coincide con la decisión del líder, será la decisión final y las decisiones quedarán bloqueadas.'
     );
     this.pedir({
@@ -419,24 +411,6 @@ export class DetalleGestionComponent implements OnInit {
         this.guardando.set(false);
         void Swal.fire({ icon: 'error', title: 'No se pudo rechazar', text: extraerErrorApi(err).mensaje });
       }
-    });
-  }
-
-  protected confirmar(): void {
-    const camino = this.confirmacion;
-    if (!camino) return;
-
-    this.pedir({
-      titulo: 'Confirmar la decisión final',
-      mensaje: `¿Confirmar «${etiquetaCamino(camino)}» como decisión final de la propuesta #${this.id}?`,
-      textoConfirmar: 'Confirmar',
-      lineas: [
-        camino === 'simplificar'
-          ? 'La propuesta pasa a estar en proceso: luego la brigada podrá pasararla a seguimiento.'
-          : 'La propuesta pasa a seguimiento y se crea el seguimiento automático.',
-        'La decisión final no se puede cambiar después.'
-      ],
-      ejecutar: () => this.ejecutar('confirmar', this.gestion.confirmar(this.id, camino), () => (this.confirmacion = ''))
     });
   }
 
@@ -525,7 +499,6 @@ export class DetalleGestionComponent implements OnInit {
     const d = this.detalle();
     if (!d) return null;
     if (d.estado === 'cerrada') return 'La propuesta ya está cerrada.';
-    if (d.confirmacionPendiente) return 'Falta que otro miembro de la brigada confirme la decisión final.';
     if (d.estado === 'en_proceso') return d.decisionFinal ? 'Primero pasa la propuesta a seguimiento.' : 'Falta la decisión final.';
     if (d.estado !== 'en_seguimiento') return 'Se podrá cerrar cuando la propuesta pase a seguimiento.';
     if (!d.decisionFinal) return 'Falta la decisión final.';
@@ -782,7 +755,6 @@ export class DetalleGestionComponent implements OnInit {
 
   /** Icono y frase corta que explican el estado de la propuesta de un vistazo. */
   protected infoEstado(d: PropuestaDetalleGestion): { icono: string; ayuda: string } {
-    if (d.confirmacionPendiente) return { icono: 'bi-hourglass-split', ayuda: 'Esperando que otro miembro de la brigada confirme' };
     switch (d.estado) {
       case 'nueva': return { icono: 'bi-inbox', ayuda: 'Todavía no tiene decisiones registradas' };
       case 'en_revision': return { icono: 'bi-search', ayuda: 'Faltan decisiones o no coinciden' };

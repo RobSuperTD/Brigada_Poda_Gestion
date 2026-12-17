@@ -345,9 +345,6 @@
             </td>
             <td>
               <app-badge-estado [valor]="propuesta.estado" [label]="etiquetaEstado(propuesta.estado)" />
-              @if (propuesta.confirmacionPendiente) {
-                <span class="badge text-bg-warning ms-1" title="Otro miembro de la brigada debe confirmar la decisión">confirmar</span>
-              }
             </td>
             <td>
               @if (propuesta.decisionUsuario) {
@@ -500,7 +497,7 @@
     <ul class="small text-muted mb-0 ps-3">
       <li>Queda en la línea de tiempo y se avisa por Slack a las personas involucradas.</li>
       @if (d.camino === 'aclarar_procedimiento') {
-        <li>Otro miembro de la brigada deberá confirmar la decisión final.</li>
+        <li>Decisión neutral: no fija una decisión final y se puede cambiar mientras no la haya.</li>
       } @else {
         <li>Si coincide con la decisión del líder, será la decisión final y las decisiones quedarán bloqueadas.</li>
       }

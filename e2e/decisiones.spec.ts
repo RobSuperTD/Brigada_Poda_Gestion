@@ -1,10 +1,10 @@
 import { expect, Page } from '@playwright/test';
 import {
-  abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, comoApi, confirmar, conDecisionFinal, dato, decidirBrigada, decidirLider,
+  abrirBacklog, abrirDetalle, abrirGestionarDecisiones, aviso, cambiarA, comoApi, conDecisionFinal, dato, decidirBrigada, decidirLider,
   entrarComo, eventoVisible, fila, llenarDecisionLider, reiniciar, test, tarjetaDecisiones, tarjetaImpacto, tarjetaLinea, confirmarModal, modal
 } from './apoyo';
 
-/** UI-DEC · las decisiones (usuario, brigada, líder), la decisión final, la confirmación y los bloqueos. */
+/** UI-DEC · las decisiones (usuario, brigada, líder), la decisión final y los bloqueos. */
 test.describe('Decisiones', () => {
   test.beforeEach(async ({ request }) => {
     await reiniciar(request);
@@ -91,36 +91,40 @@ test.describe('Decisiones', () => {
     await expect(tarjetaLinea(page).locator('.linea li', { hasText: 'Decisión de la brigada' })).toHaveCount(2);
   });
 
-  test('UI-DEC-07 · aclarar procedimiento: queda pendiente, quien lo pidió no puede confirmar y otro miembro sí', async ({ page, m }) => {
+  test('UI-DEC-07 · aclarar procedimiento es neutral: no queda pendiente y se puede cambiar mientras no haya decisión final', async ({ page, m }) => {
     const p = m.uno({ camino: 'eliminar' });
     await entrarComo(page, m.b1.documento);
     await abrirDetalle(page, p.id);
 
     await decidirBrigada(page, 'Aclarar procedimiento');
 
-    await expect(page.getByText('Pendiente de confirmación')).toBeVisible();
-    await expect(estadoDe(page)).toContainText('En proceso');
-    await expect(page.getByText('Usted pidió la aclaración: la confirmación la hace otro miembro')).toBeVisible();
-    await expect(page.getByLabel('Confirmación')).toHaveCount(0);
+    await expect(page.getByText('Pendiente de confirmación')).toHaveCount(0);
+    await expect(estadoDe(page)).not.toContainText('En proceso');
+    await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Aclarar procedimiento');
     await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('—');
+    await expect(page.getByLabel('Confirmación')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Confirmar', exact: true })).toHaveCount(0);
 
+    // Quien la puso también puede cambiarla.
+    await decidirBrigada(page, 'Mantener');
+    await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Mantener');
+
+    // Y otro miembro de la brigada también.
     await cambiarA(page, m.b2.documento);
     await abrirDetalle(page, p.id);
-    await confirmar(page, 'Simplificar');
-
-    await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Simplificar');
-    await expect(page.getByText('Pendiente de confirmación')).toHaveCount(0);
-    await expect(estadoDe(page)).toContainText('En proceso');
-    await expect(eventoVisible(page, 'Confirmación final')).toBeVisible();
+    await decidirBrigada(page, 'Eliminar');
+    await expect(dato(tarjetaDecisiones(page), 'Decisión de la brigada')).toContainText('Eliminar');
+    await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('—');
   });
 
-  test('UI-DEC-08 · confirmar «Mantener» pasa la propuesta a seguimiento sin pedir personas ni horas', async ({ page, request, m }) => {
-    const p = m.uno({ camino: 'eliminar' });
+  test('UI-DEC-08 · «Aclarar procedimiento» no bloquea: la brigada la cambia por «Mantener» y la propuesta pasa a seguimiento', async ({ page, request, m }) => {
+    const p = m.uno({ camino: 'mantener' });
     await (await comoApi(request, m.b1.documento)).decisionBrigada(p.id, 'aclarar_procedimiento');
+    await (await comoApi(request, p.lider!.documento)).decisionLider(p.id, 'mantener');
     await entrarComo(page, m.b2.documento);
     await abrirDetalle(page, p.id);
 
-    await confirmar(page, 'Mantener');
+    await decidirBrigada(page, 'Mantener');
 
     await expect(estadoDe(page)).toContainText('En seguimiento');
     await expect(dato(tarjetaDecisiones(page), 'Decisión final')).toContainText('Mantener');
@@ -147,7 +151,7 @@ test.describe('Decisiones', () => {
       ['eliminar', 'eliminar', 'En seguimiento', 'Eliminar'],             // brigada = líder; el usuario no pesa
       ['eliminar', 'simplificar', 'En proceso', 'Simplificar'],           // líder y usuario prevalecen
       ['simplificar', 'eliminar', 'En revisión', '—'],                    // usuario y brigada no bastan sin el líder
-      ['aclarar_procedimiento', 'simplificar', 'En proceso', '—'],        // confirmación pendiente
+      ['aclarar_procedimiento', 'simplificar', 'En proceso', 'Simplificar'],   // «aclarar» es neutral: no bloquea al líder
       ['mantener', 'simplificar', 'En proceso', 'Simplificar'],           // la brigada pedía mantener y no se mantiene
       ['mantener', 'eliminar', 'En revisión', '—'],
       ['mantener', 'mantener', 'En seguimiento', 'Mantener']
@@ -167,8 +171,6 @@ test.describe('Decisiones', () => {
       await expect(celda.locator('app-badge-estado').first(), `estado de la fila ${i + 1} de la tabla`).toContainText(estado);
       await expect(celda.locator('td').nth(9), `decisión final de la fila ${i + 1}`).toContainText(final);
     }
-    await page.getByLabel('Buscar en el backlog').fill(String(props[5].id));
-    await expect(fila(page, props[5].id).getByText('confirmar')).toBeVisible();   // la de «aclarar»: pide confirmación
   });
 
   test('UI-DEC-11 · el líder no ve la decisión de la brigada ni al autor en el detalle', async ({ page, request, m }) => {

@@ -74,10 +74,6 @@ export class GestionService {
     return this.http.post<{ rechazada: boolean }>(`${this.base}/${id}/rechazar-asignacion`, cuerpo);
   }
 
-  confirmar(id: number, camino: string): Observable<PropuestaDetalleGestion> {
-    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/confirmacion`, { camino });
-  }
-
   /**
    * Impacto y cierre en un solo paso (R-IMP-01): personas afectadas y horas al mes **por persona**, obligatorias
    * siempre (también con la decisión final «mantener»). Solo desde «En seguimiento».

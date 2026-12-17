@@ -34,9 +34,6 @@ describe('GestionService', () => {
     servicio.decisionBrigada(7, 'eliminar').subscribe();
     expect(http.expectOne('/api/propuestas/7/decision-brigada').request.method).toBe('PATCH');
 
-    servicio.confirmar(7, 'simplificar').subscribe();
-    expect(http.expectOne('/api/propuestas/7/confirmacion').request.method).toBe('POST');
-
     servicio.proyecto(7, 4).subscribe();
     const proyecto = http.expectOne('/api/propuestas/7/proyecto');
     expect(proyecto.request.method).toBe('PUT');
