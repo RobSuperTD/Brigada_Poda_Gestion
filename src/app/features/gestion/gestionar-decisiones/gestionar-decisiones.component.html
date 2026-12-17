@@ -141,7 +141,7 @@
             </th>
 
             <th scope="col" appColumna
-                titulo="Horas/mes"
+                titulo="Horas/mes (autor)"
                 [columna]="'horasmes'"
                 [orden]="orden()"
                 [direccion]="direccion()"
@@ -152,17 +152,35 @@
                 (aplicarRangoHoras)="aplicarRangoHoras($event)">
             </th>
 
+            <th scope="col" appColumna
+                titulo="Estim. líder · Personas"
+                [columna]="'estimacionPersonas'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [alineado]="'derecha'"
+                (ordenar)="ordenar($event)">
+            </th>
+
+            <th scope="col" appColumna
+                titulo="Estim. líder · h/mes por persona"
+                [columna]="'estimacionHoras'"
+                [orden]="orden()"
+                [direccion]="direccion()"
+                [alineado]="'derecha'"
+                (ordenar)="ordenar($event)">
+            </th>
+
             <th scope="col" class="celda-acciones"><span class="visually-hidden">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
           @if (cargando()) {
-            <tr class="fila-cargando"><td colspan="10"><app-loader tamano="lg" texto="Cargando propuestas…" [centrado]="true" /></td></tr>
+            <tr class="fila-cargando"><td colspan="12"><app-loader tamano="lg" texto="Cargando propuestas…" [centrado]="true" /></td></tr>
           } @else {
             @if (grupos().length > 0) {
               @for (grupo of grupos(); track grupo.clave) {
                 <tr class="table-light">
-                  <td colspan="10">
+                  <td colspan="12">
                     <span class="fw-semibold">{{ grupo.etiqueta }}</span>
                     <span class="small text-muted ms-2">{{ grupo.filas.length }} propuesta(s)</span>
                   </td>
@@ -179,7 +197,7 @@
 
             @if (items().length === 0) {
               <tr>
-                <td colspan="10">
+                <td colspan="12">
                   <app-estado-vacio
                     titulo="Sin decisiones pendientes"
                     mensaje="No hay propuestas en las que usted sea el líder con estos filtros."
@@ -225,6 +243,8 @@
               } @else { <span class="text-muted small">—</span> }
             </td>
             <td class="text-end">{{ propuesta.horasMes | number: '1.0-2' }}</td>
+            <td class="text-end">{{ numero(propuesta.estimacionLider?.personas) }}</td>
+            <td class="text-end">{{ numero(propuesta.estimacionLider?.horasMes) }}</td>
             <td class="text-end celda-acciones">
               <div class="acciones-celda">
                 <a [routerLink]="['/propuesta', propuesta.id]" class="btn btn-outline-secondary"

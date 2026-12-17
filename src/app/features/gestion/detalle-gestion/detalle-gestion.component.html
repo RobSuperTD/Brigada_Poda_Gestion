@@ -25,6 +25,11 @@
         @if (d.confirmacionPendiente) { <span class="badge text-bg-warning">Pendiente de confirmación</span> }
         @if (d.fechaCierre) { <span class="small text-muted">Cerrada el {{ d.fechaCierre | date: 'dd/MM/yyyy HH:mm' }}</span> }
         <span class="small text-muted">{{ infoEstado(d).ayuda }}</span>
+        <button type="button" class="chip-eventos" [class.chip-alerta]="alertaReproceso()" (click)="irALineaTiempo()"
+                [attr.aria-label]="textoEventos() + (alertaReproceso() ? '. Posible reproceso' : '') + '. Ver la línea de tiempo'">
+          <i class="bi bi-list-check me-1" aria-hidden="true"></i>{{ textoEventos() }}
+          @if (alertaReproceso()) { <span class="ms-1 fw-semibold">Posible reproceso</span> }
+        </button>
       </div>
     </div>
 
@@ -36,6 +41,33 @@
     }
     @if (d.datosIncompletos) {
       <div class="alert alert-info py-2" role="status">La respuesta del formulario está incompleta: algunas cifras pueden faltar.</div>
+    }
+
+    @if (avisoRechazo(); as rechazo) {
+      <div class="alert alert-warning aviso-rechazo" role="alert">
+        <div class="fw-semibold mb-1">
+          <i class="bi bi-person-x me-1" aria-hidden="true"></i>Asignación rechazada
+        </div>
+        <div class="small">
+          <p class="mb-1">
+            {{ rechazo.lider.nombre || 'El líder del proyecto' }} rechazó la asignación
+            @if (rechazo.proyecto) { del proyecto «{{ rechazo.proyecto }}» }
+            el {{ rechazo.fecha | date: 'dd/MM/yyyy HH:mm' }}.
+          </p>
+          @if (rechazo.justificacion) {
+            <p class="mb-1"><strong>Justificación:</strong> {{ rechazo.justificacion }}</p>
+          }
+          <p class="mb-2">La propuesta vuelve a la brigada, sin líder: asígnele uno o asóciele un proyecto.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="irAlLider()">
+              <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Líder
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="irAlProyecto()">
+              <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Proyecto
+            </button>
+          </div>
+        </div>
+      </div>
     }
 
     <div class="row g-3">
@@ -64,6 +96,75 @@
               <div class="col-12 col-md-6"><dt>Control legal</dt><dd>{{ d.control?.etiqueta || '—' }}</dd></div>
               <div class="col-12"><dt>Idea de mejora</dt><dd>{{ d.ideaMejora || '—' }}</dd></div>
             </dl>
+          </div>
+        </div>
+
+        <!-- ============================ impacto ============================ -->
+        <div class="card mb-3">
+          <div class="card-header fw-semibold">Impacto</div>
+          <div class="card-body">
+            <p class="small text-muted">
+              @if (esBrigada()) {
+                Los tres momentos son independientes: el del autor (el formulario), el del líder (su estimación de coste
+                laboral) y el de la brigada (el que se registra al cerrar la propuesta).
+              } @else {
+                Los dos momentos que ve: el del autor (el formulario) y el del líder (su estimación de coste laboral).
+              }
+            </p>
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <div class="tarjeta-impacto h-100">
+                  <div class="titulo">Estimación del autor</div>
+                  <div class="small text-muted mb-2">Lo que respondió el autor en el formulario.</div>
+                  <dl class="row dato mb-0">
+                    <div class="col-6"><dt>Personas</dt><dd>{{ personasAutor() ?? '—' }}</dd></div>
+                    <div class="col-6"><dt>Horas/mes por persona</dt><dd>{{ numero(horasMesPorPersonaAutor()) }}</dd></div>
+                    <div class="col-6"><dt>Total de las personas</dt><dd>{{ numero(totalPersonasAutor()) }} h/mes</dd></div>
+                    <div class="col-6"><dt>Horas/año</dt><dd>{{ numero(horasAnoAutor()) }}</dd></div>
+                  </dl>
+                </div>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <div class="tarjeta-impacto h-100">
+                  <div class="titulo">Estimación del líder</div>
+                  <div class="small text-muted mb-2">La estimación de coste laboral que hizo el líder al decidir.</div>
+                  @if (d.estimacionLider) {
+                    <dl class="row dato mb-0">
+                      <div class="col-6"><dt>Personas</dt><dd>{{ d.estimacionLider.personas ?? '—' }}</dd></div>
+                      <div class="col-6"><dt>Horas/mes por persona</dt><dd>{{ numero(d.estimacionLider.horasMes) }}</dd></div>
+                      <div class="col-12">
+                        <dt>Total</dt>
+                        <dd class="mb-0">{{ textoEstimacion(d.estimacionLider) }}</dd>
+                      </div>
+                    </dl>
+                  } @else {
+                    <p class="small text-muted mb-0">El líder todavía no ha estimado el coste laboral.</p>
+                  }
+                </div>
+              </div>
+
+              @if (esBrigada()) {
+                <div class="col-12 col-md-4">
+                  <div class="tarjeta-impacto h-100">
+                    <div class="titulo">Impacto y cierre</div>
+                    <div class="small text-muted mb-2">El impacto que registra la brigada al cerrar la propuesta.</div>
+                    @if (d.impacto) {
+                      <dl class="row dato mb-0">
+                        <div class="col-6"><dt>Personas</dt><dd>{{ d.impacto.personas ?? '—' }}</dd></div>
+                        <div class="col-6"><dt>Horas/mes por persona</dt><dd>{{ numero(d.impacto.horasMes) }}</dd></div>
+                        <div class="col-12">
+                          <dt>Total</dt>
+                          <dd class="mb-0">{{ textoEstimacion(d.impacto) }}</dd>
+                        </div>
+                      </dl>
+                    } @else {
+                      <p class="small text-muted mb-0">Todavía no se ha registrado el impacto.</p>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
           </div>
         </div>
 
@@ -154,7 +255,7 @@
         </div>
 
         <!-- ============================ línea de tiempo ============================ -->
-        <div class="card">
+        <div class="card" id="linea-tiempo">
           <div class="card-header fw-semibold">Línea de tiempo</div>
           <div class="card-body">
             @if (esBrigada()) {
@@ -196,14 +297,6 @@
             @if (d.justificacionLider) {
               <dl class="row dato mb-2">
                 <div class="col-12"><dt>Justificación del líder</dt><dd class="mb-0">{{ d.justificacionLider }}</dd></div>
-              </dl>
-            }
-            @if (d.estimacionLider) {
-              <dl class="row dato mb-2">
-                <div class="col-12">
-                  <dt>Estimación de coste laboral</dt>
-                  <dd class="mb-0">{{ textoEstimacion(d.estimacionLider) }}</dd>
-                </div>
               </dl>
             }
 
@@ -322,7 +415,7 @@
             } @else {
               <dl class="dato mb-0">
                 <dt><label for="lider">Líder</label></dt>
-                <dd>
+                <dd id="control-lider">
                   <app-selector-persona #selectorLider idCampo="lider" [opciones]="lideres()"
                                         placeholder="Buscar un líder por nombre, cargo o cédula…"
                                         [actual]="d.lider" [deshabilitado]="bloqueadaPorFinal()"
@@ -369,9 +462,11 @@
               }
             } @else {
               <label class="form-label small mb-1" for="proyecto">Proyecto de la propuesta</label>
-              <app-selector-proyecto #selectorProyecto idCampo="proyecto" [proyectos]="proyectos()" [actual]="d.proyecto?.id ?? null"
-                                     placeholder="Buscar un proyecto…" [deshabilitado]="d.estado === 'cerrada'"
-                                     (seleccionado)="elegirProyecto($event, selectorProyecto)" />
+              <div id="control-proyecto">
+                <app-selector-proyecto #selectorProyecto idCampo="proyecto" [proyectos]="proyectos()" [actual]="d.proyecto?.id ?? null"
+                                       placeholder="Buscar un proyecto…" [deshabilitado]="d.estado === 'cerrada'"
+                                       (seleccionado)="elegirProyecto($event, selectorProyecto)" />
+              </div>
               <p class="form-text mb-0">
                 Una propuesta tiene un solo proyecto: al elegir otro se reemplaza el actual. Un proyecto organizacional con
                 líder cambia el líder de la propuesta.

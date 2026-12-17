@@ -51,6 +51,17 @@ export interface ImpactoGestion {
   horasMes?: number | null;
 }
 
+/**
+ * Aviso «Asignación rechazada» de la brigada (tanda 4, R-DEC-14): quién rechazó, en qué proyecto y por qué. Solo la
+ * brigada, y mientras la propuesta conserve la marca.
+ */
+export interface AsignacionRechazadaDetalle {
+  fecha: string;
+  lider: PersonaRef;
+  proyecto?: string | null;
+  justificacion?: string | null;
+}
+
 /** Estimación de coste laboral del líder (R-DEC-12): personas afectadas y horas al mes **por persona**. */
 export interface EstimacionCosteLaboral {
   personas?: number | null;
@@ -90,6 +101,11 @@ export interface PropuestaGestion {
   /** Estimación de coste laboral que hizo el líder al decidir. La ven la brigada y el líder. */
   estimacionLider?: EstimacionCosteLaboral | null;
   fechaCierre?: string | null;
+  /**
+   * Solo para la brigada: `true` si el líder de un proyecto devolvió la propuesta y sigue sin líder (R-DEC-14). Es la
+   * marca «Asignación rechazada» de las listas.
+   */
+  asignacionRechazada?: boolean;
 }
 
 export interface PropuestaDetalleGestion extends PropuestaGestion {
@@ -101,6 +117,18 @@ export interface PropuestaDetalleGestion extends PropuestaGestion {
    * propuesta está en proceso con decisión final. La hora es editable en el modal.
    */
   fechaSeguimientoSugerida?: string | null;
+  /**
+   * Solo para la brigada y mientras la propuesta tenga la marca «Asignación rechazada»: quién rechazó, el proyecto
+   * y la justificación.
+   */
+  asignacionRechazadaDetalle?: AsignacionRechazadaDetalle | null;
+  /**
+   * Eventos de la línea de tiempo que ve el usuario, sin `lectura`, `notificacion_slack` ni `comentario`: un
+   * indicador de reproceso (tanda 4 §8.1). El líder cuenta solo los que ve.
+   */
+  cantidadEventos?: number;
+  /** Desde esta cantidad de eventos el contador se pone en alerta («Posible reproceso»). */
+  umbralEventosAlerta?: number;
   veces?: number | null;
   eventosAlMes?: number | null;
   minutosPorVez?: number | null;
@@ -131,6 +159,8 @@ export interface ResumenGestion {
   /** Sin decisión del líder ni decisión final: lo que le falta decidir al líder. */
   pendientesDeLider: number;
   confirmacionPendiente: number;
+  /** Con la marca «Asignación rechazada»: la brigada debe asignarles un líder o un proyecto. Solo para la brigada. */
+  porReasignar?: number;
   conProyecto: number;
   horasMesTotal: number;
   horasAnoTotal: number;

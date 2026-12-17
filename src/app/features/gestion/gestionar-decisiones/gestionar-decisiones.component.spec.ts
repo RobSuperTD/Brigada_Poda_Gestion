@@ -167,4 +167,19 @@ describe('GestionarDecisionesComponent', () => {
 
     expect(raiz().querySelector<HTMLButtonElement>('button[aria-label="Decidir"]')!.disabled).toBeTrue();
   });
+
+  it('la tabla tiene las columnas de la estimación del líder, pero no las del impacto', async () => {
+    await abrir([fila({ estimacionLider: { personas: 3, horasMes: 12.5 } })]);
+
+    const titulos = Array.from(raiz().querySelectorAll<HTMLElement>('thead th')).map(t => t.textContent?.trim() ?? '');
+    expect(titulos).toContain('Horas/mes (autor)');
+    expect(titulos).toContain('Estim. líder · Personas');
+    expect(titulos).toContain('Estim. líder · h/mes por persona');
+    expect(titulos).not.toContain('Impacto · Personas');
+    expect(titulos).not.toContain('Impacto · h/mes por persona');
+
+    const celdas = Array.from(raiz().querySelectorAll<HTMLElement>('tbody tr td')).map(c => c.textContent?.trim() ?? '');
+    expect(celdas[9]).toBe('3');
+    expect(celdas[10]).toBe('12.5');
+  });
 });

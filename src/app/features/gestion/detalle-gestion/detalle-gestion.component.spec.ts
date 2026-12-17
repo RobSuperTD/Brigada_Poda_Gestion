@@ -49,6 +49,9 @@ function detalle(cambios: Partial<PropuestaDetalleGestion> = {}): PropuestaDetal
     responsable: { documento: '20', nombre: 'Rafael Responsable' },
     proyecto: { id: 1, nombre: 'Taller semanal', tipo: 'brigada' },
     impacto: null,
+    cantidadEventos: 0,
+    umbralEventosAlerta: 20,
+    asignacionRechazada: false,
     ...cambios
   };
 }
@@ -421,6 +424,95 @@ describe('DetalleGestionComponent (brigada)', () => {
     expect(gestion.pasarSeguimiento).toHaveBeenCalledWith(7, new Date('2027-02-03T08:30').toISOString());
     expect(raiz().querySelector('.modal')).toBeNull();
   });
+
+  // ---------------------------------------------------------------- contador de eventos (§8.1)
+
+  it('el chip de eventos cuenta los eventos de la línea de tiempo', async () => {
+    await abrir(detalle({ cantidadEventos: 4, umbralEventosAlerta: 20 }));
+
+    const chip = raiz().querySelector<HTMLElement>('.chip-eventos')!;
+    expect(chip.textContent).toContain('4 eventos');
+    expect(chip.textContent).not.toContain('Posible reproceso');
+    expect(chip.classList.contains('chip-alerta')).toBeFalse();
+  });
+
+  it('desde el umbral, el chip avisa de un posible reproceso (con texto, no solo con color)', async () => {
+    await abrir(detalle({ cantidadEventos: 20, umbralEventosAlerta: 20 }));
+
+    const chip = raiz().querySelector<HTMLElement>('.chip-eventos')!;
+    expect(chip.textContent).toContain('20 eventos');
+    expect(chip.textContent).toContain('Posible reproceso');
+    expect(chip.classList.contains('chip-alerta')).toBeTrue();
+  });
+
+  it('el chip de eventos baja a la línea de tiempo', async () => {
+    await abrir(detalle({ cantidadEventos: 3 }));
+
+    const linea = raiz().querySelector<HTMLElement>('#linea-tiempo')!;
+    const bajar = spyOn(linea, 'scrollIntoView');
+
+    raiz().querySelector<HTMLButtonElement>('.chip-eventos')!.click();
+    fixture.detectChanges();
+
+    expect(bajar).toHaveBeenCalled();
+  });
+
+  // ---------------------------------------------------------------- bloque «Impacto» (§8.1)
+
+  it('la brigada ve las tres tarjetas de impacto: autor, líder e impacto y cierre', async () => {
+    await abrir(detalle({
+      personas: 4,
+      estimacionLider: { personas: 3, horasMes: 12.5 },
+      impacto: { personas: 5, horasMes: 2 }
+    }));
+
+    const tarjetas = Array.from(raiz().querySelectorAll<HTMLElement>('.tarjeta-impacto'));
+    expect(tarjetas.length).toBe(3);
+    expect(tarjetas[0].textContent).toContain('Estimación del autor');
+    expect(tarjetas[0].textContent).toContain('Total de las personas');
+    expect(tarjetas[1].textContent).toContain('Estimación del líder');
+    expect(tarjetas[1].textContent).toContain('3 persona(s) × 12.5 h/mes por persona = 37.5 h/mes en total');
+    expect(tarjetas[2].textContent).toContain('Impacto y cierre');
+    expect(tarjetas[2].textContent).toContain('5 persona(s) × 2 h/mes por persona = 10 h/mes en total');
+  });
+
+  it('sin datos, las tarjetas de impacto lo dicen', async () => {
+    await abrir(detalle({ personas: null }));
+
+    const tarjetas = Array.from(raiz().querySelectorAll<HTMLElement>('.tarjeta-impacto'));
+    expect(tarjetas[0].textContent).toContain('—');
+    expect(tarjetas[1].textContent).toContain('El líder todavía no ha estimado el coste laboral.');
+    expect(tarjetas[2].textContent).toContain('Todavía no se ha registrado el impacto.');
+  });
+
+  // ---------------------------------------------------------------- aviso «Asignación rechazada»
+
+  it('la brigada ve el aviso «Asignación rechazada» con el proyecto, la justificación y los accesos', async () => {
+    await abrir(detalle({
+      asignacionRechazada: true,
+      asignacionRechazadaDetalle: {
+        fecha: '2026-12-16T14:00:00.000Z',
+        lider: { documento: '10', nombre: 'Lina Líder' },
+        proyecto: 'Taller semanal',
+        justificacion: 'No es de mi área.'
+      }
+    }));
+
+    const aviso = raiz().querySelector<HTMLElement>('.aviso-rechazo')!;
+    expect(aviso).toBeTruthy();
+    expect(aviso.textContent).toContain('Asignación rechazada');
+    expect(aviso.textContent).toContain('Lina Líder');
+    expect(aviso.textContent).toContain('Taller semanal');
+    expect(aviso.textContent).toContain('No es de mi área.');
+    expect(aviso.textContent).toContain('Líder');
+    expect(aviso.textContent).toContain('Proyecto');
+  });
+
+  it('sin la marca, el aviso no aparece', async () => {
+    await abrir(detalle({ asignacionRechazada: false }));
+
+    expect(raiz().querySelector('.aviso-rechazo')).toBeNull();
+  });
 });
 
 describe('DetalleGestionComponent (líder)', () => {
@@ -540,7 +632,7 @@ describe('DetalleGestionComponent (líder)', () => {
     });
   });
 
-  it('el detalle muestra la justificación y la estimación de coste laboral del líder, con su total', async () => {
+  it('el detalle muestra la justificación del líder y su estimación de coste laboral, con su total', async () => {
     await abrir(detalle({
       estado: 'en_revision',
       decisionFinal: null,
@@ -550,11 +642,36 @@ describe('DetalleGestionComponent (líder)', () => {
       lider: { documento: '99', nombre: 'Yo Líder', origen: 'jerarquia', confirmado: true }
     }));
 
-    const tarjeta = Array.from(raiz().querySelectorAll<HTMLElement>('.card'))
+    const decisiones = Array.from(raiz().querySelectorAll<HTMLElement>('.card'))
       .find(c => c.querySelector('.card-header')?.textContent?.includes('Decisiones'))!;
+    expect(decisiones.textContent).toContain('La actividad ya no aporta valor.');
 
-    expect(tarjeta.textContent).toContain('La actividad ya no aporta valor.');
-    expect(tarjeta.textContent).toContain('3 persona(s) × 12.5 h/mes por persona = 37.5 h/mes en total');
+    const impacto = Array.from(raiz().querySelectorAll<HTMLElement>('.card'))
+      .find(c => c.querySelector('.card-header')?.textContent?.includes('Impacto'))!;
+    expect(impacto.textContent).toContain('3 persona(s) × 12.5 h/mes por persona = 37.5 h/mes en total');
+  });
+
+  it('el líder ve solo las dos primeras tarjetas de impacto (no la de impacto y cierre)', async () => {
+    await abrir(detalle({ estimacionLider: { personas: 3, horasMes: 12.5 }, impacto: { personas: 5, horasMes: 2 } }));
+
+    const tarjetas = Array.from(raiz().querySelectorAll<HTMLElement>('.tarjeta-impacto'));
+    expect(tarjetas.length).toBe(2);
+    expect(tarjetas[0].textContent).toContain('Estimación del autor');
+    expect(tarjetas[1].textContent).toContain('Estimación del líder');
+  });
+
+  it('el líder no ve el aviso «Asignación rechazada»', async () => {
+    await abrir(detalle({
+      asignacionRechazada: true,
+      asignacionRechazadaDetalle: {
+        fecha: '2026-12-16T14:00:00.000Z',
+        lider: { documento: '10', nombre: 'Lina Líder' },
+        proyecto: 'Taller semanal',
+        justificacion: 'No es de mi área.'
+      }
+    }));
+
+    expect(raiz().querySelector('.aviso-rechazo')).toBeNull();
   });
   it('al rechazar la asignación se eligen el nuevo líder y la justificación', async () => {
     await abrir(detalle({ estado: 'en_revision', decisionFinal: null, decisionLider: null, lider: { documento: '99', nombre: 'Yo Líder', origen: 'jerarquia', confirmado: true } }));

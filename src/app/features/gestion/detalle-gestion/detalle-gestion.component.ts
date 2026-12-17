@@ -100,6 +100,12 @@ interface ConfirmacionPendiente {
       .linea li::before { content: ''; position: absolute; left: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary-400); }
       .linea li.sistema::before { background: var(--gray-400); }
       .linea li.slack-fallida::before { background: var(--danger-color); }
+      .chip-eventos { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 999px; color: var(--text-primary); font-size: 0.75rem; padding: 0.15rem 0.6rem; }
+      .chip-eventos:hover { border-color: var(--primary-500); }
+      .chip-eventos.chip-alerta { background: var(--warning-color, #b26a00); border-color: var(--warning-color, #b26a00); color: #fff; }
+      .aviso-rechazo { border-left: 4px solid var(--warning-color, #b26a00); }
+      .tarjeta-impacto { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 0.75rem 0.9rem; }
+      .tarjeta-impacto .titulo { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
     `
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -190,6 +196,34 @@ export class DetalleGestionComponent implements OnInit {
   protected readonly puedePasarASeguimiento = computed(() => {
     const d = this.detalle();
     return this.esBrigada() && !!d && d.estado === 'en_proceso' && !!d.decisionFinal && !d.confirmacionPendiente;
+  });
+
+  // ---------------------------------------------------------------- contador de eventos (§8.1)
+
+  /** Eventos de la línea de tiempo que ve el usuario (sin lecturas, avisos de Slack ni comentarios). */
+  protected readonly cantidadEventos = computed(() => this.detalle()?.cantidadEventos ?? 0);
+
+  /** Desde cuántos eventos el contador avisa de un posible reproceso (20 por defecto). */
+  protected readonly umbralEventos = computed(() => this.detalle()?.umbralEventosAlerta ?? 20);
+
+  /** El contador está en alerta: el texto «Posible reproceso» acompaña al chip (no solo el color). */
+  protected readonly alertaReproceso = computed(() => this.cantidadEventos() >= this.umbralEventos());
+
+  /** «1 evento» o «N eventos». */
+  protected readonly textoEventos = computed(() =>
+    this.cantidadEventos() === 1 ? '1 evento' : `${this.cantidadEventos()} eventos`
+  );
+
+  // ---------------------------------------------------------------- aviso «Asignación rechazada» (R-DEC-14)
+
+  /**
+   * Aviso «Asignación rechazada»: solo la brigada y mientras la propuesta conserve la marca. Desaparece solo cuando
+   * el backend deja de mandarlo (al asignar un líder).
+   */
+  protected readonly avisoRechazo = computed(() => {
+    const d = this.detalle();
+    if (!this.esBrigada() || !d?.asignacionRechazada) return null;
+    return d.asignacionRechazadaDetalle ?? null;
   });
 
   /** La acción que espera confirmación (se muestra en un modal). */
@@ -766,6 +800,64 @@ export class DetalleGestionComponent implements OnInit {
   /** La estimación de coste laboral del líder, como se muestra: «N personas × H h/mes por persona = T h/mes en total». */
   protected textoEstimacion(estimacion?: EstimacionCosteLaboral | null): string {
     return textoEstimacionCoste(estimacion);
+  }
+
+  // ---------------------------------------------------------------- bloque «Impacto» (§8.1)
+
+  /** Personas del formulario (las anotó el autor). */
+  protected personasAutor(): number | null {
+    return this.detalle()?.personas ?? null;
+  }
+
+  /**
+   * Horas al mes **por persona** del autor: el total del formulario (que ya suma a todas las personas) repartido
+   * entre ellas (R-CALC).
+   */
+  protected horasMesPorPersonaAutor(): number | null {
+    const d = this.detalle();
+    if (!d || !d.personas || d.personas <= 0) return null;
+    return d.horasMes / d.personas;
+  }
+
+  /** El total de las personas: las horas al mes del formulario. */
+  protected totalPersonasAutor(): number | null {
+    return this.detalle()?.horasMes ?? null;
+  }
+
+  /** Las horas al año del autor. */
+  protected horasAnoAutor(): number | null {
+    return this.detalle()?.horasAno ?? null;
+  }
+
+  /** Un número para mostrar (dos decimales, sin ceros de sobra) o «—» si no hay valor. */
+  protected numero(valor?: number | null): string {
+    if (valor === null || valor === undefined) return '—';
+    return String(Math.round(valor * 100) / 100);
+  }
+
+  // ---------------------------------------------------------------- desplazamientos dentro de la página
+
+  /** Baja a un punto de la misma página (la línea de tiempo, los controles de líder y proyecto). */
+  protected irA(id: string): void {
+    const elemento = document.getElementById(id);
+    if (!elemento) return;
+
+    elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  /** El chip de eventos baja a la línea de tiempo. */
+  protected irALineaTiempo(): void {
+    this.irA('linea-tiempo');
+  }
+
+  /** El aviso «Asignación rechazada» lleva al control del líder. */
+  protected irAlLider(): void {
+    this.irA('control-lider');
+  }
+
+  /** El aviso «Asignación rechazada» lleva al control del proyecto. */
+  protected irAlProyecto(): void {
+    this.irA('control-proyecto');
   }
 
   protected etiquetasDe(lista: { etiqueta: string }[] | undefined): string {

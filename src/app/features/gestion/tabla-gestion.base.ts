@@ -200,6 +200,15 @@ export abstract class TablaGestionBase {
     return this.paneles.estaAbierto(`decision-${id}`);
   }
 
+  /**
+   * Un número para mostrar en las columnas de estimación e impacto, o «—» si no hay valor (las columnas vacías se
+   * muestran con raya, no en blanco).
+   */
+  protected numero(valor?: number | null): string {
+    if (valor === null || valor === undefined) return '—';
+    return String(Math.round(valor * 100) / 100);
+  }
+
   /** Abre el menú de decisión de la fila en la capa de superposición (no lo recorta la tarjeta de la tabla). */
   protected alternarMenuDecision(fila: PropuestaGestion, origen: HTMLElement): void {
     const plantilla = this.plantillaMenuDecision;

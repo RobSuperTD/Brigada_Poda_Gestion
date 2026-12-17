@@ -105,3 +105,89 @@ describe('BacklogGestionComponent · selección de filas', () => {
     expect(seguimiento!.querySelector('.tarjeta-valor')?.textContent?.trim()).toBe('2');
   });
 });
+
+describe('BacklogGestionComponent · columnas de estimación, impacto y reasignación', () => {
+  let fixture: ComponentFixture<BacklogGestionComponent>;
+
+  const raiz = () => fixture.nativeElement as HTMLElement;
+  const encabezados = () => Array.from(raiz().querySelectorAll<HTMLElement>('thead th')).map(t => t.textContent?.trim() ?? '');
+  const celdas = () => Array.from(raiz().querySelectorAll<HTMLElement>('tbody tr')).map(f => f.textContent ?? '');
+
+  beforeEach(async () => {
+    const gestion = jasmine.createSpyObj<GestionService>('GestionService', ['listar', 'resumen', 'opcionesFiltro', 'refrescar']);
+    gestion.listar.and.returnValue(of({
+      items: [
+        { ...fila(1), estimacionLider: { personas: 3, horasMes: 12.5 }, impacto: { personas: 5, horasMes: 2 } },
+        { ...fila(2), asignacionRechazada: true, lider: null }
+      ],
+      total: 2, page: 1, pageSize: 15
+    }));
+    gestion.resumen.and.returnValue(of({
+      total: 2, porEstado: { en_seguimiento: 0 }, conDecisionFinal: 0, pendientesDeLider: 0, confirmacionPendiente: 0,
+      porReasignar: 1, conProyecto: 0, horasMesTotal: 0, horasAnoTotal: 0
+    }));
+    gestion.opcionesFiltro.and.returnValue(of({ lideres: [{ valor: '__rechazada', etiqueta: 'Asignación rechazada' }] }));
+
+    await TestBed.configureTestingModule({
+      imports: [BacklogGestionComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: GestionService, useValue: gestion },
+        { provide: ProyectoService, useValue: { listar: () => of({ items: [] }) } },
+        { provide: PersonaService, useValue: { miembrosBrigada: () => of({ items: [] }) } }
+      ]
+    }).compileComponents();
+
+    TestBed.inject(PerfilService).perfil.set({
+      documento: '99', nombre: 'Brigada', esMiembroComite: true, esJefeInmediato: false, cantidadColaboradores: 0, permisos: [PERMISO_GESTIONAR]
+    } as never);
+
+    fixture = TestBed.createComponent(BacklogGestionComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  });
+
+  it('las columnas nuevas van al final, antes de «Acciones»', () => {
+    const titulos = encabezados();
+
+    expect(titulos).toContain('Horas/mes (autor)');
+    expect(titulos).toContain('Estim. líder · Personas');
+    expect(titulos).toContain('Estim. líder · h/mes por persona');
+    expect(titulos).toContain('Impacto · Personas');
+    expect(titulos).toContain('Impacto · h/mes por persona');
+
+    const acciones = titulos.findIndex(t => t.includes('Acciones'));
+    expect(titulos.indexOf('Estim. líder · Personas')).toBeLessThan(acciones);
+    expect(titulos.indexOf('Impacto · h/mes por persona')).toBeLessThan(acciones);
+  });
+
+  it('las columnas muestran los valores de la estimación y del impacto, y «—» cuando no hay', () => {
+    const filas = Array.from(raiz().querySelectorAll<HTMLElement>('tbody tr')).map(f => Array.from(f.querySelectorAll('td')).map(c => c.textContent?.trim() ?? ''));
+
+    expect(filas[0][14]).toBe('3');
+    expect(filas[0][15]).toBe('12.5');
+    expect(filas[0][16]).toBe('5');
+    expect(filas[0][17]).toBe('2');
+
+    expect(filas[1][14]).toBe('—');
+    expect(filas[1][15]).toBe('—');
+    expect(filas[1][16]).toBe('—');
+    expect(filas[1][17]).toBe('—');
+  });
+
+  it('una propuesta con la marca «Asignación rechazada» muestra «Sin líder» y la etiqueta', () => {
+    expect(celdas()[1]).toContain('Sin líder');
+    expect(celdas()[1]).toContain('Asignación rechazada');
+  });
+
+  it('la tarjeta «Por reasignar» cuenta las propuestas que esperan un líder', () => {
+    const tarjetas = Array.from(raiz().querySelectorAll<HTMLElement>('.tarjeta-estadistica'));
+    const reasignar = tarjetas.find(t => t.querySelector('.tarjeta-titulo')?.textContent?.includes('Por reasignar'));
+
+    expect(reasignar).toBeDefined();
+    expect(reasignar!.querySelector('.tarjeta-valor')?.textContent?.trim()).toBe('1');
+  });
+});
