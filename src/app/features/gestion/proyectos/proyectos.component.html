@@ -1,4 +1,19 @@
 <section class="proyectos">
+  @if (avisoEnUso(); as aviso) {
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+      <div>
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+        <strong>{{ aviso.tipo.label }}</strong>: {{ aviso.mensaje }}
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-primary" (click)="abrirMoverTodosDelTipo(aviso.tipo)">
+          <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Mover proyectos…
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="avisoEnUso.set(null)">Cerrar</button>
+      </div>
+    </div>
+  }
+
   <div class="row g-3">
     <!-- ======================= Tipos de proyecto ======================= -->
     <div class="col-12 col-lg-4">
@@ -53,11 +68,16 @@
           <span class="fw-semibold">
             @if (tipoActual(); as tipo) { Proyectos de «{{ tipo.label }}» } @else { Proyectos }
           </span>
-          <div class="d-flex align-items-center gap-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
             <div class="form-check mb-0">
               <input id="py-inact" type="checkbox" class="form-check-input" [checked]="incluirInactivos()" (change)="alternarInactivos($any($event.target).checked)">
               <label class="form-check-label small" for="py-inact">Ver inactivos</label>
             </div>
+            <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="seleccionados().length === 0"
+                    (click)="abrirMoverSeleccionados()">
+              <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Mover seleccionados
+              @if (seleccionados().length > 0) { <span class="badge text-bg-light border ms-1">{{ seleccionados().length }}</span> }
+            </button>
             <button type="button" class="btn btn-sm btn-primary" (click)="abrirModalProyecto()" [disabled]="tiposActivos().length === 0">
               <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo proyecto
             </button>
@@ -68,11 +88,27 @@
           <table class="table table-hover align-middle mb-0">
             <caption class="visually-hidden">Proyectos del tipo elegido</caption>
             <thead class="table-light">
-              <tr><th scope="col">Nombre</th><th scope="col">Líder responsable</th><th scope="col" class="text-end">Propuestas</th><th scope="col">Acciones</th></tr>
+              <tr>
+                <th scope="col" class="w-px">
+                  <input type="checkbox" class="form-check-input" aria-label="Seleccionar todos"
+                         [checked]="todosSeleccionados" (change)="seleccionarTodos()">
+                </th>
+                <th scope="col">Nombre</th>
+                <th scope="col">Líder responsable</th>
+                <th scope="col" class="text-end">Propuestas</th>
+                <th scope="col">Acciones</th>
+              </tr>
             </thead>
             <tbody>
               @for (p of proyectosDelTipo(); track p.id) {
                 <tr [class.text-muted]="!p.activo">
+                  <td>
+                    @if (p.activo) {
+                      <input type="checkbox" class="form-check-input" [checked]="estaSeleccionado(p.id)"
+                             [attr.aria-label]="'Seleccionar el proyecto ' + p.nombre"
+                             (change)="alternarSeleccion(p.id, $any($event.target).checked)">
+                    }
+                  </td>
                   <td>{{ p.nombre }} @if (!p.activo) { <span class="badge text-bg-secondary ms-1">inactivo</span> }</td>
                   <td>{{ p.nombreLider || 'Sin líder' }}</td>
                   <td class="text-end">{{ p.propuestas }}</td>
@@ -81,6 +117,9 @@
                       <span class="btn-group btn-group-sm">
                         <button type="button" class="btn btn-outline-secondary" (click)="abrirModalProyecto(p)" [attr.aria-label]="'Editar ' + p.nombre" title="Editar">
                           <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" (click)="abrirMover(p)" [attr.aria-label]="'Mover ' + p.nombre + ' a otro tipo'" title="Mover a otro tipo">
+                          <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
                         </button>
                         <button type="button" class="btn btn-outline-danger" (click)="inactivar(p)" [attr.aria-label]="'Inactivar ' + p.nombre" title="Inactivar">
                           <i class="bi bi-slash-circle" aria-hidden="true"></i>
@@ -92,7 +131,7 @@
               } @empty {
                 @if (!cargando()) {
                   <tr>
-                    <td colspan="4">
+                    <td colspan="5">
                       <app-estado-vacio titulo="Sin proyectos"
                                         [mensaje]="tipoActual() ? 'Este tipo todavía no tiene proyectos. Cree el primero con «Nuevo proyecto».' : 'Elija un tipo de proyecto.'"
                                         icono="bi-diagram-3" />
@@ -120,6 +159,68 @@
         @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }
         {{ modal.editando ? 'Guardar' : 'Crear tipo' }}
       </button>
+    </div>
+  </app-modal>
+}
+
+<!-- ======================= Modal: mover proyectos de tipo ======================= -->
+@if (modalMover(); as modal) {
+  <app-modal [titulo]="'Mover proyectos a otro tipo'" [bloqueado]="guardando()" (cerrar)="cerrarModalMover()">
+    @if (modal.resultados; as resultados) {
+      <p class="small">
+        @if (movidos(resultados).length > 0) {
+          <span class="badge text-bg-success me-1">{{ movidos(resultados).length }}</span>
+          <span class="me-2">proyecto(s) movidos.</span>
+        }
+        @if (fallidos(resultados).length > 0) {
+          <span class="badge text-bg-danger me-1">{{ fallidos(resultados).length }}</span>
+          <span class="me-2">no se pudieron mover.</span>
+        }
+      </p>
+      <ul class="small mb-0 ps-3">
+        @for (r of resultados; track r.id) {
+          <li [class.text-danger]="!r.ok">
+            {{ nombreDe(r.id) }}: {{ r.ok ? 'movido a «' + (tipoDestino()?.label ?? '') + '»' : motivoFallo(r) }}
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="mb-3">
+        <label class="form-label small" for="tipo-destino">Tipo de destino</label>
+        <select id="tipo-destino" class="form-select form-select-sm" [(ngModel)]="idTipoDestino">
+          <option [ngValue]="null">Elegir…</option>
+          @for (t of tiposDestino(); track t.id) { <option [ngValue]="t.id">{{ t.label }}</option> }
+        </select>
+        @if (tiposDestino().length === 0) {
+          <div class="form-text">No hay otro tipo de proyecto activo: cree uno para poder mover.</div>
+        }
+      </div>
+
+      <div class="mb-2">
+        <span class="small fw-semibold">Proyectos a mover ({{ modal.proyectos.length }})</span>
+        <ul class="small mb-0 ps-3">
+          @for (p of modal.proyectos; track p.id) {
+            <li>{{ p.nombre }} · {{ p.propuestas }} propuesta(s) asociada(s)</li>
+          }
+        </ul>
+      </div>
+
+      <p class="small text-muted mb-0">
+        Las propuestas ya asociadas conservan su líder. Desde ahora, al asociar el proyecto rigen las reglas del tipo
+        nuevo: «Organizacional» con líder fija el líder de la propuesta; otro tipo no lo cambia.
+      </p>
+    }
+
+    <div pie class="d-flex gap-2">
+      @if (modal.resultados) {
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="guardando()" (click)="cerrarModalMover()">Cerrar</button>
+      } @else {
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="guardando()" (click)="cerrarModalMover()">Cancelar</button>
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="!puedeMover || guardando()" (click)="mover()">
+          @if (guardando()) { <app-loader tamano="xs" class="me-1" /> }
+          Mover {{ modal.proyectos.length }} proyecto(s)
+        </button>
+      }
     </div>
   </app-modal>
 }
