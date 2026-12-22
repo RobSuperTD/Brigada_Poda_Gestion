@@ -196,7 +196,7 @@ export abstract class TablaGestionBase {
     return !fila.decisionFinal && fila.estado !== 'cerrada' && fila.estado !== 'en_seguimiento';
   }
 
-  protected menuDecisionAbierto(id: number): boolean {
+  protected menuDecisionAbierto(id: string): boolean {
     return this.paneles.estaAbierto(`decision-${id}`);
   }
 

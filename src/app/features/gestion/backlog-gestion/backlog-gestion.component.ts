@@ -75,7 +75,7 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
   protected readonly miembros = signal<MiembroBrigada[]>([]);
   protected readonly proyectos = signal<Proyecto[]>([]);
   protected readonly lideres = signal<{ valor: string; etiqueta: string }[]>([]);
-  protected readonly seleccionadas = signal<number[]>([]);
+  protected readonly seleccionadas = signal<string[]>([]);
 
   protected readonly opcionesLider = computed<OpcionFiltro[]>(() =>
     this.lideres().map(l => ({ valor: l.valor, label: l.etiqueta, clave: 'lider' }))
@@ -154,10 +154,10 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
   // ---------------------------------------------------------------- Selección
 
   /** La última fila marcada o desmarcada con un clic: es el extremo desde el que se amplía el rango con Shift. */
-  private ultimaClicada: number | null = null;
+  private ultimaClicada: string | null = null;
 
   /** Las filas como se ven en la tabla (agrupadas, si hay agrupación), que es el orden en el que Shift selecciona el rango. */
-  private filasVisibles(): number[] {
+  private filasVisibles(): string[] {
     const grupos = this.grupos();
     return (grupos.length > 0 ? grupos.flatMap(g => g.filas) : this.items()).map(p => p.id);
   }
@@ -166,7 +166,7 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
    * Marca o desmarca una fila. Con <b>Shift</b> aplica lo mismo a todas las filas entre la última clicada y esta (como en
    * una lista de correos): si la casilla queda marcada, las selecciona; si queda desmarcada, las deselecciona.
    */
-  protected alClicSeleccion(evento: MouseEvent, id: number): void {
+  protected alClicSeleccion(evento: MouseEvent, id: string): void {
     const marcada = (evento.target as HTMLInputElement).checked;
     const ancla = this.ultimaClicada;
     this.ultimaClicada = id;
@@ -187,7 +187,7 @@ export class BacklogGestionComponent extends TablaGestionBase implements OnInit 
     this.seleccionadas.update(actual => (marcada ? (actual.includes(id) ? actual : [...actual, id]) : actual.filter(i => i !== id)));
   }
 
-  protected estaSeleccionada(id: number): boolean {
+  protected estaSeleccionada(id: string): boolean {
     return this.seleccionadas().includes(id);
   }
 

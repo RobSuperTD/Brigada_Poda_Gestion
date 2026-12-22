@@ -12,7 +12,7 @@ import { ProyectoService } from '../../../core/services/proyecto.service';
 import { BacklogGestionComponent } from './backlog-gestion.component';
 
 const fila = (id: number): PropuestaGestion => ({
-  id, actividad: `Actividad ${id}`, estado: 'nueva', horasMes: 1, horasAno: 12, datosIncompletos: false,
+  id: String(id), actividad: `Actividad ${id}`, estado: 'nueva', horasMes: 1, horasAno: 12, datosIncompletos: false,
   liderNoDisponible: false
 });
 

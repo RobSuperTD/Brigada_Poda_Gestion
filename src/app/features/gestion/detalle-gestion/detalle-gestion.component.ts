@@ -117,7 +117,7 @@ export class DetalleGestionComponent implements OnInit {
   private readonly personas = inject(PersonaService);
   private readonly perfilService = inject(PerfilService);
 
-  protected readonly id = Number(this.ruta.snapshot.paramMap.get('id'));
+  protected readonly id = this.ruta.snapshot.paramMap.get('id') ?? '';
 
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);

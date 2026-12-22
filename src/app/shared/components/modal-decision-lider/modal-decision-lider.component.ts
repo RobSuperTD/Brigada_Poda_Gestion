@@ -155,7 +155,7 @@ export class ModalDecisionLiderComponent implements OnInit {
   private readonly perfilService = inject(PerfilService);
 
   /** Propuesta sobre la que se decide. */
-  readonly idPropuesta = input.required<number>();
+  readonly idPropuesta = input.required<string>();
 
   /** Cómo llegó el líder a la propuesta: decide si el rechazo lleva nuevo líder o devuelve la propuesta a la brigada. */
   readonly origenLider = input<OrigenLider | null>(null);

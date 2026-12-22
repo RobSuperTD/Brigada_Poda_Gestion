@@ -14,7 +14,7 @@ export class SeguimientoService {
    * Seguimientos. La brigada los ve todos; el líder (924) solo los de sus propuestas en los que está involucrado, y en
    * solo lectura. Los seguimientos son siempre de una propuesta (R-SEG-07): el de proyecto ya no se ofrece.
    */
-  listar(filtro: { desde?: string; hasta?: string; propuesta?: number } = {}): Observable<{ items: Seguimiento[]; total: number }> {
+  listar(filtro: { desde?: string; hasta?: string; propuesta?: string } = {}): Observable<{ items: Seguimiento[]; total: number }> {
     let params = new HttpParams();
     for (const [clave, valor] of Object.entries(filtro)) {
       if (valor !== undefined && valor !== null && valor !== '') params = params.set(clave, String(valor));

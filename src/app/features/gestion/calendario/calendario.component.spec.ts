@@ -12,7 +12,7 @@ import { CalendarioComponent } from './calendario.component';
 
 function propuesta(cambios: Partial<PropuestaGestion> = {}): PropuestaGestion {
   return {
-    id: 42,
+    id: '42',
     actividad: 'Conciliar los pagos',
     horasMes: 10,
     horasAno: 120,
@@ -136,7 +136,7 @@ describe('CalendarioComponent', () => {
     fixture.detectChanges();
 
     expect(seguimientosApi.crear).toHaveBeenCalledWith({
-      idPropuesta: 42,
+      idPropuesta: '42',
       titulo: 'Revisar el avance',
       descripcion: null,
       fechaProgramada: new Date('2027-03-04T08:30').toISOString(),

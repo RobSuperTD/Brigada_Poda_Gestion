@@ -12,7 +12,7 @@ import {
   OpcionesFiltroGestion,
   PropuestaDetalleGestion,
   RechazoAsignacionPayload,
-  ResultadoEnBloque,
+  ResultadoEnBloquePropuesta,
   ResumenGestion
 } from '../models/gestion.model';
 
@@ -36,26 +36,26 @@ export class GestionService {
     return this.http.get<OpcionesFiltroGestion>(`${this.base}/opciones-filtro`);
   }
 
-  obtener(id: number): Observable<PropuestaDetalleGestion> {
-    return this.http.get<PropuestaDetalleGestion>(`${this.base}/${id}`);
+  obtener(id: string): Observable<PropuestaDetalleGestion> {
+    return this.http.get<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}`);
   }
 
-  eventos(id: number, tipos: string[] = []): Observable<{ items: EventoGestion[]; total: number }> {
+  eventos(id: string, tipos: string[] = []): Observable<{ items: EventoGestion[]; total: number }> {
     let params = new HttpParams();
     tipos.forEach(tipo => (params = params.append('tipos', tipo)));
-    return this.http.get<{ items: EventoGestion[]; total: number }>(`${this.base}/${id}/eventos`, { params });
+    return this.http.get<{ items: EventoGestion[]; total: number }>(`${this.base}/${encodeURIComponent(id)}/eventos`, { params });
   }
 
-  decisionBrigada(id: number, camino: string): Observable<PropuestaDetalleGestion> {
-    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/decision-brigada`, { camino });
+  decisionBrigada(id: string, camino: string): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}/decision-brigada`, { camino });
   }
 
   /**
    * Decisión del líder (R-DEC-11 y R-DEC-12): además del camino, la justificación (obligatoria) y la estimación de
    * coste laboral (personas afectadas y horas al mes **por persona**), también obligatorias.
    */
-  decisionLider(id: number, datos: DecisionLiderPayload): Observable<PropuestaDetalleGestion> {
-    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/decision-lider`, {
+  decisionLider(id: string, datos: DecisionLiderPayload): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}/decision-lider`, {
       camino: datos.camino,
       justificacion: datos.justificacion,
       cantidadPersonas: datos.cantidadPersonas,
@@ -68,18 +68,18 @@ export class GestionService {
    * no llegó por un proyecto (si llegó por un proyecto, lo decide la brigada). No devuelve el detalle: quien rechaza
    * deja de ver la propuesta.
    */
-  rechazarAsignacion(id: number, datos: RechazoAsignacionPayload): Observable<{ rechazada: boolean }> {
+  rechazarAsignacion(id: string, datos: RechazoAsignacionPayload): Observable<{ rechazada: boolean }> {
     const cuerpo: { justificacion: string; documentoNuevoLider?: string } = { justificacion: datos.justificacion };
     if (datos.documentoNuevoLider) cuerpo.documentoNuevoLider = datos.documentoNuevoLider;
-    return this.http.post<{ rechazada: boolean }>(`${this.base}/${id}/rechazar-asignacion`, cuerpo);
+    return this.http.post<{ rechazada: boolean }>(`${this.base}/${encodeURIComponent(id)}/rechazar-asignacion`, cuerpo);
   }
 
   /**
    * Impacto y cierre en un solo paso (R-IMP-01): personas afectadas y horas al mes **por persona**, obligatorias
    * siempre (también con la decisión final «mantener»). Solo desde «En seguimiento».
    */
-  cerrar(id: number, datos: ImpactoGestion): Observable<PropuestaDetalleGestion> {
-    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/cerrar`, {
+  cerrar(id: string, datos: ImpactoGestion): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}/cerrar`, {
       cantidadPersonas: datos.personas,
       horasMes: datos.horasMes
     });
@@ -89,33 +89,33 @@ export class GestionService {
    * «Pasar a seguimiento»: la brigada mueve la propuesta de «En proceso» a «En seguimiento» y se crea el
    * seguimiento. La fecha y la hora son opcionales: si no se envían, las calcula el backend (§5.3).
    */
-  pasarSeguimiento(id: number, fechaSeguimiento?: string): Observable<PropuestaDetalleGestion> {
-    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/pasar-seguimiento`, fechaSeguimiento ? { fechaSeguimiento } : {});
+  pasarSeguimiento(id: string, fechaSeguimiento?: string): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}/pasar-seguimiento`, fechaSeguimiento ? { fechaSeguimiento } : {});
   }
 
-  responsable(id: number, documento: string): Observable<PropuestaDetalleGestion> {
-    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/responsable`, { documento });
+  responsable(id: string, documento: string): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}/responsable`, { documento });
   }
 
-  lider(id: number, documento: string): Observable<PropuestaDetalleGestion> {
-    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${id}/lider`, { documento });
+  lider(id: string, documento: string): Observable<PropuestaDetalleGestion> {
+    return this.http.patch<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}/lider`, { documento });
   }
 
   /** Asigna el proyecto de la propuesta (uno solo; `null` lo quita). Reemplaza el anterior. */
-  proyecto(id: number, idProyecto: number | null): Observable<PropuestaDetalleGestion> {
-    return this.http.put<PropuestaDetalleGestion>(`${this.base}/${id}/proyecto`, { idProyecto });
+  proyecto(id: string, idProyecto: number | null): Observable<PropuestaDetalleGestion> {
+    return this.http.put<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}/proyecto`, { idProyecto });
   }
 
-  comentar(id: number, comentario: string): Observable<PropuestaDetalleGestion> {
-    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${id}/comentarios`, { comentario });
+  comentar(id: string, comentario: string): Observable<PropuestaDetalleGestion> {
+    return this.http.post<PropuestaDetalleGestion>(`${this.base}/${encodeURIComponent(id)}/comentarios`, { comentario });
   }
 
   /** Acción en bloque: cada propuesta va en su propia transacción y el resultado dice cuáles salieron bien. */
   enBloque(
     accion: 'responsable' | 'proyecto' | 'decision-brigada',
-    cuerpo: { ids: number[]; documento?: string; camino?: string; idProyecto?: number }
-  ): Observable<{ resultados: ResultadoEnBloque[] }> {
-    return this.http.post<{ resultados: ResultadoEnBloque[] }>(`${this.base}/bulk/${accion}`, cuerpo);
+    cuerpo: { ids: string[]; documento?: string; camino?: string; idProyecto?: number }
+  ): Observable<{ resultados: ResultadoEnBloquePropuesta[] }> {
+    return this.http.post<{ resultados: ResultadoEnBloquePropuesta[] }>(`${this.base}/bulk/${accion}`, cuerpo);
   }
 
   /** Invalida el caché de Snowflake y vuelve a leer (solo la brigada). */
