@@ -16,7 +16,8 @@ export interface Lider extends Persona {
 }
 
 export interface Prop {
-  id: number;
+  /** ID de respuesta (texto): «13» del formulario o «EI-114» del histórico. */
+  id: string;
   actividad: string;
   /** Lo que sugirió el autor en el formulario (código: eliminar, simplificar, aclarar_procedimiento, no_se). */
   camino: string;
@@ -30,7 +31,7 @@ export interface Criterio {
   /** Por defecto exige líder; `false` pide propuestas sin líder. */
   conLider?: boolean;
   /** Ids que no se pueden repetir. */
-  excluir?: number[];
+  excluir?: string[];
   /** Cada propuesta de un líder distinto. */
   lideresDistintos?: boolean;
   /** `true`: el autor y el líder tienen correo (los avisos por Slack llegan); `false`: el líder no lo tiene. */
@@ -172,7 +173,7 @@ export function descubrir(request: APIRequestContext): Promise<Mundo> {
       if (props.length >= cuerpo.total || cuerpo.items.length === 0) break;
     }
 
-    props.sort((a, b) => a.id - b.id);
+    props.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
     return new Mundo(brigada, props, elenco.personas, new Set<string>(elenco.conCorreo));
   })();
   return memoria;

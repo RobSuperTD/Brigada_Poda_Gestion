@@ -74,8 +74,8 @@ export interface FuenteGestion {
 }
 
 export interface PropuestaGestion {
-  /** ID de respuesta de Forms. */
-  id: number;
+  /** ID de respuesta (texto): el ID de Forms como texto («13») o un código histórico («EI-114»). */
+  id: string;
   fecha?: string | null;
   actividad?: string | null;
   tipoSituacion?: OpcionCatalogo | null;
@@ -212,6 +212,14 @@ export interface ResultadoEnBloque {
   mensaje?: string | null;
 }
 
+/** Resultado de una acción en bloque sobre propuestas: `id` es el ID de respuesta (texto). */
+export interface ResultadoEnBloquePropuesta {
+  id: string;
+  ok: boolean;
+  codigo?: string | null;
+  mensaje?: string | null;
+}
+
 export interface TipoProyecto {
   id: number;
   codigo: string;
@@ -261,7 +269,8 @@ export interface Seguimiento {
   id: number;
   /** `proyecto` solo en datos históricos: los seguimientos de proyecto están deshabilitados (R-SEG-07). */
   tipo: 'propuesta' | 'proyecto';
-  idPropuesta?: number | null;
+  /** ID de respuesta (texto) de la propuesta. */
+  idPropuesta?: string | null;
   /** Solo por datos históricos: los seguimientos nuevos son siempre de una propuesta. */
   idProyecto?: number | null;
   proyecto?: string | null;
@@ -284,8 +293,8 @@ export interface Seguimiento {
  * se involucra con una casilla.
  */
 export interface SeguimientoPayload {
-  /** ID de Forms de la propuesta (obligatorio). */
-  idPropuesta: number;
+  /** ID de respuesta (texto) de la propuesta (obligatorio). */
+  idPropuesta: string;
   titulo: string;
   descripcion?: string | null;
   fechaProgramada: string;

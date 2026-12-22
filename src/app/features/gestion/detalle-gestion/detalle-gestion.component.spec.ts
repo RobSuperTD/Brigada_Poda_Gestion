@@ -17,7 +17,7 @@ function seguimiento(cambios: Partial<Seguimiento> = {}): Seguimiento {
   return {
     id: 1,
     tipo: 'propuesta',
-    idPropuesta: 7,
+    idPropuesta: '7',
     titulo: 'Seguimiento a 30 días',
     descripcion: null,
     fechaProgramada: '2027-01-15T14:00:00.000Z',
@@ -33,7 +33,7 @@ function seguimiento(cambios: Partial<Seguimiento> = {}): Seguimiento {
 
 function detalle(cambios: Partial<PropuestaDetalleGestion> = {}): PropuestaDetalleGestion {
   return {
-    id: 7,
+    id: '7',
     actividad: 'Conciliar manualmente los pagos de proveedores',
     estado: 'en_proceso',
     horasMes: 10,
@@ -232,7 +232,7 @@ describe('DetalleGestionComponent (brigada)', () => {
     Array.from(raiz().querySelectorAll<HTMLButtonElement>('.modal-footer button')).find(b => b.textContent?.includes('Cerrar propuesta'))!.click();
     fixture.detectChanges();
 
-    expect(gestion.cerrar).toHaveBeenCalledWith(7, { personas: 3, horasMes: 12.5 });
+    expect(gestion.cerrar).toHaveBeenCalledWith('7', { personas: 3, horasMes: 12.5 });
     expect(raiz().querySelector('.modal')).toBeNull();
   });
 
@@ -320,7 +320,7 @@ describe('DetalleGestionComponent (brigada)', () => {
     fixture.detectChanges();
 
     expect(seguimientosApi.crear).toHaveBeenCalledWith({
-      idPropuesta: 7,
+      idPropuesta: '7',
       titulo: 'Revisar el avance',
       descripcion: null,
       fechaProgramada: new Date('2027-03-04T08:30').toISOString(),
@@ -349,7 +349,7 @@ describe('DetalleGestionComponent (brigada)', () => {
     fixture.detectChanges();
 
     expect(seguimientosApi.actualizar).toHaveBeenCalledWith(1, {
-      idPropuesta: 7,
+      idPropuesta: '7',
       titulo: 'Seguimiento a 30 días',
       descripcion: null,
       fechaProgramada: new Date('2027-04-05T10:00').toISOString(),
@@ -420,7 +420,7 @@ describe('DetalleGestionComponent (brigada)', () => {
     botonModal('Pasar a seguimiento')!.click();
     fixture.detectChanges();
 
-    expect(gestion.pasarSeguimiento).toHaveBeenCalledWith(7, new Date('2027-02-03T08:30').toISOString());
+    expect(gestion.pasarSeguimiento).toHaveBeenCalledWith('7', new Date('2027-02-03T08:30').toISOString());
     expect(raiz().querySelector('.modal')).toBeNull();
   });
 
@@ -623,7 +623,7 @@ describe('DetalleGestionComponent (líder)', () => {
     botonModal('Registrar decisión')!.click();
     fixture.detectChanges();
 
-    expect(gestion.decisionLider).toHaveBeenCalledWith(7, {
+    expect(gestion.decisionLider).toHaveBeenCalledWith('7', {
       camino: 'eliminar',
       justificacion: 'La actividad ya no aporta valor.',
       cantidadPersonas: 3,
@@ -694,7 +694,7 @@ describe('DetalleGestionComponent (líder)', () => {
     botonModal('Rechazar asignación')!.click();
     fixture.detectChanges();
 
-    expect(gestion.rechazarAsignacion).toHaveBeenCalledWith(7, {
+    expect(gestion.rechazarAsignacion).toHaveBeenCalledWith('7', {
       justificacion: 'Esta actividad no es de mi área.',
       documentoNuevoLider: '10'
     });
@@ -718,7 +718,7 @@ describe('DetalleGestionComponent (líder)', () => {
     botonModal('Rechazar asignación')!.click();
     fixture.detectChanges();
 
-    expect(gestion.rechazarAsignacion).toHaveBeenCalledWith(7, {
+    expect(gestion.rechazarAsignacion).toHaveBeenCalledWith('7', {
       justificacion: 'El proyecto no es de mi área.',
       documentoNuevoLider: null
     });

@@ -13,7 +13,7 @@ import { GestionarDecisionesComponent } from './gestionar-decisiones.component';
 
 function fila(cambios: Partial<PropuestaGestion> = {}): PropuestaGestion {
   return {
-    id: 7,
+    id: '7',
     actividad: 'Conciliar manualmente los pagos de proveedores',
     estado: 'nueva',
     horasMes: 10,
@@ -124,7 +124,7 @@ describe('GestionarDecisionesComponent', () => {
     botonModal('Registrar decisión')!.click();
     fixture.detectChanges();
 
-    expect(gestion.decisionLider).toHaveBeenCalledWith(7, {
+    expect(gestion.decisionLider).toHaveBeenCalledWith('7', {
       camino: 'eliminar',
       justificacion: 'La actividad ya no aporta valor.',
       cantidadPersonas: 3,
@@ -154,7 +154,7 @@ describe('GestionarDecisionesComponent', () => {
     botonModal('Rechazar asignación')!.click();
     fixture.detectChanges();
 
-    expect(gestion.rechazarAsignacion).toHaveBeenCalledWith(7, {
+    expect(gestion.rechazarAsignacion).toHaveBeenCalledWith('7', {
       justificacion: 'Esta actividad no es de mi área.',
       documentoNuevoLider: '10'
     });

@@ -7,7 +7,7 @@ function seguimiento(cambios: Partial<Seguimiento> = {}): Seguimiento {
   return {
     id: 1,
     tipo: 'propuesta',
-    idPropuesta: 7,
+    idPropuesta: '7',
     titulo: 'Seguimiento a 30 días',
     descripcion: null,
     fechaProgramada: '2027-01-15T14:00:00.000Z',

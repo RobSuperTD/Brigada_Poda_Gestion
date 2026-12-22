@@ -9,7 +9,7 @@ test.describe('Backlog: acciones en bloque', () => {
   });
 
   /** Marca las casillas una por una (cada marca vuelve a pintar la barra de acciones). */
-  async function marcar(page: Page, ...ids: number[]) {
+  async function marcar(page: Page, ...ids: string[]) {
     for (const id of ids) {
       await page.getByLabel(`Seleccionar la propuesta ${id}`).check();
     }

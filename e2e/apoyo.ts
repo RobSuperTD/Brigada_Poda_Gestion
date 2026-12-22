@@ -88,10 +88,10 @@ export async function esperarTabla(page: Page): Promise<void> {
 export const filas = (page: Page): Locator => page.locator('tbody tr').filter({ has: page.getByRole('link', { name: /^\d+$/ }) });
 
 /** La fila de una propuesta en la tabla (backlog o «Gestionar decisiones»), por su ID de Forms. */
-export const fila = (page: Page, id: number): Locator =>
+export const fila = (page: Page, id: string): Locator =>
   page.locator('tbody tr').filter({ has: page.getByRole('link', { name: String(id), exact: true }) });
 
-export async function abrirDetalle(page: Page, id: number): Promise<void> {
+export async function abrirDetalle(page: Page, id: string): Promise<void> {
   await page.goto(`/propuesta/${id}`);
   await expect(page.getByRole('heading', { name: `Propuesta #${id}` })).toBeVisible();
 }
@@ -189,8 +189,8 @@ export async function comoApi(request: APIRequestContext, documento: string) {
   };
 
   return {
-    decisionBrigada: (id: number, camino: string) => llamar('PATCH', `/api/propuestas/${id}/decision-brigada`, { camino }),
-    decisionLider: (id: number, camino: string) =>
+    decisionBrigada: (id: string, camino: string) => llamar('PATCH', `/api/propuestas/${id}/decision-brigada`, { camino }),
+    decisionLider: (id: string, camino: string) =>
       llamar('PATCH', `/api/propuestas/${id}/decision-lider`, {
         camino,
         justificacion: 'La actividad no aporta valor al proceso (preparado por la prueba).',
@@ -198,15 +198,15 @@ export async function comoApi(request: APIRequestContext, documento: string) {
         horasMes: 12.5
       }),
     /** Impacto y cierre en un solo paso: personas y horas/mes por persona, obligatorias siempre. */
-    cerrar: (id: number, cantidadPersonas: number, horasMes: number) =>
+    cerrar: (id: string, cantidadPersonas: number, horasMes: number) =>
       llamar('POST', `/api/propuestas/${id}/cerrar`, { cantidadPersonas, horasMes }),
-    pasarSeguimiento: (id: number, fechaSeguimiento?: string) =>
+    pasarSeguimiento: (id: string, fechaSeguimiento?: string) =>
       llamar('POST', `/api/propuestas/${id}/pasar-seguimiento`, fechaSeguimiento ? { fechaSeguimiento } : {}),
-    responsable: (id: number, documentoResponsable: string) => llamar('PATCH', `/api/propuestas/${id}/responsable`, { documento: documentoResponsable }),
-    lider: (id: number, documentoLider: string) => llamar('PATCH', `/api/propuestas/${id}/lider`, { documento: documentoLider }),
-    proyecto: (id: number, idProyecto: number | null) => llamar('PUT', `/api/propuestas/${id}/proyecto`, { idProyecto }),
-    comentar: (id: number, comentario: string) => llamar('POST', `/api/propuestas/${id}/comentarios`, { comentario }),
-    seguimiento: (cuerpo: { idPropuesta: number; titulo: string; fechaProgramada: string; incluyeLider?: boolean }) =>
+    responsable: (id: string, documentoResponsable: string) => llamar('PATCH', `/api/propuestas/${id}/responsable`, { documento: documentoResponsable }),
+    lider: (id: string, documentoLider: string) => llamar('PATCH', `/api/propuestas/${id}/lider`, { documento: documentoLider }),
+    proyecto: (id: string, idProyecto: number | null) => llamar('PUT', `/api/propuestas/${id}/proyecto`, { idProyecto }),
+    comentar: (id: string, comentario: string) => llamar('POST', `/api/propuestas/${id}/comentarios`, { comentario }),
+    seguimiento: (cuerpo: { idPropuesta: string; titulo: string; fechaProgramada: string; incluyeLider?: boolean }) =>
       llamar('POST', '/api/seguimientos', { incluyeLider: true, ...cuerpo }),
     async crearProyecto(nombre: string, tipo: 'organizacional' | 'brigada', documentoLider: string): Promise<number> {
       const tipos = await llamar('GET', '/api/tipos-proyecto');
